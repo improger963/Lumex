@@ -543,6 +543,8 @@ export type StoreSettings = {
   version?: number;
 };
 
+export type PublicStoreSettings = Omit<StoreSettings, 'finance' | 'defaultMarkupPercent'>;
+
 export type WishlistEntry = {
   id: string; // `${ownerKey}:${productId}`
   ownerKey: string;
@@ -1433,6 +1435,7 @@ export type DatabaseBackupPayload = {
 export type AuthResponse = {
   user: User;
   token: string;
+  permissions?: string[];
 };
 
 /** One active session as listed by `GET /api/v1/auth/sessions`. */
@@ -1618,18 +1621,21 @@ export class ApiError extends Error {
   status: number;
   code: string;
   details?: Record<string, unknown>;
+  retryAfterMs?: number;
 
   constructor(
     status: number,
     code: string,
     message: string,
     details?: Record<string, unknown>,
+    retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 

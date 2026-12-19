@@ -257,6 +257,35 @@ export interface RequestOptions {
   anonymous?: boolean;
 }
 
+export const MAX_QUERY_RETRY_AFTER_MS = 60_000;
+
+export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
+  if (!value?.trim()) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return seconds >= 0 ? seconds * 1000 : undefined;
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (!(error instanceof ApiError)) return true;
+  if (error.status === 429) {
+    return (error.retryAfterMs ?? 1000) <= MAX_QUERY_RETRY_AFTER_MS;
+  }
+  return error.status === 0 || error.status >= 500;
+}
+
+export function queryRetryDelay(attempt: number, error: unknown): number {
+  if (error instanceof ApiError && error.status === 429) {
+    return Math.max(1000, error.retryAfterMs ?? 1000);
+  }
+  return Math.min(1000 * 2 ** attempt, 5000);
+}
+
+// Re-mounts and invalidations must not bypass a server's rate-limit cooldown.
+const rateLimitCooldowns = new Map<string, { until: number; error: ApiError }>();
+
 interface ErrorBody {
   statusCode?: number;
   code?: string;
@@ -278,6 +307,13 @@ interface ErrorBody {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const url = buildApiUrl(path, options.query);
+  const cooldownKey = `${getApiBaseUrl()}:${path}`;
+  const cooldown = rateLimitCooldowns.get(cooldownKey);
+  if (cooldown && cooldown.until > Date.now()) {
+    throw new ApiError(429, cooldown.error.code, cooldown.error.message,
+      cooldown.error.details, cooldown.until - Date.now());
+  }
+  rateLimitCooldowns.delete(cooldownKey);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const startedAt = Date.now();
@@ -330,8 +366,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         ? `Request to ${path} timed out`
         : `Cannot reach the LUMEX backend at ${getApiBaseUrl()}`,
     );
-  } finally {
-    clearTimeout(timeout);
   }
 
   // Echoed back by the CORS `exposedHeaders` configuration on the server.
@@ -341,6 +375,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (response.status === 204) {
+    clearTimeout(timeout);
     record({
       method,
       path,
@@ -352,7 +387,23 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     return undefined as T;
   }
 
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await Promise.race([
+      response.text(),
+      new Promise<never>((_, reject) => {
+        const onAbort = () => reject(new DOMException('Request timed out', 'AbortError'));
+        if (controller.signal.aborted) onAbort();
+        else controller.signal.addEventListener('abort', onAbort, { once: true });
+      }),
+    ]);
+  } catch {
+    const code = controller.signal.aborted ? 'TIMEOUT' : 'NETWORK_ERROR';
+    record({ method, path, status: null, durationMs: Date.now() - startedAt, requestId, code, source: 'http' });
+    throw new ApiError(0, code, `Cannot read the backend response for ${path}`);
+  } finally {
+    clearTimeout(timeout);
+  }
   let payload: unknown = null;
   if (text !== '') {
     try {
@@ -373,12 +424,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       code: body.code,
       source: 'http',
     });
-    throw new ApiError(
-      body.statusCode ?? response.status,
+    const retryAfterMs = response.status === 429
+      ? parseRetryAfter(response.headers.get('Retry-After')) ?? 1000
+      : undefined;
+    const error = new ApiError(
+      response.status,
       body.code ?? 'INTERNAL_ERROR',
       body.message ?? `Request failed with status ${response.status}`,
       body.details,
+      retryAfterMs,
     );
+    if (retryAfterMs !== undefined) {
+      rateLimitCooldowns.set(cooldownKey, { until: Date.now() + retryAfterMs, error });
+    }
+    throw error;
   }
 
   record({

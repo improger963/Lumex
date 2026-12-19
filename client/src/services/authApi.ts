@@ -25,19 +25,19 @@ export interface RestoredSession {
   permissions: string[] | null;
 }
 
-function authResponse(user: User): AuthResponse {
+function authResponse(user: User, permissions: string[]): AuthResponse {
   // The cookie owns the credential; the storefront never sees the token.
-  return { user, token: '' };
+  return { user, token: '', permissions };
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
   const result = await httpAuth.login(email, password);
-  return authResponse(httpAuth.toClientUser(result.user));
+  return authResponse(httpAuth.toClientUser(result.user), result.permissions);
 }
 
 export async function register(payload: RegisterPayload): Promise<AuthResponse> {
   const result = await httpAuth.register(payload);
-  return authResponse(httpAuth.toClientUser(result.user));
+  return authResponse(httpAuth.toClientUser(result.user), result.permissions);
 }
 
 /**
@@ -45,11 +45,31 @@ export async function register(payload: RegisterPayload): Promise<AuthResponse> 
  * `null` when there is no session, and throws on transport failures so the UI
  * can distinguish an outage from a sign-out.
  */
-export async function restoreSession(): Promise<RestoredSession | null> {
-  const session = await httpAuth.me();
-  return session
-    ? { user: httpAuth.toClientUser(session.user), permissions: session.permissions }
-    : null;
+let sessionInFlight: { revision: number; promise: Promise<RestoredSession | null> } | null = null;
+
+function currentSession(): RestoredSession | null {
+  const state = useAuthStore.getState();
+  return state.sessionStatus === 'authenticated' && state.user
+    ? { user: state.user, permissions: state.permissions } : null;
+}
+
+export function restoreSession(): Promise<RestoredSession | null> {
+  const revision = useAuthStore.getState().sessionRevision;
+  if (sessionInFlight?.revision === revision) return sessionInFlight.promise;
+  const promise = httpAuth.me().then((session) => {
+    // An old boot response must not undo a newer login/logout.
+    if (useAuthStore.getState().sessionRevision !== revision) return currentSession();
+    return session
+      ? { user: httpAuth.toClientUser(session.user), permissions: session.permissions }
+      : null;
+  }).catch((error: unknown) => {
+    if (useAuthStore.getState().sessionRevision !== revision) return currentSession();
+    throw error;
+  }).finally(() => {
+    if (sessionInFlight?.promise === promise) sessionInFlight = null;
+  });
+  sessionInFlight = { revision, promise };
+  return promise;
 }
 
 export async function me(): Promise<User | null> {

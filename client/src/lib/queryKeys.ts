@@ -53,7 +53,8 @@ export const queryKeys = {
 
   categories: ['categories'] as const,
   brands: ['brands'] as const,
-  storeSettings: ['store-settings'] as const,
+  storeSettings: ['store-settings', 'public'] as const,
+  adminStoreSettings: ['store-settings', 'admin'] as const,
   promoRules: ['promo-rules'] as const,
   sitemap: ['sitemap-entries'] as const,
 
@@ -539,6 +540,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   settingsChanged: [
     queryKeys.admin.inventoryPlanning,
     queryKeys.storeSettings,
+    queryKeys.adminStoreSettings,
     queryKeys.customerPricingGroup(),
     queryKeys.products.all,
     queryKeys.product(),
@@ -554,6 +556,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   // checkout in sync without a reload.
   deliveryChanged: [
     queryKeys.storeSettings,
+    queryKeys.adminStoreSettings,
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),

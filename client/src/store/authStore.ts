@@ -8,6 +8,8 @@ type AuthState = {
   role: UserRole | null;
   /** Server-derived capabilities; `null` until the backend session restores. */
   permissions: string[] | null;
+  sessionStatus: 'pending' | 'authenticated' | 'anonymous';
+  sessionRevision: number;
   setAuth: (user: User, token: string | null, permissions?: string[] | null) => void;
   setPermissions: (permissions: string[] | null) => void;
   logout: () => void;
@@ -44,17 +46,23 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       role: null,
       permissions: null,
+      sessionStatus: 'pending',
+      sessionRevision: 0,
       setAuth: (user, token, permissions) =>
         set((state) => ({
           user,
           // Backend mode reports an empty body token; the cookie is the credential.
           token: token && token !== '' ? token : null,
           role: user.role,
-          permissions: permissions === undefined ? state.permissions : permissions,
+          permissions: permissions === undefined
+            ? (state.user?.id === user.id ? state.permissions : null) : permissions,
+          sessionStatus: 'authenticated',
+          sessionRevision: state.sessionRevision + 1,
         })),
       setPermissions: (permissions) => set({ permissions }),
       logout: () =>
-        set({ user: null, token: null, role: null, permissions: null }),
+        set((state) => ({ user: null, token: null, role: null, permissions: null,
+          sessionStatus: 'anonymous', sessionRevision: state.sessionRevision + 1 })),
     }),
     {
       name: AUTH_STORAGE_KEY,
@@ -69,6 +77,9 @@ export const useAuthStore = create<AuthState>()(
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AuthState>) };
         merged.token = null;
+        merged.permissions = null;
+        merged.sessionStatus = 'pending';
+        merged.sessionRevision = current.sessionRevision;
         return merged;
       },
     },

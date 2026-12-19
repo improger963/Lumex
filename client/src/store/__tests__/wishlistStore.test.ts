@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../services/apiClient';
+import { ApiError } from '../../services/types';
 import {
   getGuestWishlistOwnerKey,
   useWishlistStore,
@@ -118,6 +119,82 @@ describe('wishlist store durability', () => {
 
     expect(await api.getWishlist(ownerKey)).toContain(productId);
     expect(useWishlistStore.getState().items).toContain(productId);
+  });
+
+  it('does not refetch for sequential consumer mounts after initialization', async () => {
+    const spy = vi.spyOn(api, 'getWishlist');
+    await useWishlistStore.getState().hydrate(null);
+    await useWishlistStore.getState().hydrate(null);
+    await useWishlistStore.getState().hydrate(null);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 403, 429, 500])('settles a failed optional read (%s) without repeated requests', async (status) => {
+    const spy = vi.spyOn(api, 'getWishlist').mockRejectedValue(new ApiError(status, 'FAILED', 'Unavailable'));
+    await useWishlistStore.getState().hydrate(null);
+    await useWishlistStore.getState().hydrate(null);
+    expect(useWishlistStore.getState().hydrated).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let an old owner response overwrite the selected owner', async () => {
+    let finish!: (items: string[]) => void;
+    vi.spyOn(api, 'getWishlist').mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const old = useWishlistStore.getState().hydrate(null);
+    await Promise.resolve();
+    await useWishlistStore.getState().hydrate('new-owner');
+    finish(['guest-only']);
+    await old;
+    expect(useWishlistStore.getState().ownerKey).toBe('user:new-owner');
+    expect(useWishlistStore.getState().items).toEqual([]);
+  });
+
+  it('settles when the selected owner changes away and back during a read', async () => {
+    let finish!: (items: string[]) => void;
+    vi.spyOn(api, 'getWishlist').mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const first = useWishlistStore.getState().hydrate(null);
+    await Promise.resolve();
+    await useWishlistStore.getState().hydrate('cycle-user');
+    const last = useWishlistStore.getState().hydrate(null);
+    finish(['old-guest-response']);
+    await Promise.all([first, last]);
+    expect(useWishlistStore.getState().ownerKey).toBe(getGuestWishlistOwnerKey());
+    expect(useWishlistStore.getState().hydrated).toBe(true);
+    expect(useWishlistStore.getState().items).toEqual([]);
+  });
+
+  it('does not let a completed toggle switch back to a signed-out account', async () => {
+    let finish!: (value: { added: boolean; items: string[] }) => void;
+    vi.spyOn(api, 'toggleWishlist').mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const toggle = useWishlistStore.getState().toggle('account-product', 'toggle-user');
+    await Promise.resolve();
+    await useWishlistStore.getState().hydrate(null);
+    finish({ added: true, items: ['account-product'] });
+    await toggle;
+    expect(useWishlistStore.getState().ownerKey).toBe(getGuestWishlistOwnerKey());
+    expect(useWishlistStore.getState().items).toEqual([]);
+  });
+
+  it('shares a login merge with account initialization and concurrent merges', async () => {
+    const spy = vi.spyOn(api, 'mergeWishlist').mockResolvedValue(['account-item']);
+    const read = vi.spyOn(api, 'getWishlist');
+    await Promise.all([
+      useWishlistStore.getState().mergeOnLogin('merge-user'),
+      useWishlistStore.getState().mergeOnLogin('merge-user'),
+      useWishlistStore.getState().hydrate('merge-user'),
+    ]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    expect(useWishlistStore.getState().items).toEqual(['account-item']);
+  });
+
+  it('settles a failed merge without triggering a read storm', async () => {
+    vi.spyOn(api, 'mergeWishlist').mockRejectedValue(new ApiError(429, 'RATE_LIMIT', 'Wait'));
+    const read = vi.spyOn(api, 'getWishlist');
+    await expect(useWishlistStore.getState().mergeOnLogin('failed-merge')).rejects.toMatchObject({ status: 429 });
+    await useWishlistStore.getState().hydrate('failed-merge');
+    expect(useWishlistStore.getState().hydrated).toBe(true);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('shares one hydrate request between concurrent consumers', async () => {

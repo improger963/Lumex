@@ -153,7 +153,8 @@ export {
   useServerReturnEligibility,
 } from '../../hooks/admin/useCommerceOps';
 export {
-  useStoreSettings,
+  useStaffStoreSettings as useStoreSettings,
+  useAdminStoreSettings,
   useAdminUpdateSettings,
 } from '../../hooks/useStoreSettings';
 export {

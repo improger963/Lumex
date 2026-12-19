@@ -30,6 +30,7 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const role = useAuthStore((s) => s.role);
+  const sessionStatus = useAuthStore((s) => s.sessionStatus);
   const loginMutation = useLogin();
 
   const rawNext = searchParams.get('next');
@@ -45,10 +46,10 @@ export function AdminLoginPage() {
   });
 
   useEffect(() => {
-    if (role === 'admin' || role === 'manager') {
+    if (sessionStatus === 'authenticated' && (role === 'admin' || role === 'manager')) {
       navigate(nextPath, { replace: true });
     }
-  }, [role, navigate, nextPath]);
+  }, [role, sessionStatus, navigate, nextPath]);
 
   const [lockSeconds, setLockSeconds] = useState(0);
 
@@ -71,6 +72,7 @@ export function AdminLoginPage() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
+    if (loginMutation.isPending || lockSeconds > 0) return;
     try {
       const { user } = await loginMutation.mutateAsync(values);
       if (user.role !== 'admin' && user.role !== 'manager') {
@@ -81,8 +83,8 @@ export function AdminLoginPage() {
       toast.success(t('auth.loginSuccess'));
       navigate(nextPath, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
-        const sec = Number(err.details?.retryAfterSeconds ?? 60);
+      if (err instanceof ApiError && err.status === 429) {
+        const sec = Math.max(1, Math.ceil((err.retryAfterMs ?? Number(err.details?.retryAfterSeconds ?? 60) * 1000) / 1000));
         setLockSeconds(sec);
         setError('root', { message: t('authExtra.rateLimited', { seconds: sec }) });
         return;

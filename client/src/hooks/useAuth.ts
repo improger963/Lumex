@@ -13,14 +13,14 @@ export function useLogin() {
   return useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) =>
       api.login(email, password),
-    onSuccess: ({ user, token }) => {
-      setAuth(user, token);
+    onSuccess: ({ user, token, permissions }) => {
+      setAuth(user, token, permissions ?? null);
+      queryClient.setQueryData(queryKeys.me(), { user, permissions: permissions ?? null });
       useCartStore.getState().mergeGuestCart(user.id);
       // Fold the guest server cart into the account (§07). The local cart stays
       // the editing surface and is re-synced at checkout.
       void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.inAppNotifications() });
@@ -35,14 +35,14 @@ export function useRegister() {
 
   return useMutation({
     mutationFn: (payload: RegisterPayload) => api.register(payload),
-    onSuccess: ({ user, token }) => {
-      setAuth(user, token);
+    onSuccess: ({ user, token, permissions }) => {
+      setAuth(user, token, permissions ?? null);
+      queryClient.setQueryData(queryKeys.me(), { user, permissions: permissions ?? null });
       useCartStore.getState().mergeGuestCart(user.id);
       // Fold the guest server cart into the account (§07). The local cart stays
       // the editing surface and is re-synced at checkout.
       void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
-      invalidateDomain(queryClient, 'userChanged');
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
     },
@@ -57,7 +57,9 @@ export function useLogout() {
     mutationFn: () => api.logout(),
     onSuccess: () => {
       clearAuth();
-      queryClient.clear();
+      void queryClient.cancelQueries();
+      queryClient.setQueryData(queryKeys.me(), null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
     },
   });
 }
@@ -111,7 +113,9 @@ export function useResetPassword() {
       api.resetPassword(token, password),
     onSuccess: () => {
       clearAuth();
-      queryClient.clear();
+      void queryClient.cancelQueries();
+      queryClient.setQueryData(queryKeys.me(), null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
     },
   });
 }
@@ -165,7 +169,9 @@ export function useLogoutAll() {
   return useMutation({
     mutationFn: () => api.logoutAll(),
     onSuccess: () => {
-      queryClient.clear();
+      void queryClient.cancelQueries();
+      queryClient.setQueryData(queryKeys.me(), null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
     },
   });
 }

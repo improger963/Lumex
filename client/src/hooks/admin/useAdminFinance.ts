@@ -37,7 +37,7 @@ export function useAdminUpdateFinanceSettings() {
     mutationFn: (payload: Partial<FinanceSettings>) =>
       api.adminUpdateFinanceSettings(payload),
     onSuccess: (data: StoreSettings) => {
-      queryClient.setQueryData(queryKeys.storeSettings, data);
+      queryClient.setQueryData(queryKeys.adminStoreSettings, data);
       invalidateDomain(queryClient, 'settingsChanged');
     },
   });

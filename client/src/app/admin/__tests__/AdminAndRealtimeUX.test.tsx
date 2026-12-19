@@ -97,6 +97,7 @@ vi.mock('../../../services/apiClient', async (importOriginal) => {
       adminGetChatMessages: async () => ({ conversation: CHAT_CONV, messages: [] }),
       adminGetStaffUsers: async () => [],
       adminGetSettings: async () => SETTINGS,
+      getPublicSettings: async () => SETTINGS,
       commerceApi: {
         ...actual.api.commerceApi,
         rawAdminListOrders: async () => EMPTY_PAGE,
@@ -135,6 +136,8 @@ function setAdminSession() {
     },
     role: 'admin',
     token: 'tok-adm-run4',
+    sessionStatus: 'authenticated',
+    permissions: ['settings', 'finance', 'dashboard', 'orders', 'chats'],
   });
 }
 
@@ -151,7 +154,10 @@ function renderWithProviders(
   });
   // The settings document is server-owned now (§4): this layout test seeds the
   // cache instead of leaning on a local store.
-  if (seedSettings) queryClient.setQueryData(queryKeys.storeSettings, SETTINGS);
+  if (seedSettings) {
+      queryClient.setQueryData(queryKeys.storeSettings, SETTINGS);
+      queryClient.setQueryData(queryKeys.adminStoreSettings, SETTINGS);
+    }
   const client = getRealtimeClient();
   client.attachQueryClient(queryClient);
 
@@ -188,7 +194,7 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
   beforeEach(async () => {
     installMatchMedia(true, false);
     window.localStorage.clear();
-    useAuthStore.getState().setAuth(adminSession.user, adminSession.token);
+    useAuthStore.getState().setAuth(adminSession.user, adminSession.token, ['settings', 'finance', 'dashboard', 'orders', 'chats']);
     const client = getRealtimeClient();
     client.setSessionResolver(() => {
       const state = useAuthStore.getState();

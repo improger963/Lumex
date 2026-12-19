@@ -5,7 +5,7 @@ import { api } from '../services/apiClient';
 import type { CreateReviewPayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import type { CartItem } from '../store/cartStore';
-import { useWishlistStore } from '../store/wishlistStore';
+import { resolveWishlistOwnerKey, useWishlistStore } from '../store/wishlistStore';
 
 export function useCartValidation(items: CartItem[], enabled = true) {
   return useQuery({
@@ -28,19 +28,23 @@ export function useCartValidation(items: CartItem[], enabled = true) {
 
 export function useWishlist() {
   const user = useAuthStore((s) => s.user);
+  const sessionStatus = useAuthStore((s) => s.sessionStatus);
+  const ownerKey = resolveWishlistOwnerKey(sessionStatus === 'authenticated' ? user?.id : null);
   const items = useWishlistStore((s) => s.items);
+  const currentOwnerKey = useWishlistStore((s) => s.ownerKey);
   const hydrated = useWishlistStore((s) => s.hydrated);
   const hydrate = useWishlistStore((s) => s.hydrate);
   const toggleStore = useWishlistStore((s) => s.toggle);
 
   useEffect(() => {
-    void hydrate(user?.id ?? null);
-  }, [user?.id, hydrate]);
+    if (sessionStatus === 'pending') return;
+    void hydrate(sessionStatus === 'authenticated' ? user?.id ?? null : null).catch(() => {});
+  }, [user?.id, sessionStatus, hydrate]);
 
   return {
-    items,
-    hydrated,
-    isWishlisted: (productId: string) => items.includes(productId),
+    items: currentOwnerKey === ownerKey ? items : [],
+    hydrated: sessionStatus !== 'pending' && currentOwnerKey === ownerKey && hydrated,
+    isWishlisted: (productId: string) => currentOwnerKey === ownerKey && items.includes(productId),
     toggle: (productId: string) => toggleStore(productId, user?.id ?? null),
   };
 }

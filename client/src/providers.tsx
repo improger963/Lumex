@@ -4,11 +4,11 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  useQuery,
 } from '@tanstack/react-query';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { MotionConfig } from 'motion/react';
 import { WifiOff, X } from 'lucide-react';
-import { PageLoader } from './components/common/PageLoader';
 import { Button } from './components/ui/button';
 import { useSiteContent } from './hooks/useContent';
 import { useStoreSettings } from './hooks/useStoreSettings';
@@ -20,11 +20,12 @@ import { markStage } from './lib/perfStages';
 import { getOrCreateVisitorId } from './lib/notifications';
 import {
   notifySessionExpired,
-  onDomainSync,
+  queryKeys,
   subscribeCrossTabDomainSync,
 } from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
+import { shouldRetryQuery, queryRetryDelay } from './services/http/client';
 import { getRealtimeClient } from './services/realtime';
 import { ApiError } from './services/types';
 import { useAuthStore } from './store/authStore';
@@ -91,13 +92,17 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30 * 1000,
       gcTime: 10 * 60 * 1000,
-      retry: 1,
+      retry: shouldRetryQuery,
+      retryDelay: queryRetryDelay,
+      refetchOnMount: (query) => query.state.status !== 'error',
+      refetchOnReconnect: (query) => !isExpectedClientError(query.state.error),
       // The RealtimeBridge visibility handler below already refreshes stale
       // active queries (throttled) when a tab regains visibility, and server
       // events drive targeted invalidation. A focus-triggered refetch on top
       // of that doubles the request burst on every alt-tab, so it stays off.
       refetchOnWindowFocus: false,
     },
+    mutations: { retry: false },
   },
 });
 
@@ -166,40 +171,31 @@ function OfflineBanner() {
 }
 
 function AuthHydrator() {
-  const [hydrating, setHydrating] = useState(false);
   const prefersReduced = useLumexReducedMotion();
+  const sessionQuery = useQuery({
+    queryKey: queryKeys.me(),
+    queryFn: () => api.restoreSession(),
+    staleTime: Infinity,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    // Even an offline boot must settle via the transport's bounded timeout.
+    networkMode: 'always',
+  });
 
   useEffect(() => {
-    let active = true;
-    // The HttpOnly cookie session is verified on every boot; no local token is
-    // ever the credential.
-    setHydrating(true);
+    const current = useAuthStore.getState();
+    if (sessionQuery.isSuccess) {
+      const session = sessionQuery.data;
+      if (session) current.setAuth(session.user, current.token, session.permissions);
+      else current.logout();
+    } else if (sessionQuery.isError && current.sessionStatus === 'pending') {
+      current.logout();
+    }
+  }, [sessionQuery.data, sessionQuery.status, sessionQuery.dataUpdatedAt]);
 
-    void api
-      .restoreSession()
-      .then((session) => {
-        if (!active) return;
-        const current = useAuthStore.getState();
-        if (session) {
-          current.setAuth(session.user, current.token, session.permissions);
-        } else {
-          current.logout();
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        useAuthStore.getState().logout();
-      })
-      .finally(() => {
-        if (active) setHydrating(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (!hydrating) return null;
+  if (!sessionQuery.isPending) return null;
 
   return (
     <div
@@ -220,48 +216,24 @@ function AuthHydrator() {
 function RealtimeBridge() {
   const userId = useAuthStore((s) => s.user?.id);
   const role = useAuthStore((s) => s.role);
+  const sessionStatus = useAuthStore((s) => s.sessionStatus);
+  const permissions = useAuthStore((s) => s.permissions);
 
   useEffect(() => {
     const client = getRealtimeClient();
     client.attachQueryClient(queryClient);
     client.setSessionResolver(() => {
       const state = useAuthStore.getState();
+      const verified = state.sessionStatus === 'authenticated' && state.permissions !== null;
       return {
-        userId: state.user?.id ?? null,
-        role: state.role ?? 'visitor',
+        userId: verified ? state.user?.id ?? null : null,
+        role: verified ? state.role ?? 'visitor' : 'visitor',
         visitorId: getOrCreateVisitorId(),
       };
     });
     void client.start();
 
     const unsubDomain = subscribeCrossTabDomainSync(queryClient);
-    const syncSessionFromRemote = () => {
-      const { token, user } = useAuthStore.getState();
-      if (!token && !user) return;
-      void api
-        .restoreSession()
-        .then((session) => {
-          const latest = useAuthStore.getState();
-          if (!latest.token && !latest.user) return;
-          if (session) {
-            latest.setAuth(session.user, latest.token, session.permissions);
-          } else {
-            latest.logout();
-            notifySessionExpired();
-            queryClient.clear();
-          }
-        })
-        .catch(() => {
-          const latest = useAuthStore.getState();
-          if (latest.token || latest.user) {
-            latest.logout();
-            notifySessionExpired();
-            queryClient.clear();
-          }
-        });
-    };
-    const unsubUserSync = onDomainSync('userChanged', syncSessionFromRemote);
-    const unsubBackupSync = onDomainSync('backupRestored', syncSessionFromRemote);
 
     let lastVisibilityRefresh = 0;
     const handleVisibilityChange = () => {
@@ -269,14 +241,14 @@ function RealtimeBridge() {
       const now = Date.now();
       if (now - lastVisibilityRefresh < 2000) return;
       lastVisibilityRefresh = now;
-      void queryClient.invalidateQueries({ type: 'active', stale: true });
+      void queryClient.invalidateQueries({ type: 'active', stale: true,
+        predicate: (query) => query.queryKey[0] !== 'me' && query.state.status !== 'error',
+      }, { cancelRefetch: false });
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      unsubUserSync();
-      unsubBackupSync();
       unsubDomain();
       client.stop();
     };
@@ -284,37 +256,23 @@ function RealtimeBridge() {
 
   useEffect(() => {
     getRealtimeClient().syncSubscriptions();
-  }, [userId, role]);
+  }, [userId, role, sessionStatus, permissions]);
 
   return null;
 }
 
-function ContentGate({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
-  // CMS copy (announcement strip, hero headline, footer details) arrives ~300 ms
-  // after the first paint. Painting the shell before it lands made the whole page
-  // jump (CLS 0.13 on / at 768). Both reads share the cache the pages use.
-  const contentQuery = useSiteContent();
-  const settingsQuery = useStoreSettings();
-  const contentReady = !contentQuery.isLoading && !settingsQuery.isLoading;
+function PublicBootstrap({ children }: { children: ReactNode }) {
+  // Warm optional public data without gating or remounting the route tree.
+  useSiteContent();
+  useStoreSettings();
 
   useEffect(() => {
     document.documentElement.lang = i18n.language || 'hy';
   }, []);
 
   useEffect(() => {
-    if (contentReady) markStage('gate:open');
-  }, [contentReady]);
-
-  if (!contentReady) {
-    return (
-      <PageLoader
-        fullScreen
-        title={t('common.seedingTitle')}
-        subtitle={t('common.seedingSubtitle')}
-      />
-    );
-  }
+    markStage('gate:open');
+  }, []);
 
   return (
     <>
@@ -354,7 +312,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
           <TooltipProvider>
-            <ContentGate>{children}</ContentGate>
+            <PublicBootstrap>{children}</PublicBootstrap>
             <ResponsiveToaster />
           </TooltipProvider>
         </I18nextProvider>

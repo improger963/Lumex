@@ -103,6 +103,7 @@ export function useSiteContent() {
     queryKey: queryKeys.content.public,
     queryFn: () => api.getPublicSiteContent(),
     staleTime: PUBLIC_CONTENT_STALE_MS,
+    refetchOnMount: false,
   });
   usePublicContentScheduleRefresh(queryClient, query.data?.nextScheduleChangeAt);
   return query;
@@ -281,6 +282,7 @@ export function useSiteBrand() {
       queryKey: queryKeys.content.public,
       queryFn: () => api.getPublicSiteContent(),
       staleTime: PUBLIC_CONTENT_STALE_MS,
+      refetchOnMount: false,
       enabled: Boolean(ctxClient),
     },
     client,
@@ -288,8 +290,9 @@ export function useSiteBrand() {
   const settingsQuery = useQuery(
     {
       queryKey: queryKeys.storeSettings,
-      queryFn: () => api.adminGetSettings(),
+      queryFn: () => api.getPublicSettings(),
       staleTime: 1000 * 60 * 5,
+      refetchOnMount: false,
       enabled: Boolean(ctxClient),
     },
     client,

@@ -32,6 +32,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
+  const sessionStatus = useAuthStore((s) => s.sessionStatus);
   const loginMutation = useLogin();
   const justLoggedInRef = useRef(false);
   const headingRef = useFocusHeading();
@@ -46,11 +47,11 @@ export function LoginPage() {
   });
 
   useEffect(() => {
-    if (user && !justLoggedInRef.current) {
+    if (sessionStatus === 'authenticated' && user && !justLoggedInRef.current) {
       toast.info(t('auth.alreadyLoggedIn'));
       navigate(nextPath, { replace: true });
     }
-  }, [user, navigate, nextPath, t]);
+  }, [user, sessionStatus, navigate, nextPath, t]);
 
   const [lockSeconds, setLockSeconds] = useState(0);
 
@@ -81,8 +82,8 @@ export function LoginPage() {
       navigate(nextPath, { replace: true });
     } catch (err) {
       justLoggedInRef.current = false;
-      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
-        const sec = Number(err.details?.retryAfterSeconds ?? 60);
+      if (err instanceof ApiError && err.status === 429) {
+        const sec = Math.max(1, Math.ceil((err.retryAfterMs ?? Number(err.details?.retryAfterSeconds ?? 60) * 1000) / 1000));
         setLockSeconds(sec);
         setError('root', { message: t('authExtra.rateLimited', { seconds: sec }) });
         return;

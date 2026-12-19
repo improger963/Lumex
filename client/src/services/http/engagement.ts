@@ -7,6 +7,7 @@ import type {
   NewsletterSubscription,
   ProductReview,
   ProductReviewStatus,
+  PublicStoreSettings,
   StoreSettings,
   User,
 } from '../types';
@@ -141,8 +142,8 @@ function toNewsletter(row: ServerNewsletter): NewsletterSubscription {
 /* -------------------------------- settings -------------------------------- */
 
 /** Storefront projection: identity, delivery and thresholds, never cost inputs. */
-export function fetchPublicSettings(): Promise<StoreSettings> {
-  return request<StoreSettings>('/settings', { anonymous: true });
+export function fetchPublicSettings(): Promise<PublicStoreSettings> {
+  return request<PublicStoreSettings>('/settings', { anonymous: true });
 }
 
 /** Full staff document, finance block included. `settings` or `finance` capability. */

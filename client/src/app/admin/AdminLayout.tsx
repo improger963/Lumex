@@ -53,6 +53,21 @@ const CONTENT_TITLE_KEYS: Record<string, string> = {
 };
 
 export function AdminLayout() {
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
+  const sessionStatus = useAuthStore((s) => s.sessionStatus);
+  const permissions = useAuthStore((s) => s.permissions);
+  const location = useLocation();
+  if (sessionStatus === 'pending') return <PageLoader />;
+  if (sessionStatus !== 'authenticated' || !user || (role !== 'admin' && role !== 'manager')) {
+    const nextTarget = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/admin/login?next=${nextTarget}`} replace />;
+  }
+  if (permissions === null) return <Navigate to="/403" replace />;
+  return <AuthenticatedAdminLayout />;
+}
+
+function AuthenticatedAdminLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();

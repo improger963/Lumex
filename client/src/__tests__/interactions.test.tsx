@@ -77,6 +77,7 @@ vi.mock('../services/apiClient', async (importOriginal) => {
       getCategories: async () => [],
       getBrands: async () => [],
       adminGetSettings: async () => SETTINGS,
+      getPublicSettings: async () => SETTINGS,
       adminGetOrders: async () => EMPTY_PAGE,
       getInAppNotifications: async () => [],
     },
@@ -360,6 +361,8 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
       },
       role: 'admin',
       token: 'tok-adm',
+      sessionStatus: 'authenticated',
+      permissions: ['settings', 'finance', 'dashboard'],
     });
 
     const { container, unmount, queryClient } = renderWithProviders(
@@ -401,6 +404,8 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
       },
       role: 'admin',
       token: 'tok-adm',
+      sessionStatus: 'authenticated',
+      permissions: ['settings', 'finance', 'dashboard'],
     });
 
     const { unmount, queryClient } = renderWithProviders(
@@ -479,6 +484,8 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
       },
       role: 'manager',
       token: 'tok-mgr',
+      sessionStatus: 'authenticated',
+      permissions: ['dashboard', 'orders'],
     });
 
     const { unmount, queryClient } = renderWithProviders(

@@ -3,14 +3,23 @@ import { api } from '../services/apiClient';
 
 const GUEST_KEY_STORAGE = 'lumex_wishlist_guest_id';
 
+let memoryGuestKey: string | null = null;
+
 export function getGuestWishlistOwnerKey(): string {
   if (typeof window === 'undefined') return 'guest:ssr';
-  let id = window.localStorage.getItem(GUEST_KEY_STORAGE);
-  if (!id) {
-    id = `guest:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    window.localStorage.setItem(GUEST_KEY_STORAGE, id);
+  try {
+    const saved = window.localStorage.getItem(GUEST_KEY_STORAGE);
+    if (saved) return saved;
+  } catch {
+    // A blocked storage API must not break storefront startup.
   }
-  return id;
+  memoryGuestKey ??= `guest:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    window.localStorage.setItem(GUEST_KEY_STORAGE, memoryGuestKey);
+  } catch {
+    // Keep the same owner for this tab when persistence is unavailable.
+  }
+  return memoryGuestKey;
 }
 
 export function resolveWishlistOwnerKey(userId?: string | null): string {
@@ -137,6 +146,9 @@ function bumpOwnerVersion(ownerKey: string): void {
 
 /** Many components consume useWishlist; run one hydrate per owner key at a time. */
 const hydrateInFlight = new Map<string, Promise<void>>();
+const mergeInFlight = new Map<string, Promise<void>>();
+const hydrateSelections = new Map<string, number>();
+let selectionRevision = 0;
 
 type WishlistState = {
   items: string[];
@@ -153,8 +165,19 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
   hydrated: false,
   hydrate: async (userId) => {
     const ownerKey = resolveWishlistOwnerKey(userId);
+    const merge = mergeInFlight.get(ownerKey);
+    if (merge) return merge;
+    if (get().ownerKey === ownerKey && get().hydrated) return;
+    if (get().ownerKey !== ownerKey) {
+      selectionRevision += 1;
+      set({ ownerKey, items: [], hydrated: false });
+    }
+    const selectionAtStart = selectionRevision;
     const inFlight = hydrateInFlight.get(ownerKey);
-    if (inFlight) return inFlight;
+    if (inFlight && hydrateSelections.get(ownerKey) === selectionAtStart) return inFlight;
+    const apply = (state: Partial<WishlistState>) => {
+      if (get().ownerKey === ownerKey && selectionRevision === selectionAtStart) set(state);
+    };
     const versionAtStart = ownerVersions.get(ownerKey) ?? 0;
     const run = enqueueForOwner(ownerKey, async () => {
       try {
@@ -162,7 +185,7 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
         if ((ownerVersions.get(ownerKey) ?? 0) !== versionAtStart) {
           // A toggle changed the list while this fetch was in flight; the local
           // intent wins and its own request is queued right behind this hydrate.
-          set({ items: get().items, ownerKey, hydrated: true });
+          apply({ hydrated: true });
           return;
         }
         const pending = readPendingWishlist(ownerKey);
@@ -182,27 +205,33 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
             // Keep the intent so the next hydrate can retry it.
             writePendingWishlist(ownerKey, pending.items);
           }
-          set({ items: merged, ownerKey, hydrated: true });
+          apply({ items: merged, hydrated: true });
           return;
         }
-        set({ items, ownerKey, hydrated: true });
+        apply({ items, hydrated: true });
       } catch {
         // The wishlist is a non-critical overlay: an unreachable backend must not
         // leave consumers stuck in a never-hydrated state. Keep any local items and
         // mark hydrated so the UI degrades gracefully instead of hanging.
-        set({ ownerKey, hydrated: true });
+        apply({ hydrated: true });
       }
     });
     hydrateInFlight.set(ownerKey, run);
+    hydrateSelections.set(ownerKey, selectionAtStart);
     try {
       await run;
     } finally {
-      hydrateInFlight.delete(ownerKey);
+      if (hydrateInFlight.get(ownerKey) === run) {
+        hydrateInFlight.delete(ownerKey);
+        hydrateSelections.delete(ownerKey);
+      }
     }
   },
   toggle: (productId, userId) => {
     const ownerKey = resolveWishlistOwnerKey(userId);
-    const prev = get().items;
+    const prev = get().ownerKey === ownerKey ? get().items : [];
+    if (get().ownerKey !== ownerKey) selectionRevision += 1;
+    const selectionAtStart = selectionRevision;
     const exists = prev.includes(productId);
     const next = exists ? prev.filter((id) => id !== productId) : [productId, ...prev];
     // optimistic update, mirrored to localStorage so it survives a fast reload
@@ -212,7 +241,9 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
     return enqueueForOwner(ownerKey, async () => {
       try {
         const res = await api.toggleWishlist(ownerKey, productId);
-        set({ items: res.items, ownerKey, hydrated: true });
+        if (get().ownerKey === ownerKey && selectionRevision === selectionAtStart) {
+          set({ items: res.items, hydrated: true });
+        }
         clearPendingWishlist(ownerKey, intentTs);
         syncWishlistAcrossTabs(ownerKey, res.items);
         return res.added;
@@ -223,27 +254,43 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
             ? current
             : [productId, ...current]
           : current.filter((id) => id !== productId);
-        set({ items: reverted });
+        if (get().ownerKey === ownerKey && selectionRevision === selectionAtStart) {
+          set({ items: reverted });
+        }
         clearPendingWishlist(ownerKey, intentTs);
         throw err;
       }
     });
   },
-  mergeOnLogin: async (userId) => {
-    const guestKey = getGuestWishlistOwnerKey();
-    const merged = await enqueueForOwner(guestKey, () =>
-      api.mergeWishlist(guestKey, userId),
-    );
+  mergeOnLogin: (userId) => {
     const nextOwnerKey = `user:${userId}`;
-    clearPendingWishlist(guestKey);
-    clearPendingWishlist(nextOwnerKey);
-    bumpOwnerVersion(nextOwnerKey);
-    set({
-      items: merged,
-      ownerKey: nextOwnerKey,
-      hydrated: true,
+    const existing = mergeInFlight.get(nextOwnerKey);
+    if (existing) return existing;
+    const guestKey = getGuestWishlistOwnerKey();
+    selectionRevision += 1;
+    const selectionAtStart = selectionRevision;
+    set({ ownerKey: nextOwnerKey, items: [], hydrated: false });
+    const run = enqueueForOwner(guestKey, () => enqueueForOwner(nextOwnerKey, async () => {
+      try {
+        const merged = await api.mergeWishlist(guestKey, userId);
+        clearPendingWishlist(guestKey);
+        clearPendingWishlist(nextOwnerKey);
+        bumpOwnerVersion(nextOwnerKey);
+        if (get().ownerKey === nextOwnerKey && selectionRevision === selectionAtStart) {
+          set({ items: merged, hydrated: true });
+        }
+        syncWishlistAcrossTabs(nextOwnerKey, merged);
+      } catch (error) {
+        if (get().ownerKey === nextOwnerKey && selectionRevision === selectionAtStart) {
+          set({ hydrated: true });
+        }
+        throw error;
+      }
+    })).finally(() => {
+      if (mergeInFlight.get(nextOwnerKey) === run) mergeInFlight.delete(nextOwnerKey);
     });
-    syncWishlistAcrossTabs(nextOwnerKey, merged);
+    mergeInFlight.set(nextOwnerKey, run);
+    return run;
   },
 }));
 

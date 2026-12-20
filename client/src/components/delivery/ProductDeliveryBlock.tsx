@@ -89,7 +89,7 @@ export function ProductDeliveryBlock({
 
   const pickupReady = isPickupReadyToday(product, now, settings);
   const pickupDisabled = product.pickupReady === false;
-  const regions = settings.regions ?? [];
+  const regions = (settings.regions ?? []).filter((zone) => zone.enabled !== false);
 
   // BUG-013: the cutoff lives only in the delivery schedule block — the
   // per-method mirror was removed as a redundant field.
@@ -174,7 +174,7 @@ export function ProductDeliveryBlock({
         {rows.map(({ method, estimate, label }) => {
           const selected = method.id === activeMethodId;
           const disabled =
-            estimate.mode === 'discontinued' ||
+            !estimate.available ||
             (method.id === 'pickup' && pickupDisabled);
           return (
             <button

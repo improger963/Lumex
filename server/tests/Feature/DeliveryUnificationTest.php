@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AccountStatus;
 use App\Models\Role;
+use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Delivery\DeliveryTariffResolver;
 use App\Services\Settings\StoreSettingsService;
@@ -232,6 +233,141 @@ final class DeliveryUnificationTest extends TestCase
         $none = $resolver->forMethod(null);
         $this->assertFalse($none['enabled']);
         $this->assertFalse($none['courier']);
+    }
+
+    public function test_zone_projection_preserves_all_effective_legacy_tariffs_without_writing(): void
+    {
+        $service = app(StoreSettingsService::class);
+        $service->document();
+        $row = StoreSetting::query()->where('group_key', StoreSetting::GROUP_STORE)->firstOrFail();
+        $raw = $row->data;
+        $raw['regions'] = [
+            ['id' => 'new-zone', 'name' => ['hy' => 'Գոտի', 'ru' => 'Зона'], 'shippingCost' => 2345],
+            ['id' => 'zero', 'name' => ['hy' => 'Զրո', 'ru' => 'Ноль'], 'shippingCost' => 1234, 'freeAbove' => 0],
+        ];
+        $raw['shippingMethods'][0]['freeAbove'] = 42000;
+        $raw['shippingMethods'][1]['freeAbove'] = 87000;
+        $raw['shippingMethods'][1]['regionTransitDays'] = ['new-zone' => ['min' => 2, 'max' => 4]];
+        $row->forceFill(['data' => $raw])->save();
+        $before = [];
+        foreach ($raw['regions'] as $zone) {
+            foreach (['yerevan_courier', 'regions_courier', 'pickup'] as $method) {
+                $before[$zone['id']][$method] = DeliveryTariffResolver::forDocument($raw, $method, $zone['id']);
+            }
+        }
+        $doc = $service->document();
+        $this->assertSame($raw, $row->fresh()->data, 'GET must not mutate settings or their version');
+        $this->assertEquals(87000, $doc['regions'][0]['freeAbove']);
+        $this->assertSame(['min' => 2, 'max' => 4], $doc['regions'][0]['transitDays']);
+        $this->assertSame(['hy' => '2–4 աշխ. օր', 'ru' => '2–4 раб. дн.'], $doc['regions'][0]['description']);
+        foreach ($before as $zone => $tariffs) {
+            foreach ($tariffs as $method => $tariff) {
+                $after = DeliveryTariffResolver::forDocument($doc, $method, $zone);
+                $this->assertSame($tariff['fee_minor'], $after['fee_minor']);
+                if ($tariff['courier']) {
+                    $this->assertSame($tariff['free_above_minor'], $after['free_above_minor']);
+                }
+            }
+        }
+        $saved = $service->updateStore(['regions' => $doc['regions'], 'pickupEnabled' => true], $this->makeAdmin(), $doc['version']);
+        $this->assertEquals(0, $saved['regions'][1]['freeAbove']);
+        $this->assertSame(4200000, app(DeliveryTariffResolver::class)->forMethod('yerevan_courier', 'new-zone')['free_above_minor']);
+        $this->assertSame(8700000, app(DeliveryTariffResolver::class)->forMethod('regions_courier', 'new-zone')['free_above_minor']);
+        $saved['regions'][0]['freeAbove'] = 55000;
+        $service->updateStore(['regions' => $saved['regions'], 'pickupEnabled' => true], $this->makeAdmin(), $saved['version']);
+        $this->assertSame(5500000, app(DeliveryTariffResolver::class)->forMethod('yerevan_courier', 'new-zone')['free_above_minor']);
+    }
+
+    public function test_unified_zone_save_preserves_locking_and_rejects_invalid_timeframes(): void
+    {
+        $admin = $this->makeAdmin();
+        $doc = app(StoreSettingsService::class)->document();
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'regions' => $doc['regions'], 'pickupEnabled' => true, 'expectedVersion' => $doc['version'] + 1,
+        ])->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
+        $doc['regions'][0]['transitDays'] = ['min' => 5, 'max' => 2];
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'regions' => $doc['regions'], 'pickupEnabled' => true, 'expectedVersion' => $doc['version'],
+        ])->assertStatus(422);
+    }
+
+    public function test_unified_delivery_rejects_malformed_zones_and_duplicate_tariff_inputs_without_writing(): void
+    {
+        $admin = $this->makeAdmin();
+        $service = app(StoreSettingsService::class);
+        $doc = $service->document();
+        $row = StoreSetting::query()->where('group_key', StoreSetting::GROUP_STORE)->firstOrFail();
+        $stored = $row->data;
+
+        foreach ([null, 'invalid', ['invalid']] as $zones) {
+            $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+                'regions' => $zones, 'pickupEnabled' => false, 'expectedVersion' => $doc['version'],
+            ])->assertStatus(422);
+        }
+        foreach (['shippingMethods' => $doc['shippingMethods'], 'freeShippingThreshold' => 0] as $key => $value) {
+            $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+                'regions' => $doc['regions'], 'pickupEnabled' => false, $key => $value,
+            ])->assertStatus(422);
+        }
+        $zones = $doc['regions'];
+        unset($zones[0]['freeAbove']);
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'regions' => $zones, 'pickupEnabled' => false,
+        ])->assertStatus(422);
+
+        $this->assertSame($stored, $row->fresh()->data);
+        $this->assertSame($doc['version'], $service->document()['version']);
+    }
+
+    public function test_disabled_or_deleted_zones_cannot_be_quoted_or_placed_but_pickup_survives(): void
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->seedCartedCustomer();
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier', 'deliveryRegion' => 'syunik', 'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+        $doc = app(StoreSettingsService::class)->document();
+        foreach ($doc['regions'] as &$zone) {
+            $zone['enabled'] = false;
+        }
+        unset($zone);
+        app(StoreSettingsService::class)->updateStore(['regions' => $doc['regions'], 'pickupEnabled' => true], $admin);
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")
+            ->assertOk()->assertJsonPath('delivery.available', false);
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => 'disabled-zone-'.uniqid(), 'confirmed' => true,
+        ])->assertStatus(422)->assertJsonPath('code', 'DELIVERY_METHOD_INVALID');
+        app(StoreSettingsService::class)->updateStore(['regions' => [], 'pickupEnabled' => true], $admin);
+        $this->assertSame([], app(StoreSettingsService::class)->publicView()['regions']);
+        $this->assertFalse(app(DeliveryTariffResolver::class)->isEnabled('regions_courier', 'syunik'));
+        $this->assertTrue(app(DeliveryTariffResolver::class)->isEnabled('pickup', 'syunik'));
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier', 'deliveryRegion' => 'syunik',
+        ])->assertStatus(422)->assertJsonPath('code', 'DELIVERY_METHOD_INVALID');
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", ['deliveryMethod' => 'pickup'])->assertOk();
+    }
+
+    public function test_new_zone_crud_and_zero_threshold_round_trip_through_public_settings(): void
+    {
+        $admin = $this->makeAdmin();
+        $service = app(StoreSettingsService::class);
+        $doc = $service->document();
+        $zone = ['id' => 'custom', 'name' => ['hy' => 'Նոր գոտի', 'ru' => 'Новая зона'],
+            'shippingCost' => 1777, 'freeAbove' => 0, 'enabled' => true, 'transitDays' => ['min' => 2, 'max' => 3]];
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'regions' => [$zone], 'pickupEnabled' => false, 'expectedVersion' => $doc['version'],
+        ])->assertOk();
+        $public = $service->publicView();
+        $this->assertCount(1, $public['regions']);
+        $this->assertEquals(1777, $public['regions'][0]['shippingCost']);
+        $this->assertEquals(0, $public['regions'][0]['freeAbove']);
+        $this->assertFalse(app(DeliveryTariffResolver::class)->isEnabled('pickup'));
+        $tariff = app(DeliveryTariffResolver::class)->forMethod('regions_courier', 'custom');
+        $this->assertSame(177700, $tariff['fee_minor']);
+        $this->assertSame(0, $tariff['free_above_minor']);
+        $service->updateStore(['regions' => [], 'pickupEnabled' => true], $admin, $public['version']);
+        $this->assertSame([], $service->document()['regions']);
     }
 
     // ── harness ──────────────────────────────────────────────────────────────

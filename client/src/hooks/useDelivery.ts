@@ -123,18 +123,22 @@ export function useDeliveryContext(): DeliveryContext {
     persistDeliveryRegion(next);
   }, []);
 
+  const activeRegion = settings && !settings.regions.some((zone) => zone.id === region && zone.enabled !== false)
+    ? settings.regions.find((zone) => zone.enabled !== false)?.id ?? ''
+    : region;
+
   return useMemo(
     () => ({
       settings: settings ?? {},
       deliverySettings: resolveDeliverySettings(settings),
-      methods: (settings?.shippingMethods ?? DEFAULT_SHIPPING_METHODS).filter(
-        (method) => method.enabled !== false,
-      ),
-      region,
+      methods: (settings?.shippingMethods ?? DEFAULT_SHIPPING_METHODS)
+        .map((method) => resolveShippingMethodConfig(method, settings, activeRegion))
+        .filter((method) => method.enabled !== false && (method.id === 'pickup' || !settings || Boolean(activeRegion))),
+      region: activeRegion,
       setRegion,
       now,
     }),
-    [settings, region, setRegion, now],
+    [settings, activeRegion, setRegion, now],
   );
 }
 

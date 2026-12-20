@@ -36,8 +36,8 @@ export function DeliveryPage() {
   const cms = useCmsPageOverride('delivery');
   const title = cms?.title || content.title;
   const cmsToc = cms ? extractRichTextHeadings(cms.nodes) : undefined;
-  const regions =
-    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regions = settings ? settings.regions.filter((zone) => zone.enabled !== false) : REGIONS;
+  const pickupEnabled = settings?.shippingMethods?.find((method) => method.id === 'pickup')?.enabled ?? true;
   const address = settings
     ? getLocalized(settings.address, lang)
     : t('footer.address');
@@ -48,10 +48,11 @@ export function DeliveryPage() {
   const yerevanCfg = resolveShippingMethodConfig('yerevan_courier', settings);
   const regionsCfg = resolveShippingMethodConfig('regions_courier', settings);
   const getRegionTransitLabel = (regionId: string) => {
-    const range =
-      regionId === 'yerevan'
+    const zone = regions.find((row) => row.id === regionId);
+    if (zone?.description) return getLocalized(zone.description, lang);
+    const range = zone?.transitDays ?? (regionId === 'yerevan'
         ? yerevanCfg.transitDays
-        : regionsCfg.regionTransitDays?.[regionId] ?? regionsCfg.transitDays;
+        : regionsCfg.regionTransitDays?.[regionId] ?? regionsCfg.transitDays);
     if (settings?.shippingMethods && range) {
       const label =
         range.min === range.max
@@ -80,7 +81,9 @@ export function DeliveryPage() {
   return (
     <LegalPageLayout
       title={title}
-      sections={cms ? [] : content.sections}
+      sections={cms ? [] : content.sections.filter((section) =>
+        (!settings || !['zones', 'rates'].includes(section.id)) &&
+        (pickupEnabled || section.id !== 'pickup'))}
       tocSections={cms ? cmsToc : undefined}
       extraContent={
         <div className="space-y-6">
@@ -169,7 +172,7 @@ export function DeliveryPage() {
             </div>
           </section>
 
-          <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
+          {pickupEnabled && <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
             <div className="flex items-center gap-2 font-heading text-h4 text-ink">
               <MapPin className="size-4 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
               <h2>{t('legal.delivery.pickupTitle')}</h2>
@@ -191,7 +194,7 @@ export function DeliveryPage() {
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Button>
             </div>
-          </section>
+          </section>}
         </div>
       }
     />

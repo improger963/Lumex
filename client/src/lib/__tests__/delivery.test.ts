@@ -36,7 +36,41 @@ import {
   parseTimeToMinutes,
   resolveDeliverySettings,
   resolveMethodForRegion,
+  resolveShippingMethodConfig,
 } from '../delivery';
+
+describe('unified delivery zones (BUG-013)', () => {
+  const settings: Partial<StoreSettings> = {
+    shippingMethods: [{ id: 'regions_courier', enabled: false, cost: 9999, freeAbove: 99999,
+      eta: { hy: 'old', ru: 'old' }, transitDays: { min: 7, max: 8 } },
+      { id: 'pickup', enabled: true, cost: 0, eta: { hy: '', ru: '' } }],
+    regions: [{ id: 'custom', name: { hy: 'Գոտի', ru: 'Зона' }, enabled: true,
+      shippingCost: 1777, freeAbove: 0, transitDays: { min: 2, max: 3 },
+      description: { hy: '2–3 աշխ. օր', ru: '2–3 раб. дн.' } }],
+  };
+
+  it('uses zone money, availability, localized descriptions and timeframe over legacy methods', () => {
+    expect(resolveShippingMethodConfig('regions_courier', settings, 'custom')).toMatchObject({
+      cost: 1777, freeAbove: 0, enabled: true, transitDays: { min: 2, max: 3 },
+      eta: { hy: '2–3 աշխ. օր', ru: '2–3 раб. дн.' },
+    });
+    const estimate = estimateDelivery({ stock: 5 }, 1, 'regions_courier', 'custom', new Date('2026-10-05T06:00:00Z'), settings);
+    expect(estimate).toMatchObject({ available: true, minDays: 2, maxDays: 3 });
+  });
+
+  it('makes removed and disabled zones unavailable while pickup stays independent', () => {
+    expect(resolveShippingMethodConfig('regions_courier', { ...settings, regions: [] }, 'custom').enabled).toBe(false);
+    const disabled = { ...settings, regions: settings.regions!.map((zone) => ({ ...zone, enabled: false })) };
+    expect(resolveShippingMethodConfig('regions_courier', disabled, 'custom').enabled).toBe(false);
+    expect(resolveShippingMethodConfig('pickup', disabled, 'custom')).toMatchObject({ enabled: true, cost: 0 });
+  });
+
+  it('keeps inherited cross-method tariffs until the owner explicitly replaces them', () => {
+    const legacy = { ...settings, regions: settings.regions!.map((zone) => ({ ...zone,
+      legacyTariffs: { regions_courier: { shippingCost: 2345, freeAbove: 42000 } } })) };
+    expect(resolveShippingMethodConfig('regions_courier', legacy, 'custom')).toMatchObject({ cost: 2345, freeAbove: 42000 });
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures. Asia/Yerevan is UTC+4 all year (no DST), so UTC instants map to a

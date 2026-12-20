@@ -271,8 +271,8 @@ export function CartPage() {
   const vatRate = settings?.vatRate ?? 20;
   const vatAmount = computeIncludedVat(total, vatRate);
   const freeShipping = computeFreeShippingProgress(
-    subtotal,
-    settings?.freeShippingThreshold ?? 50000,
+    total,
+    settings?.regions.find((zone) => zone.id === region && zone.enabled !== false)?.freeAbove ?? 0,
   );
 
   const handleApplyCoupon = async (e: React.FormEvent) => {

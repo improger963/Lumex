@@ -715,14 +715,14 @@ gates. Final manual acceptance stays with the operator.
     closes with Escape — no crash, no console errors across all sessions.
 - **Status:** FIXED (automated + live verified).
 
-## BUG-013 — Delivery configuration split across three sources with conflicting values
+## BUG-013 — Delivery configuration conflicts and duplicate editable delivery UI
 
 - **Severity:** P1 (checkout charged delivery fees from an env catalogue nobody could edit
   while the storefront displayed fees from the settings document — two sources of truth for
   commercial money, disagreeing silently).
 - **Reported:** 2026-12-21 — region rates, global free-shipping thresholds and delivery
   method rates overlapped and contained conflicting values.
-- **Affected modules:**
+- **Affected modules (initial backend fix):**
   - Server: `Services/Checkout/CheckoutEngine.php`, `Actions/Order/PlaceOrder.php`,
     `Models/CheckoutSession.php`, `Http/Requests/UpdateCheckoutRequest.php`,
     `Http/Resources/CheckoutResource.php`, `Services/Settings/StoreSettingsService.php`,
@@ -793,7 +793,7 @@ gates. Final manual acceptance stays with the operator.
   silently chosen or overwritten — conflicts are listed for the owner to reconcile in the
   settings form; hy/ru localization maintained (Armenian + Russian panel copy);
   V7 engine/tables untouched.
-- **Verification:**
+- **Initial backend verification (before reopening):**
   - Server: new `tests/Feature/DeliveryUnificationTest.php` (9 tests) — zone fee
     `settings_region`, method fallback `settings_method`, disabled method → 422
     `DELIVERY_METHOD_INVALID`, `freeAbove` zeroes the fee with `freeByThreshold`, placed
@@ -811,4 +811,50 @@ gates. Final manual acceptance stays with the operator.
     `freeByThreshold: true`; `regions_courier` (disabled in settings) → 422
     `DELIVERY_METHOD_INVALID`; pickup → fee 0, `courier: false`, `feeSource: non_courier`.
     Test product re-archived afterwards; dev baseline restored.
-- **Status:** FIXED (automated + live verified).
+- **Initial status:** Backend calculation fixed; reopened because duplicate editable
+  delivery sections and commercial inputs remained in admin.
+
+### Reopened — unified zone management
+
+- **Remaining root cause:** the SettingsPage still separately edited region tariffs,
+  method tariffs, a global threshold, and duplicate timeframe overrides. Backend
+  unification alone did not provide the requested single management surface.
+- **Completed UI:** one `delivery-management` section. Each zone has Armenian and
+  Russian names, an enabled switch, delivery fee, explicit free-shipping threshold,
+  and a structured minimum/maximum working-day timeframe. Zones can be added,
+  edited, and removed, including the final zone. New zones start disabled with
+  blank monetary inputs; the owner must enter their commercial values.
+- **Removed duplication:** global and method-level fee/threshold editors, method ETA
+  editors, separate shipping-method settings, and duplicate region-transit editors.
+  The shared operating schedule remains within the unified section. Store pickup
+  has an independent enabled switch and readiness window; pickup always charges zero.
+- **Safe compatibility:** `StoreSettingsService` projects complete zones using the
+  existing `DeliveryTariffResolver::forDocument()` without writing on read. Missing
+  legacy zone money resolves to the previously effective tariff. Different inherited
+  cross-method courier tariffs are preserved as read-only zone snapshots and shown
+  to the owner; unrelated saves keep them. An explicit zone fee/threshold edit
+  replaces those differences, as explained in the localized warning. Legacy
+  method/global values remain frozen compatibility fallbacks, not editable admin
+  controls. Unified API saves reject duplicate legacy tariff inputs.
+- **Storefront authority:** zone settings drive delivery estimates, product delivery
+  choices, the delivery information page, cart free-shipping progress, and checkout.
+  Armenian/Russian delivery descriptions are generated from structured zone ranges.
+  Disabled/deleted zones are excluded without resurrecting default lists; checkout
+  also refuses unavailable selected delivery at final placement. Pickup remains
+  independent of courier zone deletion or disabling.
+- **Preserved guarantees:** historical order fees are untouched; optimistic version
+  checks still return `409 VERSION_CONFLICT`; BUG-008 list replacement and dependent
+  override pruning remain, including deletion of the final region. No new migration,
+  delivery engine rebuild, or development commercial-data rewrite was performed.
+- **Reopened verification:**
+  - Server: `DeliveryUnificationTest` now **14 tests / 138 assertions**, covering legacy
+    rate preservation, read-only projection, structured descriptions, zone CRUD,
+    zero thresholds, pickup independence, stale versions, malformed requests,
+    duplicate tariff rejection, and unavailable-zone quote/placement guards.
+    Full server suite **322 passed / 2679 assertions** (isolated SQLite test database).
+  - Client: full Vitest suite **402 passed (41 files)**; TypeScript clean;
+    `check:guards` **28 rules passed**. Admin regression verifies one section,
+    removed duplicate inputs, independent pickup, and add/remove-zone controls.
+  - PHP formatting and `git diff --check` clean. Current changes are automated-tested;
+    the live checks above belong to the earlier backend fix, not this reopened UI pass.
+- **Status:** FIXED (reopened requirement implemented; automated verified).

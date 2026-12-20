@@ -644,13 +644,9 @@ export function calculateShippingCost(params: {
     return { cost: 0 };
   }
 
-  const regions =
-    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regions = settings?.regions ?? REGIONS;
   const regionObj = regions.find((r) => r.id === regionId);
-  const methodConfigs =
-    settings?.shippingMethods && settings.shippingMethods.length > 0
-      ? settings.shippingMethods
-      : DEFAULT_SHIPPING_METHODS;
+  const methodConfigs = settings?.shippingMethods ?? DEFAULT_SHIPPING_METHODS;
 
   const effectiveMethodId =
     method === 'courier'
@@ -660,8 +656,13 @@ export function calculateShippingCost(params: {
       : method;
   const methodCfg = methodConfigs.find((m) => m.id === effectiveMethodId);
 
+  if (settings?.regions && regionId && (!regionObj || regionObj.enabled === false)) {
+    return { cost: 0, freeAbove: 0 };
+  }
+
+  const legacy = regionObj?.legacyTariffs?.[effectiveMethodId];
   const freeThreshold =
-    regionObj?.freeAbove ??
+    legacy?.freeAbove ?? regionObj?.freeAbove ??
     methodCfg?.freeAbove ??
     settings?.freeShippingThreshold ??
     (regionId === 'yerevan' ? 50000 : undefined);
@@ -670,7 +671,7 @@ export function calculateShippingCost(params: {
     return { cost: 0, freeAbove: freeThreshold };
   }
 
-  const baseCost = regionObj?.shippingCost ?? methodCfg?.cost ?? 2500;
+  const baseCost = legacy?.shippingCost ?? regionObj?.shippingCost ?? methodCfg?.cost ?? 2500;
   return { cost: baseCost, freeAbove: freeThreshold };
 }
 

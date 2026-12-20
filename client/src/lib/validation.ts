@@ -315,9 +315,14 @@ export const settingsFormSchema = z.object({
       id: z.string().min(1),
       name: localizedStringSchema,
       shippingCost: z.number().min(0, { message: 'validation.stockNonNegative' }),
-      freeAbove: z.number().positive().optional(),
+      freeAbove: z.number().min(0).max(100000000),
+      enabled: z.boolean(),
+      methodId: z.enum(['yerevan_courier', 'regions_courier']).optional(),
+      transitDays: z.object({ min: dayInputSchema, max: dayInputSchema })
+        .refine((range) => range.min <= range.max, { path: ['max'], message: 'delivery.admin.rangeInvalid' }),
     }),
-  ),
+  ).refine((zones) => new Set(zones.map((zone) => zone.id)).size === zones.length, { message: 'delivery.admin.rangeInvalid' }),
+  pickupEnabled: z.boolean(),
   socialLinks: z.object({
     instagram: optionalUrlSchema,
     facebook: optionalUrlSchema,
@@ -380,30 +385,14 @@ export const settingsFormSchema = z.object({
       defaultLeadMax: dayInputSchema,
       pickupReadyMin: dayInputSchema,
       pickupReadyMax: dayInputSchema,
-      yerevanTransitMin: dayInputSchema,
-      yerevanTransitMax: dayInputSchema,
-      regionsTransitMin: dayInputSchema,
-      regionsTransitMax: dayInputSchema,
       allowOnOrderPurchases: z.boolean(),
       splitShipments: z.boolean(),
-      regionTransit: z
-        .array(
-          z.object({
-            regionId: z.string().min(1),
-            enabled: z.boolean(),
-            min: dayInputSchema,
-            max: dayInputSchema,
-          }),
-        )
-        .optional(),
     })
     .superRefine((val, ctx) => {
       const pairs = [
         ['handlingDaysMin', 'handlingDaysMax'],
         ['defaultLeadMin', 'defaultLeadMax'],
         ['pickupReadyMin', 'pickupReadyMax'],
-        ['yerevanTransitMin', 'yerevanTransitMax'],
-        ['regionsTransitMin', 'regionsTransitMax'],
       ] as const;
       for (const [minKey, maxKey] of pairs) {
         if (val[minKey] > val[maxKey]) {
@@ -414,27 +403,7 @@ export const settingsFormSchema = z.object({
           });
         }
       }
-      val.regionTransit?.forEach((row, index) => {
-        if (row.min > row.max) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['regionTransit', index, 'max'],
-            message: 'delivery.admin.rangeInvalid',
-          });
-        }
-      });
     })
-    .optional(),
-  shippingMethods: z
-    .array(
-      z.object({
-        id: z.enum(['yerevan_courier', 'regions_courier', 'pickup']),
-        enabled: z.boolean(),
-        cost: z.number().min(0, { message: 'validation.stockNonNegative' }),
-        freeAbove: z.number().positive().optional(),
-        eta: localizedStringSchema,
-      }),
-    )
     .optional(),
   enabledPaymentMethods: z
     .array(
@@ -448,7 +417,6 @@ export const settingsFormSchema = z.object({
       ]),
     )
     .optional(),
-  freeShippingThreshold: z.number().min(0).optional(),
   defaultLowStockThreshold: z.number().int().min(0).max(100).optional(),
   vatRate: z.number().min(0).max(50).optional(),
   communication: z

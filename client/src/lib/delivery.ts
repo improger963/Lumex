@@ -123,6 +123,7 @@ function fallbackEta(): { hy: string; ru: string } {
 export function resolveShippingMethodConfig(
   method: ShippingMethodConfig | ShippingMethod | null | undefined,
   settings?: Partial<StoreSettings> | null,
+  regionId?: string | null,
 ): ShippingMethodConfig {
   const methodId: ShippingMethod =
     typeof method === 'string' ? method : method?.id ?? 'yerevan_courier';
@@ -138,17 +139,25 @@ export function resolveShippingMethodConfig(
     eta: fallbackEta(),
     transitDays: METHOD_TRANSIT_DEFAULTS[configId],
   };
-  if (!fromSettings) return fallback;
-  return {
+  const resolved = {
     ...fallback,
     ...fromSettings,
+    enabled: fromSettings?.enabled ?? (settings?.shippingMethods ? false : true),
     id: configId,
-    eta: fromSettings.eta ?? fallback.eta,
-    transitDays: normalizeRange(
-      fromSettings.transitDays,
-      METHOD_TRANSIT_DEFAULTS[configId],
-    ),
+    eta: fromSettings?.eta ?? fallback.eta,
+    transitDays: normalizeRange(fromSettings?.transitDays, METHOD_TRANSIT_DEFAULTS[configId]),
   };
+  if (configId === 'pickup') return { ...resolved, cost: 0 };
+  const zone = settings?.regions?.find((row) => row.id === regionId);
+  if (zone) {
+    const legacy = zone.legacyTariffs?.[configId];
+    return { ...resolved, enabled: zone.enabled ?? resolved.enabled,
+      cost: legacy?.shippingCost ?? zone.shippingCost, freeAbove: legacy?.freeAbove ?? zone.freeAbove ?? resolved.freeAbove,
+      transitDays: zone.transitDays ?? resolved.regionTransitDays?.[zone.id] ?? resolved.transitDays,
+      regionTransitDays: { ...resolved.regionTransitDays, [zone.id]: zone.transitDays ?? resolved.regionTransitDays?.[zone.id] ?? resolved.transitDays },
+      eta: zone.description ?? resolved.eta };
+  }
+  return regionId && settings?.regions ? { ...resolved, enabled: false } : resolved;
 }
 
 /** Yerevan vs regions, inferred from the selected region/city. */
@@ -468,7 +477,7 @@ function computeEstimate({
     mode = 'in_stock';
   }
 
-  const available =
+  const available = !methodConfig.enabled ? false :
     mode === 'discontinued'
       ? false
       : mode === 'out_of_stock' || mode === 'on_order'
@@ -614,7 +623,7 @@ export function estimateDelivery(
     // `DeliverySettings`, otherwise id-based callers (catalog filter, API sort,
     // admin preview) would silently lose configured transit days and per-region
     // overrides.
-    method: resolveShippingMethodConfig(method, settings),
+    method: resolveShippingMethodConfig(method, settings, region),
     region,
     now,
     settings: resolveDeliverySettings(settings),
@@ -639,7 +648,7 @@ export function estimateCartDelivery(
 ): DeliveryEstimate | null {
   if (!lines || lines.length === 0) return null;
   const resolved = resolveDeliverySettings(settings);
-  const methodConfig = resolveShippingMethodConfig(method, settings);
+  const methodConfig = resolveShippingMethodConfig(method, settings, region);
   const estimates = lines.map((line) =>
     computeEstimate({
       product: line.product,

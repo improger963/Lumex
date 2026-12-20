@@ -119,23 +119,22 @@ export function CheckoutPage() {
   const savedAddresses = addressesQuery.data ?? [];
   const { data: settings } = useStoreSettings();
   const wholesaleTier = useWholesaleTier();
-  const regions =
-    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regions = useMemo(() => settings ? settings.regions.filter((zone) => zone.enabled !== false) : REGIONS, [settings]);
 
   const shippingMethodConfigs =
-    settings?.shippingMethods && settings.shippingMethods.length > 0
-      ? settings.shippingMethods
-      : DEFAULT_SHIPPING_METHODS;
+    settings?.shippingMethods ?? DEFAULT_SHIPPING_METHODS;
 
   const visibleShippingMethods = useMemo(() => {
-    const enabledSet = new Set(
-      shippingMethodConfigs.filter((m) => m.enabled).map((m) => m.id),
-    );
+    const enabledSet = new Set(shippingMethodConfigs.filter((method) => {
+      if (method.id === 'pickup' || !settings) return method.enabled;
+      return settings.regions.some((zone) => zone.enabled !== false &&
+        (zone.methodId ?? (zone.id === 'yerevan' ? 'yerevan_courier' : 'regions_courier')) === method.id);
+    }).map((method) => method.id));
     const filtered = SHIPPING_METHODS.filter((m) =>
       enabledSet.has(m.id as 'yerevan_courier' | 'regions_courier' | 'pickup'),
     );
-    return filtered.length > 0 ? filtered : SHIPPING_METHODS;
-  }, [shippingMethodConfigs]);
+    return filtered;
+  }, [shippingMethodConfigs, settings]);
 
   const visiblePaymentMethods = useMemo(() => {
     const enabled = settings?.enabledPaymentMethods;
@@ -230,7 +229,7 @@ export function CheckoutPage() {
         email: user?.email || '',
       },
       shipping: {
-        region: 'yerevan',
+        region: regions[0]?.id ?? '',
         city: defaultCity,
         street: '',
         building: '',
@@ -246,6 +245,13 @@ export function CheckoutPage() {
   });
 
   const watchedValues = watch();
+  useEffect(() => {
+    const current = getValues('shipping.region');
+    const next = regions[0]?.id ?? '';
+    if (settings && current !== next && !regions.some((zone) => zone.id === current)) {
+      setValue('shipping.region', next, { shouldValidate: true });
+    }
+  }, [settings, regions, getValues, setValue]);
 
   useEffect(() => {
     if (user) {

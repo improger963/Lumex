@@ -7,7 +7,6 @@ import {
   AlertCircle,
   CalendarClock,
   CreditCard,
-  MapPin,
   MessagesSquare,
   Plus,
   Send,
@@ -36,9 +35,7 @@ import { useAdminUpdateSettings, useDeliveryConfigConflicts, useStoreSettings } 
 import { useDeliveryNow, useDeliveryRangeLabel } from '../../hooks/useDelivery';
 import { DEFAULT_BRAND_NAME } from '../../lib/brand';
 import {
-  DEFAULT_SHIPPING_METHODS,
   PAYMENT_METHODS,
-  SHIPPING_METHODS,
 } from '../../lib/constants';
 import { estimateDelivery, getDefaultDeliverySettings } from '../../lib/delivery';
 import { formatMinor } from '../../lib/minor';
@@ -71,9 +68,7 @@ const SETTINGS_SECTIONS: Array<{
   labelKey: string;
 }> = [
   { id: 'store-identity', icon: Store, labelKey: 'admin.settings.sections.storeInfo' },
-  { id: 'delivery-regions', icon: MapPin, labelKey: 'admin.settings.sections.shipping' },
-  { id: 'shipping-methods', icon: Truck, labelKey: 'adminExtra.shippingMethodsTitle' },
-  { id: 'delivery-schedule', icon: CalendarClock, labelKey: 'delivery.admin.settingsTitle' },
+  { id: 'delivery-management', icon: Truck, labelKey: 'delivery.admin.settingsTitle' },
   { id: 'payment-methods', icon: CreditCard, labelKey: 'adminExtra.paymentMethodsTitle' },
   { id: 'pricing', icon: Tags, labelKey: 'admin.settings.pricing.title' },
   { id: 'communication', icon: MessagesSquare, labelKey: 'comm.settings.title' },
@@ -304,9 +299,8 @@ export function SettingsPage() {
       contactEmail: '',
       address: { hy: '', ru: '' },
       regions: [],
-      shippingMethods: DEFAULT_SHIPPING_METHODS,
+      pickupEnabled: false,
       enabledPaymentMethods: PAYMENT_METHODS.map((m) => m.id),
-      freeShippingThreshold: 50000,
       defaultLowStockThreshold: 5,
       vatRate: 20,
       socialLinks: {
@@ -329,13 +323,8 @@ export function SettingsPage() {
         defaultLeadMax: 7,
         pickupReadyMin: 0,
         pickupReadyMax: 1,
-        yerevanTransitMin: 0,
-        yerevanTransitMax: 1,
-        regionsTransitMin: 1,
-        regionsTransitMax: 3,
         allowOnOrderPurchases: true,
         splitShipments: false,
-        regionTransit: [],
       },
       communication: {
         telegram: { enabled: true, username: '' },
@@ -367,16 +356,6 @@ export function SettingsPage() {
     name: 'regions',
   });
 
-  const { fields: shippingMethodFields } = useFieldArray({
-    control,
-    name: 'shippingMethods',
-  });
-
-  const { fields: regionTransitFields } = useFieldArray({
-    control,
-    name: 'delivery.regionTransit',
-  });
-
   const {
     fields: volumeTierFields,
     append: appendVolumeTier,
@@ -390,20 +369,8 @@ export function SettingsPage() {
   const watchedDelivery = watch('delivery');
   const regionsWatched = watch('regions');
 
-  // Removing a region must also drop its per-region transit override row, or
-  // the save would carry regionTransitDays for an id that no longer exists
-  // (BUG-008 — the delivery dependency is pruned, never orphaned). Deleting
-  // the LAST region is allowed too: the server accepts an empty regions list.
-  const removeRegion = (idx: number) => {
-    const regionId = regionsWatched?.[idx]?.id;
-    remove(idx);
-    if (!regionId) return;
-    const rows = form.getValues('delivery.regionTransit') ?? [];
-    const kept = rows.filter((row) => row.regionId !== regionId);
-    if (kept.length !== rows.length) {
-      setValue('delivery.regionTransit', kept, { shouldDirty: true });
-    }
-  };
+  // Zone timeframes travel with the row; the server prunes legacy dependencies by ID.
+  const removeRegion = (idx: number) => remove(idx);
 
   const holidayList = watchedDelivery?.holidays ?? [];
   const workingDayList = watchedDelivery?.workingDays ?? [];
@@ -432,7 +399,7 @@ export function SettingsPage() {
     : null;
   const previewSettings =
     settingsQuery.data && previewDelivery
-      ? { ...settingsQuery.data, delivery: previewDelivery }
+      ? { ...settingsQuery.data, regions: regionsWatched, delivery: previewDelivery }
       : null;
   const previewInStockEstimate =
     previewSettings && previewDelivery
@@ -440,7 +407,7 @@ export function SettingsPage() {
           { stock: 5, availabilityType: 'in_stock', pickupReady: true },
           1,
           'yerevan_courier',
-          '',
+          regionsWatched[0]?.id ?? '',
           previewNow,
           previewSettings,
         )
@@ -455,7 +422,7 @@ export function SettingsPage() {
           },
           1,
           'yerevan_courier',
-          '',
+          regionsWatched[0]?.id ?? '',
           previewNow,
           previewSettings,
         )
@@ -466,7 +433,7 @@ export function SettingsPage() {
           { stock: 5, availabilityType: 'in_stock', pickupReady: true },
           1,
           'pickup',
-          '',
+          regionsWatched[0]?.id ?? '',
           previewNow,
           previewSettings,
         )
@@ -520,16 +487,17 @@ export function SettingsPage() {
         contactPhone: s.contactPhone,
         contactEmail: s.contactEmail,
         address: s.address,
-        regions: s.regions,
-        shippingMethods:
-          s.shippingMethods && s.shippingMethods.length > 0
-            ? s.shippingMethods
-            : DEFAULT_SHIPPING_METHODS,
+        regions: s.regions.map((zone) => ({
+          ...zone,
+          enabled: zone.enabled ?? false,
+          freeAbove: zone.freeAbove ?? 0,
+          transitDays: zone.transitDays ?? { min: 1, max: 3 },
+        })),
+        pickupEnabled: s.shippingMethods?.find((method) => method.id === 'pickup')?.enabled ?? false,
         enabledPaymentMethods:
           s.enabledPaymentMethods && s.enabledPaymentMethods.length > 0
             ? s.enabledPaymentMethods
             : PAYMENT_METHODS.map((m) => m.id),
-        freeShippingThreshold: s.freeShippingThreshold ?? 50000,
         defaultLowStockThreshold: s.defaultLowStockThreshold ?? 5,
         vatRate: s.vatRate ?? 20,
         socialLinks: {
@@ -544,18 +512,6 @@ export function SettingsPage() {
         volumeTiers: s.volumeTiers ?? [],
         delivery: (() => {
           const deliveryDefaults = s.delivery ?? getDefaultDeliverySettings();
-          const methods = s.shippingMethods ?? DEFAULT_SHIPPING_METHODS;
-          const yerevanWindow =
-            methods.find((m) => m.id === 'yerevan_courier')?.transitDays ?? {
-              min: 0,
-              max: 1,
-            };
-          const regionsWindow =
-            methods.find((m) => m.id === 'regions_courier')?.transitDays ?? {
-              min: 1,
-              max: 3,
-            };
-          const regionsMethod = methods.find((m) => m.id === 'regions_courier');
           // BUG-013: the pickup-ready window lives only in the delivery block —
           // the per-method mirror was removed as a redundant field.
           const pickupWindow = deliveryDefaults.pickupReadyDays;
@@ -569,21 +525,8 @@ export function SettingsPage() {
             defaultLeadMax: deliveryDefaults.defaultSupplierLeadTime.max,
             pickupReadyMin: pickupWindow.min,
             pickupReadyMax: pickupWindow.max,
-            yerevanTransitMin: yerevanWindow.min,
-            yerevanTransitMax: yerevanWindow.max,
-            regionsTransitMin: regionsWindow.min,
-            regionsTransitMax: regionsWindow.max,
             allowOnOrderPurchases: deliveryDefaults.allowOnOrderPurchases,
             splitShipments: deliveryDefaults.splitShipments,
-            regionTransit: s.regions.map((region) => {
-              const override = regionsMethod?.regionTransitDays?.[region.id];
-              return {
-                regionId: region.id,
-                enabled: Boolean(override),
-                min: override?.min ?? regionsWindow.min,
-                max: override?.max ?? regionsWindow.max,
-              };
-            }),
           };
         })(),
         communication: {
@@ -646,37 +589,6 @@ export function SettingsPage() {
           splitShipments: formDelivery.splitShipments,
         }
       : undefined;
-    const shippingMethods = (values.shippingMethods ?? []).map((method) => {
-      if (!formDelivery) return method;
-      if (method.id === 'yerevan_courier') {
-        return {
-          ...method,
-          transitDays: {
-            min: formDelivery.yerevanTransitMin,
-            max: formDelivery.yerevanTransitMax,
-          },
-        };
-      }
-      if (method.id === 'regions_courier') {
-        return {
-          ...method,
-          transitDays: {
-            min: formDelivery.regionsTransitMin,
-            max: formDelivery.regionsTransitMax,
-          },
-          regionTransitDays: Object.fromEntries(
-            (formDelivery.regionTransit ?? [])
-              .filter((row) => row.enabled)
-              .map((row) => [row.regionId, { min: row.min, max: row.max }]),
-          ),
-        };
-      }
-      if (method.id === 'pickup') {
-        // BUG-013: no per-method pickup-ready mirror — the delivery block owns it.
-        return method;
-      }
-      return method;
-    });
     try {
       setSavedBypass(true);
       await updateMutation.mutateAsync({
@@ -689,7 +601,6 @@ export function SettingsPage() {
         // check (expectedVersion → 409 on miss). `updatedAt` is never sent: the
         // server owns and stamps it, and the save endpoint refuses unknown keys.
         version: settingsQuery.data?.version,
-        shippingMethods,
         delivery,
         socialLinks: {
           instagram: values.socialLinks.instagram || undefined,
@@ -944,9 +855,10 @@ export function SettingsPage() {
 
       <SettingsSection
         disabled={saving}
-        id="delivery-regions"
-        icon={MapPin}
-        title={t('admin.settings.sections.shipping')}
+        id="delivery-management"
+        icon={Truck}
+        title={t('delivery.admin.settingsTitle')}
+        description={t('delivery.admin.zonesHint')}
         actions={
           <Button
             type="button"
@@ -956,8 +868,11 @@ export function SettingsPage() {
               append({
                 id: `region-${Date.now()}`,
                 name: { hy: '', ru: '' },
-                shippingCost: 2000,
-                freeAbove: undefined,
+                shippingCost: Number.NaN,
+                freeAbove: Number.NaN,
+                enabled: false,
+                methodId: 'regions_courier',
+                transitDays: { min: 1, max: 3 },
               })
             }
           >
@@ -976,6 +891,11 @@ export function SettingsPage() {
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-micro font-semibold tabular-nums text-ink-muted">
                   {idx + 1}
                 </span>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor={`zone-enabled-${idx}`}>{t('adminExtra.shippingMethodEnabled')}</Label>
+                  <Switch id={`zone-enabled-${idx}`} checked={Boolean(watch(`regions.${idx}.enabled`))}
+                    onCheckedChange={(enabled) => setValue(`regions.${idx}.enabled`, enabled, { shouldDirty: true })} />
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -1022,149 +942,37 @@ export function SettingsPage() {
                   <Input
                     id={`region-${idx}-free-above`}
                     type="number"
-                    min={1}
-                    {...register(`regions.${idx}.freeAbove`, {
-                      setValueAs: (v) =>
-                        v === '' || v === null || Number.isNaN(Number(v))
-                          ? undefined
-                          : Number(v),
-                    })}
+                    min={0}
+                    {...register(`regions.${idx}.freeAbove`, { valueAsNumber: true })}
                     className="font-sans tabular-nums"
                   />
+                  <p className="text-caption text-ink-muted">{t('delivery.admin.zeroThresholdHint')}</p>
                 </div>
+              </div>
+              <div className="mt-3">
+                <RangeField idPrefix={`zone-transit-${idx}`} label={t('delivery.admin.zoneTimeframe')}
+                  minField={<Input id={`zone-transit-${idx}-min`} type="number" min={0} max={365}
+                    {...register(`regions.${idx}.transitDays.min`, { valueAsNumber: true })} />}
+                  maxField={<Input id={`zone-transit-${idx}-max`} type="number" min={0} max={365}
+                    {...register(`regions.${idx}.transitDays.max`, { valueAsNumber: true })} />} />
+                {errors.regions?.[idx] && <p role="alert" className="text-small text-status-danger">{t('delivery.admin.zoneInvalid')}</p>}
+                {Object.entries(settingsQuery.data?.regions.find((zone) => zone.id === regionsWatched[idx]?.id)?.legacyTariffs ?? {}).map(([method, tariff]) => (
+                  <p key={method} className="mt-2 text-caption text-status-warning">
+                    {t('delivery.admin.legacyTariffHint', { method: t(`delivery.method.${method}`), fee: tariff.shippingCost, threshold: tariff.freeAbove })}
+                  </p>
+                ))}
               </div>
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-5 sm:grid-cols-2 xl:grid-cols-3">
-          <FieldWrapper
-            htmlFor="settings-free-shipping"
-            label={t('adminExtra.freeShippingThresholdLabel')}
-          >
-            <div className="relative">
-              <Input
-                id="settings-free-shipping"
-                type="number"
-                min={0}
-                step="100"
-                {...register('freeShippingThreshold', {
-                  setValueAs: (v) =>
-                    v === '' || v === null || Number.isNaN(Number(v))
-                      ? undefined
-                      : Number(v),
-                })}
-                className="pr-8 font-sans tabular-nums"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
-                ֏
-              </span>
-            </div>
-          </FieldWrapper>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        disabled={saving}
-        id="shipping-methods"
-        icon={Truck}
-        title={t('adminExtra.shippingMethodsTitle')}
-      >
-        <div className="space-y-3">
-          {shippingMethodFields.map((smField, idx) => {
-            const methodId = watch(`shippingMethods.${idx}.id`);
-            const meta = SHIPPING_METHODS.find((m) => m.id === methodId);
-            const enabled = Boolean(watch(`shippingMethods.${idx}.enabled`));
-            return (
-              <div
-                key={smField.id}
-                className={cn(
-                  'rounded-control border p-3 sm:p-4',
-                  enabled
-                    ? 'border-border-subtle bg-surface-muted/50'
-                    : 'border-border-subtle bg-surface',
-                )}
-              >
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-small font-semibold text-ink">
-                    {meta ? getLocalized(meta.label, lang) : methodId}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <Label
-                      htmlFor={`sm-enabled-${smField.id}`}
-                      className="cursor-pointer text-caption text-ink-muted"
-                    >
-                      {t('adminExtra.shippingMethodEnabled')}
-                    </Label>
-                    <Switch
-                      id={`sm-enabled-${smField.id}`}
-                      checked={enabled}
-                      onCheckedChange={(val) =>
-                        setValue(`shippingMethods.${idx}.enabled`, Boolean(val), {
-                          shouldDirty: true,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`sm-${smField.id}-cost`} className="text-caption text-ink-muted">
-                      {t('admin.settings.fields.shippingCost')}
-                    </Label>
-                    <Input
-                      id={`sm-${smField.id}-cost`}
-                      type="number"
-                      min={0}
-                      {...register(`shippingMethods.${idx}.cost`, {
-                        valueAsNumber: true,
-                      })}
-                      className="font-sans tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`sm-${smField.id}-free-above`} className="text-caption text-ink-muted">
-                      {t('admin.settings.fields.freeAbove')}
-                    </Label>
-                    <Input
-                      id={`sm-${smField.id}-free-above`}
-                      type="number"
-                      min={1}
-                      {...register(`shippingMethods.${idx}.freeAbove`, {
-                        setValueAs: (v) =>
-                          v === '' || v === null || Number.isNaN(Number(v))
-                            ? undefined
-                            : Number(v),
-                      })}
-                      className="font-sans tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`sm-${smField.id}-eta-hy`} className="text-caption text-ink-muted">
-                      {t('adminExtra.shippingEtaHy')}
-                    </Label>
-                    <Input id={`sm-${smField.id}-eta-hy`} lang="hy" {...register(`shippingMethods.${idx}.eta.hy`)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`sm-${smField.id}-eta-ru`} className="text-caption text-ink-muted">
-                      {t('adminExtra.shippingEtaRu')}
-                    </Label>
-                    <Input id={`sm-${smField.id}-eta-ru`} lang="ru" {...register(`shippingMethods.${idx}.eta.ru`)} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        disabled={saving}
-        id="delivery-schedule"
-        icon={CalendarClock}
-        title={t('delivery.admin.settingsTitle')}
-        description={t('delivery.admin.settingsSubtitle')}
-      >
+        <SettingsGroup title={t('delivery.method.pickup')}>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="pickup-enabled">{t('adminExtra.shippingMethodEnabled')}</Label>
+            <Switch id="pickup-enabled" checked={watch('pickupEnabled')}
+              onCheckedChange={(enabled) => setValue('pickupEnabled', enabled, { shouldDirty: true })} />
+          </div>
+        </SettingsGroup>
         <SettingsGroup title={t('admin.settings.groups.schedule')}>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <FieldWrapper
@@ -1333,54 +1141,6 @@ export function SettingsPage() {
                 />
               }
             />
-            <RangeField
-              idPrefix="delivery-yerevan"
-              label={t('delivery.admin.transitYerevan')}
-              minField={
-                <Input
-                  id="delivery-yerevan-min"
-                  type="number"
-                  min={0}
-                  max={365}
-                  {...register('delivery.yerevanTransitMin', { valueAsNumber: true })}
-                  className="font-sans tabular-nums"
-                />
-              }
-              maxField={
-                <Input
-                  id="delivery-yerevan-max"
-                  type="number"
-                  min={0}
-                  max={365}
-                  {...register('delivery.yerevanTransitMax', { valueAsNumber: true })}
-                  className="font-sans tabular-nums"
-                />
-              }
-            />
-            <RangeField
-              idPrefix="delivery-regions"
-              label={t('delivery.admin.transitRegions')}
-              minField={
-                <Input
-                  id="delivery-regions-min"
-                  type="number"
-                  min={0}
-                  max={365}
-                  {...register('delivery.regionsTransitMin', { valueAsNumber: true })}
-                  className="font-sans tabular-nums"
-                />
-              }
-              maxField={
-                <Input
-                  id="delivery-regions-max"
-                  type="number"
-                  min={0}
-                  max={365}
-                  {...register('delivery.regionsTransitMax', { valueAsNumber: true })}
-                  className="font-sans tabular-nums"
-                />
-              }
-            />
           </div>
           {Boolean(
             deliveryErrors?.handlingDaysMin ||
@@ -1388,81 +1148,13 @@ export function SettingsPage() {
               deliveryErrors?.defaultLeadMin ||
               deliveryErrors?.defaultLeadMax ||
               deliveryErrors?.pickupReadyMin ||
-              deliveryErrors?.pickupReadyMax ||
-              deliveryErrors?.yerevanTransitMin ||
-              deliveryErrors?.yerevanTransitMax ||
-              deliveryErrors?.regionsTransitMin ||
-              deliveryErrors?.regionsTransitMax,
+              deliveryErrors?.pickupReadyMax,
           ) && (
             <p className="text-small text-status-danger" role="alert">
               {t('delivery.admin.rangeInvalid')}
             </p>
           )}
         </SettingsGroup>
-
-        {regionTransitFields.length > 0 && (
-          <SettingsGroup title={t('delivery.admin.regionTransitTitle')}>
-            <div className="space-y-2">
-              {regionTransitFields.map((row, index) => {
-                const regionName = regionsWatched.find(
-                  (r) => r.id === row.regionId,
-                )?.name;
-                return (
-                  <div
-                    key={row.id}
-                    className="grid grid-cols-2 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 sm:grid-cols-[1fr_auto_auto]"
-                  >
-                    <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-                      <Checkbox
-                        id={`region-transit-${row.id}`}
-                        checked={Boolean(
-                          watch(`delivery.regionTransit.${index}.enabled`),
-                        )}
-                        onCheckedChange={(val) =>
-                          setValue(
-                            `delivery.regionTransit.${index}.enabled`,
-                            Boolean(val),
-                            { shouldDirty: true },
-                          )
-                        }
-                      />
-                      <Label
-                        htmlFor={`region-transit-${row.id}`}
-                        className="cursor-pointer text-small"
-                      >
-                        {regionName ? getLocalized(regionName, lang) : row.regionId}
-                      </Label>
-                    </div>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={365}
-                      aria-label={`${t('delivery.admin.minLabel')} ${
-                        regionName ? getLocalized(regionName, lang) : row.regionId
-                      }`}
-                      {...register(`delivery.regionTransit.${index}.min`, {
-                        valueAsNumber: true,
-                      })}
-                      className="font-sans tabular-nums sm:w-24"
-                    />
-                    <Input
-                      type="number"
-                      min={0}
-                      max={365}
-                      aria-label={`${t('delivery.admin.maxLabel')} ${
-                        regionName ? getLocalized(regionName, lang) : row.regionId
-                      }`}
-                      {...register(`delivery.regionTransit.${index}.max`, {
-                        valueAsNumber: true,
-                      })}
-                      className="font-sans tabular-nums sm:w-24"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </SettingsGroup>
-        )}
 
         <SettingsGroup title={t('admin.settings.groups.options')}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

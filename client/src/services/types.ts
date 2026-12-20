@@ -533,7 +533,15 @@ export type StoreSettingsRegion = {
   id: string;
   name: LocalizedString;
   shippingCost: number;
+  /** Explicit 0 disables free shipping; missing only on legacy documents. */
   freeAbove?: number;
+  enabled?: boolean;
+  methodId?: 'yerevan_courier' | 'regions_courier';
+  transitDays?: DayRange;
+  /** Generated from transitDays, never hand-edited. */
+  description?: LocalizedString;
+  /** Frozen inherited differences for legacy cross-method selections. */
+  legacyTariffs?: Record<string, { shippingCost: number; freeAbove: number }>;
 };
 
 export type MessengerChannelId = 'telegram' | 'viber' | 'whatsapp';
@@ -579,6 +587,7 @@ export type StoreSettings = {
   workingHours: LocalizedString;
   regions: StoreSettingsRegion[];
   shippingMethods?: ShippingMethodConfig[];
+  pickupEnabled?: boolean;
   enabledPaymentMethods?: PaymentMethod[];
   freeShippingThreshold?: number;
   defaultLowStockThreshold?: number;

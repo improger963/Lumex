@@ -119,7 +119,7 @@ final class CheckoutEngine
 
         if (array_key_exists('delivery_method', $input) && $input['delivery_method'] !== null) {
             $method = (string) $input['delivery_method'];
-            if (! $this->isDeliveryConfigured($method)) {
+            if (! $this->isDeliveryConfigured($method, $input['delivery_region'] ?? $session->delivery_region)) {
                 throw new ApiException(422, 'DELIVERY_METHOD_INVALID', __('checkout.errors.DELIVERY_METHOD_INVALID'));
             }
             $session->delivery_method = $method;
@@ -240,6 +240,9 @@ final class CheckoutEngine
     public function finalValidation(CheckoutSession $session, ?User $user): array
     {
         $out = $this->quote($session, $user, persist: true);
+        if ($session->delivery_method !== null && ! ($out['delivery']['available'] ?? false)) {
+            throw new ApiException(422, 'DELIVERY_METHOD_INVALID', __('checkout.errors.DELIVERY_METHOD_INVALID'));
+        }
 
         return [
             'quote' => $out['quote'],
@@ -253,7 +256,7 @@ final class CheckoutEngine
     {
         $method = $session->delivery_method;
 
-        if ($method === null || ! $this->isDeliveryConfigured($method)) {
+        if ($method === null || ! $this->isDeliveryConfigured($method, $session->delivery_region)) {
             return ['method' => $method, 'available' => false, 'reason' => 'DELIVERY_METHOD_INVALID', 'fee_minor' => 0, 'promised_mode' => 'unavailable'];
         }
 
@@ -381,11 +384,11 @@ final class CheckoutEngine
         return $address;
     }
 
-    private function isDeliveryConfigured(string $method): bool
+    private function isDeliveryConfigured(string $method, ?string $regionId = null): bool
     {
         // BUG-013: availability is owner-managed in the settings document; the
         // config catalogue is only the fallback for methods it never heard of.
-        return $this->tariffs->isEnabled($method);
+        return $this->tariffs->isEnabled($method, $regionId);
     }
 
     private function isPaymentConfigured(string $method): bool

@@ -49,6 +49,12 @@ final class DeliveryTariffResolver
      */
     public function forMethod(?string $methodId, ?string $regionId = null): array
     {
+        return self::forDocument($this->settings->document(), $methodId, $regionId);
+    }
+
+    /** Resolve a supplied document without another settings read (also used by hydration). */
+    public static function forDocument(array $doc, ?string $methodId, ?string $regionId = null): array
+    {
         $methodId = (string) $methodId;
 
         if ($methodId === '') {
@@ -60,11 +66,9 @@ final class DeliveryTariffResolver
             ];
         }
 
-        $doc = $this->settings->document();
-
-        $methods = $this->methodRows($doc);
-        $row = $this->find($methods, $methodId);
-        $region = $this->findRegion($doc, $regionId);
+        $methods = self::methodRows($doc);
+        $row = self::find($methods, $methodId);
+        $region = self::findRegion($doc, $regionId);
         $cfg = (array) config("lumex.orders.delivery_methods.$methodId");
 
         $enabled = $row !== null
@@ -78,8 +82,13 @@ final class DeliveryTariffResolver
             ? (bool) $cfg['courier']
             : $methodId !== 'pickup';
 
-        [$feeMinor, $feeSource] = $this->resolveFee($row, $region, $cfg);
-        [$freeAboveMinor, $thresholdSource] = $this->resolveFreeAbove($row, $region, $doc, $cfg);
+        [$feeMinor, $feeSource] = self::resolveFee($row, $region, $cfg, $methodId);
+        [$freeAboveMinor, $thresholdSource] = self::resolveFreeAbove($row, $region, $doc, $cfg, $methodId);
+
+        if ($courier && $regionId !== null && $regionId !== '') {
+            // Deleted and disabled zones must never fall through to a legacy tariff.
+            $enabled = ($row !== null || $cfg !== []) && $region !== null && (bool) ($region['enabled'] ?? $enabled);
+        }
 
         if (! $courier) {
             // Pickup (and any non-courier method) never charges a fee — its own
@@ -99,9 +108,9 @@ final class DeliveryTariffResolver
         ];
     }
 
-    public function isEnabled(string $methodId): bool
+    public function isEnabled(string $methodId, ?string $regionId = null): bool
     {
-        return $this->forMethod($methodId)['enabled'];
+        return $this->forMethod($methodId, $regionId)['enabled'];
     }
 
     public function isCourier(string $methodId): bool
@@ -113,7 +122,7 @@ final class DeliveryTariffResolver
      * @param  array<int, array<string, mixed>>  $methods
      * @return array<string, mixed>|null
      */
-    private function find(array $methods, string $methodId): ?array
+    private static function find(array $methods, string $methodId): ?array
     {
         foreach ($methods as $row) {
             if (is_array($row) && ($row['id'] ?? null) === $methodId) {
@@ -128,7 +137,7 @@ final class DeliveryTariffResolver
      * @param  array<string, mixed>  $doc
      * @return array<string, mixed>|null
      */
-    private function findRegion(array $doc, ?string $regionId): ?array
+    private static function findRegion(array $doc, ?string $regionId): ?array
     {
         if ($regionId === null || $regionId === '') {
             return null;
@@ -147,7 +156,7 @@ final class DeliveryTariffResolver
      * @param  array<string, mixed>  $doc
      * @return array<int, array<string, mixed>>
      */
-    private function methodRows(array $doc): array
+    private static function methodRows(array $doc): array
     {
         return array_values(array_filter(
             (array) ($doc['shippingMethods'] ?? []),
@@ -161,8 +170,12 @@ final class DeliveryTariffResolver
      * @param  array<string, mixed>  $cfg
      * @return array{int, string} [fee_minor, source]
      */
-    private function resolveFee(?array $row, ?array $region, array $cfg): array
+    private static function resolveFee(?array $row, ?array $region, array $cfg, string $methodId): array
     {
+        $legacy = $region['legacyTariffs'][$methodId] ?? null;
+        if (isset($legacy['shippingCost'])) {
+            return [(int) round($legacy['shippingCost'] * self::MINOR_SCALE), 'settings_region_legacy'];
+        }
         if ($region !== null && isset($region['shippingCost']) && is_numeric($region['shippingCost'])) {
             return [(int) round(((float) $region['shippingCost']) * self::MINOR_SCALE), 'settings_region'];
         }
@@ -181,8 +194,12 @@ final class DeliveryTariffResolver
      * @param  array<string, mixed>  $cfg
      * @return array{int, string} [free_above_minor, source]
      */
-    private function resolveFreeAbove(?array $row, ?array $region, array $doc, array $cfg): array
+    private static function resolveFreeAbove(?array $row, ?array $region, array $doc, array $cfg, string $methodId): array
     {
+        $legacy = $region['legacyTariffs'][$methodId] ?? null;
+        if (isset($legacy['freeAbove'])) {
+            return [(int) round($legacy['freeAbove'] * self::MINOR_SCALE), 'settings_region_legacy'];
+        }
         if ($region !== null && isset($region['freeAbove']) && is_numeric($region['freeAbove'])) {
             return [(int) round(((float) $region['freeAbove']) * self::MINOR_SCALE), 'settings_region'];
         }

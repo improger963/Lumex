@@ -12,6 +12,30 @@ import {
   resolveProductPricing,
 } from '../pricing';
 
+describe('unified zone tariffs', () => {
+  const settings = { regions: [{ id: 'custom', name: { hy: 'Գոտի', ru: 'Зона' }, enabled: true,
+    shippingCost: 1777, freeAbove: 0 }], freeShippingThreshold: 50000 };
+  it('does not treat zero zone threshold as an inherited global threshold', () => {
+    expect(calculateShippingCost({ method: 'regions_courier', regionId: 'custom', subtotal: 200000, settings }))
+      .toEqual({ cost: 1777, freeAbove: 0 });
+  });
+  it('uses the zone threshold exactly at the boundary', () => {
+    const zones = { ...settings, regions: settings.regions.map((zone) => ({ ...zone, freeAbove: 75000 })) };
+    expect(calculateShippingCost({ method: 'regions_courier', regionId: 'custom', subtotal: 74999, settings: zones }).cost).toBe(1777);
+    expect(calculateShippingCost({ method: 'regions_courier', regionId: 'custom', subtotal: 75000, settings: zones }).cost).toBe(0);
+  });
+  it('never resurrects a deleted zone tariff from defaults', () => {
+    expect(calculateShippingCost({ method: 'yerevan_courier', regionId: 'yerevan', subtotal: 1, settings: { regions: [] } }))
+      .toEqual({ cost: 0, freeAbove: 0 });
+  });
+  it('preserves frozen legacy differences in client quotes', () => {
+    const zones = { ...settings, regions: settings.regions.map((zone) => ({ ...zone,
+      legacyTariffs: { yerevan_courier: { shippingCost: 2222, freeAbove: 30000 } } })) };
+    expect(calculateShippingCost({ method: 'yerevan_courier', regionId: 'custom', subtotal: 10000, settings: zones }))
+      .toEqual({ cost: 2222, freeAbove: 30000 });
+  });
+});
+
 describe('pricing utilities', () => {
   it('computes selling price rounded to 10 AMD and profit margin', () => {
     const selling = computeSellingPrice(10000, 55);

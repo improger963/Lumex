@@ -441,6 +441,24 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
     expect(sectionEl?.className).toContain('scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]');
     expect(sectionEl?.className).not.toContain('scroll-mt-24');
 
+    const deliverySection = container.querySelector('#delivery-management')!;
+    expect(deliverySection).toBeTruthy();
+    expect(container.querySelector('#shipping-methods')).toBeNull();
+    expect(container.querySelector('#delivery-schedule')).toBeNull();
+    expect(container.querySelector('[name="freeShippingThreshold"]')).toBeNull();
+    expect(container.querySelector('[name^="shippingMethods."]')).toBeNull();
+    expect(deliverySection.querySelector('#pickup-enabled')).toBeTruthy();
+    const addZone = deliverySection.querySelector('header button')!;
+    fireEvent.click(addZone);
+    await waitFor(() => expect(container.querySelector('[name="regions.0.name.hy"]')).toBeTruthy());
+    expect((container.querySelector('[name="regions.0.shippingCost"]') as HTMLInputElement).value).toBe('');
+    expect((container.querySelector('[name="regions.0.freeAbove"]') as HTMLInputElement).value).toBe('');
+    fireEvent.change(container.querySelector('[name="regions.0.freeAbove"]')!, { target: { value: '0' } });
+    expect(container.querySelector('[name="regions.0.transitDays.min"]')).toBeTruthy();
+    expect(container.querySelector('[name="regions.0.transitDays.max"]')).toBeTruthy();
+    fireEvent.click(deliverySection.querySelector(`button[aria-label="${i18n.t('admin.common.delete')}"]`)!);
+    await waitFor(() => expect(container.querySelector('[name="regions.0.name.hy"]')).toBeNull());
+
     unmount();
     queryClient.clear();
   });

@@ -8,6 +8,7 @@ import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useDeliveryContext } from '../../hooks/useDelivery';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
@@ -279,6 +280,7 @@ export function CartDrawer() {
   const prefersReduced = useLumexReducedMotion();
   const lang = useUiStore((s) => s.lang) as Locale;
   const cartOpen = useUiStore((s) => s.cartOpen);
+  const { region } = useDeliveryContext();
   const setCartOpen = useUiStore((s) => s.setCartOpen);
   const mountedRef = useRef(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -376,8 +378,8 @@ export function CartDrawer() {
   const vatRate = settings?.vatRate ?? 20;
   const vatAmount = computeIncludedVat(total, vatRate);
   const freeShipping = computeFreeShippingProgress(
-    subtotal,
-    settings?.freeShippingThreshold ?? 50000,
+    total,
+    settings?.regions.find((zone) => zone.id === region && zone.enabled !== false)?.freeAbove ?? 0,
   );
   // Run D: wholesale minimum-order notice for tagged customers.
   const wholesaleMinOrder = settings?.wholesaleMinOrderValue;

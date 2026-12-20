@@ -35,7 +35,7 @@ final class UpdateStoreSettingsRequest extends FormRequest
     {
         return [
             'storeName', 'tagline', 'contactPhone', 'contactEmail', 'address', 'workingHours',
-            'regions', 'shippingMethods', 'enabledPaymentMethods', 'freeShippingThreshold',
+            'regions', 'shippingMethods', 'pickupEnabled', 'enabledPaymentMethods', 'freeShippingThreshold',
             'defaultLowStockThreshold', 'vatRate', 'socialLinks', 'communication',
             'defaultMarkupPercent', 'wholesaleDiscountPercent', 'vipDiscountPercent',
             'volumeTiers', 'wholesaleMinOrderValue', 'delivery', 'finance', 'expectedVersion',
@@ -77,13 +77,22 @@ final class UpdateStoreSettingsRequest extends FormRequest
             'socialLinks.telegram' => $socialUrl,
             'communication' => ['sometimes', 'array'],
             'shippingMethods' => ['sometimes', 'array'],
+            'pickupEnabled' => ['sometimes', 'boolean'],
             'delivery' => ['sometimes', 'array'],
             'finance' => ['sometimes', 'array'],
             'regions' => ['sometimes', 'array'],
-            'regions.*.id' => ['required_with:regions', 'string', 'max:64'],
+            'regions.*' => ['array'],
+            'regions.*.id' => ['required_with:regions', 'string', 'max:64', 'distinct'],
             'regions.*.name' => ['required_with:regions', 'array'],
             'regions.*.shippingCost' => ['required_with:regions', 'numeric', 'min:0'],
-            'regions.*.freeAbove' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'regions.*.freeAbove' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'regions.*.name.hy' => ['required_with:pickupEnabled', 'string', 'max:190'],
+            'regions.*.name.ru' => ['required_with:pickupEnabled', 'string', 'max:190'],
+            'regions.*.enabled' => ['required_with:pickupEnabled', 'boolean'],
+            'regions.*.methodId' => ['sometimes', 'in:yerevan_courier,regions_courier'],
+            'regions.*.transitDays' => ['required_with:pickupEnabled', 'array'],
+            'regions.*.transitDays.min' => ['required_with:regions.*.transitDays', 'integer', 'min:0', 'max:365'],
+            'regions.*.transitDays.max' => ['required_with:regions.*.transitDays', 'integer', 'min:0', 'max:365', 'gte:regions.*.transitDays.min'],
             'enabledPaymentMethods' => ['sometimes', 'array'],
             'enabledPaymentMethods.*' => ['string', 'max:64'],
             'volumeTiers' => ['sometimes', 'array'],
@@ -103,6 +112,20 @@ final class UpdateStoreSettingsRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             $unknown = array_values(array_diff(array_keys($this->all()), $this->allowedKeys()));
+
+            if ($this->has('pickupEnabled')) {
+                foreach (['shippingMethods', 'freeShippingThreshold'] as $legacy) {
+                    if ($this->has($legacy)) {
+                        $validator->errors()->add($legacy, 'Edit delivery zones instead of legacy tariffs.');
+                    }
+                }
+                $zones = $this->input('regions', []);
+                foreach (is_array($zones) ? $zones : [] as $index => $zone) {
+                    if (! is_array($zone) || ! is_numeric($zone['freeAbove'] ?? null)) {
+                        $validator->errors()->add("regions.$index.freeAbove", 'An explicit threshold is required; 0 disables free shipping.');
+                    }
+                }
+            }
 
             if ($unknown !== []) {
                 $validator->errors()->add('settings', 'Unknown settings key: '.implode(', ', $unknown));

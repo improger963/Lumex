@@ -5,14 +5,10 @@ import type {
   PaymentStatus,
   ShippingMethod,
   ShippingMethodConfig,
+  StoreSettingsRegion,
 } from '../services/types';
 
-export type RegionOption = {
-  id: string;
-  name: LocalizedString;
-  shippingCost: number;
-  freeAbove?: number;
-};
+export type RegionOption = StoreSettingsRegion;
 
 export const REGIONS: RegionOption[] = [
   {

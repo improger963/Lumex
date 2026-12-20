@@ -10,6 +10,7 @@ use App\Exceptions\ApiException;
 use App\Models\StoreSetting;
 use App\Models\TaxConfiguration;
 use App\Models\User;
+use App\Services\Delivery\DeliveryTariffResolver;
 use App\Support\CatalogCache;
 use App\Support\PricingCache;
 use App\Support\SiteContentCache;
@@ -91,6 +92,39 @@ final class StoreSettingsService
             $next = $payload;
             unset($next['expectedVersion'], $next['version'], $next['updatedAt']);
             $next = array_merge($previous, $next);
+            if (array_key_exists('pickupEnabled', $payload)) {
+                foreach ($next['shippingMethods'] as &$method) {
+                    if ($method['id'] === 'pickup') {
+                        $method['enabled'] = (bool) $payload['pickupEnabled'];
+                    }
+                }
+                unset($method);
+            }
+            unset($next['pickupEnabled']);
+            if (isset($payload['regions'])) {
+                $oldZones = array_column($previous['regions'], null, 'id');
+                foreach ($next['regions'] as &$zone) {
+                    $old = $oldZones[$zone['id']] ?? null;
+                    unset($zone['legacyTariffs']);
+                    // A zone edit deliberately replaces its inherited tariffs. An
+                    // unrelated save must preserve even legacy cross-method quotes.
+                    if ($old && isset($old['legacyTariffs'])
+                        && (float) $zone['shippingCost'] === (float) $old['shippingCost']
+                        && (float) ($zone['freeAbove'] ?? -1) === (float) $old['freeAbove']) {
+                        $zone['legacyTariffs'] = $old['legacyTariffs'];
+                    }
+                }
+                unset($zone);
+            }
+            $next = $this->projectDeliveryZones($next);
+            // Prune dependent overrides by ID, including when the final zone is removed.
+            $ids = array_column($next['regions'], 'id');
+            foreach ($next['shippingMethods'] as &$method) {
+                if (isset($method['regionTransitDays'])) {
+                    $method['regionTransitDays'] = array_intersect_key($method['regionTransitDays'], array_flip($ids));
+                }
+            }
+            unset($method);
 
             // BUG-011: the structured schedule is the only editable hours knob —
             // the hy/ru text the storefront renders is generated from it on every
@@ -423,7 +457,48 @@ final class StoreSettingsService
             ];
         }
 
-        return $merged;
+        return $this->projectDeliveryZones($merged);
+    }
+
+    /**
+     * Materialize missing zone fields from the existing resolver, without DB writes.
+     * Legacy method/global money stays frozen as a compatibility fallback for old
+     * sessions without a region; the admin edits only complete zone rows now.
+     */
+    private function projectDeliveryZones(array $doc): array
+    {
+        $methods = array_column($doc['shippingMethods'] ?? [], null, 'id');
+        foreach ($doc['regions'] as &$zone) {
+            $methodId = $zone['methodId'] ?? ($zone['id'] === 'yerevan' ? 'yerevan_courier' : 'regions_courier');
+            $tariff = DeliveryTariffResolver::forDocument($doc, $methodId, $zone['id']);
+            // Preserve inherited values for old sessions using another courier.
+            // These are read-only compatibility snapshots, not editable tariffs.
+            if (! isset($zone['shippingCost']) || ! isset($zone['freeAbove'])) {
+                foreach (array_unique([...array_keys($methods), ...array_keys((array) config('lumex.orders.delivery_methods'))]) as $legacyMethod) {
+                    $legacy = DeliveryTariffResolver::forDocument($doc, $legacyMethod, $zone['id']);
+                    if ($legacy['courier'] && ($legacy['fee_minor'] !== $tariff['fee_minor'] || $legacy['free_above_minor'] !== $tariff['free_above_minor'])) {
+                        $zone['legacyTariffs'][$legacyMethod] = [
+                            'shippingCost' => $legacy['fee_minor'] / 100,
+                            'freeAbove' => $legacy['free_above_minor'] / 100,
+                        ];
+                    }
+                }
+            }
+            $zone['methodId'] = $methodId;
+            $zone['enabled'] = $zone['enabled'] ?? $tariff['enabled'];
+            $zone['shippingCost'] = $tariff['fee_minor'] / 100;
+            $zone['freeAbove'] = $tariff['free_above_minor'] / 100;
+            $zone['transitDays'] = $zone['transitDays']
+                ?? $methods[$methodId]['regionTransitDays'][$zone['id']]
+                ?? $methods[$methodId]['transitDays']
+                ?? ($methodId === 'yerevan_courier' ? ['min' => 0, 'max' => 1] : ['min' => 1, 'max' => 3]);
+            $range = $zone['transitDays'];
+            $days = $range['min'] === $range['max'] ? (string) $range['min'] : $range['min'].'–'.$range['max'];
+            $zone['description'] = ['hy' => $days.' աշխ. օր', 'ru' => $days.' раб. дн.'];
+        }
+        unset($zone);
+
+        return $doc;
     }
 
     /**

@@ -583,6 +583,10 @@ export function SettingsPage() {
       setSavedBypass(true);
       await updateMutation.mutateAsync({
         ...values,
+        // The loaded document's version drives the server's optimistic-concurrency
+        // check (expectedVersion → 409 on miss). `updatedAt` is never sent: the
+        // server owns and stamps it, and the save endpoint refuses unknown keys.
+        version: settingsQuery.data?.version,
         shippingMethods,
         delivery,
         socialLinks: {
@@ -590,7 +594,6 @@ export function SettingsPage() {
           facebook: values.socialLinks.facebook || undefined,
           telegram: values.socialLinks.telegram || undefined,
         },
-        updatedAt: new Date().toISOString(),
       });
       reset(values);
       toast.success(t('admin.settings.savedToast'));

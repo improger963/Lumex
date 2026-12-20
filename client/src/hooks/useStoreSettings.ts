@@ -45,7 +45,8 @@ export function useStaffStoreSettings() {
 export function useAdminUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: StoreSettings) => api.adminUpdateSettings(payload),
+    // `updatedAt` is server-owned metadata and never part of a save payload.
+    mutationFn: (payload: Omit<StoreSettings, 'updatedAt'>) => api.adminUpdateSettings(payload),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.adminStoreSettings, data);
       invalidateDomain(queryClient, 'settingsChanged');

@@ -154,15 +154,19 @@ export function fetchAdminSettings(): Promise<StoreSettings> {
 /**
  * Saves the storefront + commercial half of the document.
  *
- * `expectedVersion` rides the optimistic-concurrency contract the server already
- * enforces; a miss answers 409 and the form shows its conflict banner.
+ * `version`/`updatedAt` are server-owned document metadata and never ride the
+ * body: the save endpoint refuses keys outside its allow list (422) and stamps
+ * its own `updatedAt` on commit. `version` is instead converted into the
+ * optimistic-concurrency `expectedVersion` the server enforces (409 on miss).
  */
 export function updateStoreSettings(
-  payload: StoreSettings,
+  payload: Omit<StoreSettings, 'updatedAt'>,
 ): Promise<StoreSettings> {
+  const { version, ...body } = payload;
+
   return request<StoreSettings>('/admin/settings/store', {
     method: 'PUT',
-    body: { ...payload, expectedVersion: payload.version },
+    body: version === undefined ? body : { ...body, expectedVersion: version },
   });
 }
 

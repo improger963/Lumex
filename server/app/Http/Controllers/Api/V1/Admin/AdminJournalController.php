@@ -35,7 +35,9 @@ final class AdminJournalController extends Controller
     {
         $this->authorize('viewAny', FinancialJournalEntry::class);
 
-        $query = FinancialJournalEntry::query()->with('lines');
+        // The resource projects account code/name per line, so the nested
+        // relation must be eager-loaded here too — lazy loading is disabled.
+        $query = FinancialJournalEntry::query()->with('lines.account');
         if (($status = $request->input('status')) !== null && $status !== '') {
             $query->where('status', $status);
         }

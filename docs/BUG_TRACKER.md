@@ -257,3 +257,92 @@ gates. Final manual acceptance stays with the operator.
 - **Status:** FIXED (automated + live-MySQL code-path verified). Final manual acceptance —
   loading `/admin/settings/telegram` in the browser against the dev server and later
   connecting a real bot via BotFather — is left to the operator.
+
+---
+
+## BUG-004 — Delivery zones/regions fail when saving changes from the admin panel
+
+- **Severity:** P1 (the Settings screen's delivery-regions section — and in fact every
+  Settings save — always failed with HTTP 422; no edit could ever be persisted).
+- **Reported:** Saving changes from the admin panel (delivery regions/zones on
+  `/admin/settings`) fails.
+- **Affected modules:**
+  - Client: `app/admin/SettingsPage.tsx` (`onSubmit`), `services/http/engagement.ts`
+    (`updateStoreSettings`), `hooks/useStoreSettings.ts` (`useAdminUpdateSettings`),
+    `services/facadeContracts.ts` (`AdminUpdateSettingsArgs`).
+  - Server (inspected, unchanged): `UpdateStoreSettingsRequest`, `AdminSettingsController`,
+    `StoreSettingsService` — the server side is correct and was left intact.
+- **Evidence (live dev MySQL stack, authenticated session, `PUT /api/v1/admin/settings/store`):**
+  - Client-shaped payload (form values + `updatedAt`) → `HTTP 422 VALIDATION_ERROR:
+    "Unknown settings key: updatedAt"` (request id `138ebaa6-…`, 2026-12-20 17:29).
+  - Identical payload without `updatedAt` → `HTTP 200` with the region edit persisted.
+  - Stale `expectedVersion` → `HTTP 409 VERSION_CONFLICT` (concurrency contract intact).
+- **Root cause (confirmed in code + live):** `SettingsPage::onSubmit` attached a fabricated
+  `updatedAt: new Date().toISOString()` to the save payload, and `updateStoreSettings`
+  spread the whole `StoreSettings` (including `version`/`updatedAt`) into the body.
+  `UpdateStoreSettingsRequest::allowedKeys()` deliberately refuses any key outside the
+  document's writable set (a silently dropped knob would look saved but never take
+  effect), so every save died on `Unknown settings key: updatedAt` before reaching the
+  service — which in turn already strips `version`/`updatedAt` itself and stamps its own
+  `updatedAt` on commit. Secondarily, the form never carried the loaded document's
+  `version`, so `expectedVersion` was always `undefined` and the server's
+  optimistic-concurrency guard was silently disabled.
+- **Fix (root cause → change):**
+  1. *No fabricated metadata on the wire.* `onSubmit` no longer adds `updatedAt`; the
+     server owns and stamps that field.
+  2. *Server-owned fields never ride the body.* `updateStoreSettings` destructures
+     `version` out of the payload and converts it into `expectedVersion` only when
+     present; nothing else is stripped, so the allow-list refusal still catches real
+     unknown knobs.
+  3. *Optimistic concurrency re-engaged.* `SettingsPage::onSubmit` passes the loaded
+     document's `version` (`settingsQuery.data?.version`), so a concurrent edit now
+     answers `409 VERSION_CONFLICT` instead of silently overwriting.
+  4. *Types aligned.* `AdminUpdateSettingsArgs` and the mutation's payload type are
+     `Omit<StoreSettings, 'updatedAt'>`, making the invalid shape a compile error.
+- **Constraints honoured:** server validation untouched (the strict unknown-key refusal
+  is a deliberate contract, not the defect); no redesign; verification ran against the
+  live API with a temporary staff account and the edited region value was restored to
+  its original value (only the document `version` counter advanced, as any save does);
+  the temp account was force-deleted afterwards.
+- **Verification:**
+  - Live: client-shaped save without `updatedAt` + `expectedVersion` → `200` with the
+    region persisted; stale version → `409 VERSION_CONFLICT`; region edit restored.
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (28 rules); `vitest run`
+    **384 passed (40 files)** incl. i18n hy/ru parity.
+  - Server: unchanged; `php artisan test` **302 passed (2492 assertions)**.
+- **Status:** FIXED (live-API verified). Final manual acceptance — editing a region and
+  saving from `/admin/settings` in the browser — is left to the operator.
+
+---
+
+## BUG-005 — Finance journal console HTTP 500 (`GET /admin/finance/journal`)
+
+- **Severity:** P1 (the authoritative double-entry journal screen was unreadable whenever
+  any posted entry existed — every list request died with 500).
+- **Reported:** Found during the full functional sweep: `GET /api/v1/admin/finance/journal`
+  → `500 INTERNAL_ERROR` (request id `c2a18b75-…`, 2026-12-20 17:30).
+- **Affected modules:**
+  - Server: `AdminJournalController::index`, `FinancialJournalEntryResource`.
+- **Evidence (`storage/logs/laravel.log`):** `LazyLoadingViolationException: Attempted to
+  lazy load [account] on model [App\Models\FinancialJournalLine] but lazy loading is
+  disabled` — the live database carries posted journal entries (revenue cycle from the
+  Dec-18 orders), so the list path was exercised on every load.
+- **Root cause (confirmed in code + log):** `index()` eager-loaded only `lines`, while
+  `FinancialJournalEntryResource` projects `accountCode`/account data per line. The
+  resource only fetches accounts when the `lines` relation is *not* loaded
+  (`relationLoaded('lines') ? … : lines()->with('account')`), so on the list path every
+  line hit a forbidden lazy load → 500. `show()`, `store()` and `reverse()` already load
+  `lines.account` and were unaffected — which is why contract tests (empty journal on the
+  sqlite harness) never caught it: the defect only fires when at least one entry exists.
+- **Fix (root cause → change):** `index()` now eager-loads `with('lines.account')`, the
+  same nested shape the resource and the detail endpoints already use. No query semantics,
+  filters or projections changed.
+- **Constraints honoured:** append-only ledger untouched (read path only); no fabricated
+  data; the fix reuses the existing relation shape.
+- **Verification:**
+  - Live: `GET /admin/finance/journal` → `200` with real entries (e.g. `JE-20261218-0012`,
+    `JE-…-0012` account codes projected); `GET /admin/finance/journal/12` → `200`.
+  - `php -l` + `pint --test` clean on the changed file; full server suite re-run
+    **302 passed (2492 assertions)**.
+- **Status:** FIXED (live-API verified). Final manual acceptance — opening the journal
+  console in the admin panel — is left to the operator.

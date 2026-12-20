@@ -332,7 +332,10 @@ export type AdminUpdatePromoRuleArgs = [
 ];
 
 export type AdminUpdateSettingsArgs = [
-  payload: StoreSettings & { expectedVersion?: number },
+  // `updatedAt` is server-owned document metadata and is never sent on save;
+  // `version` (when present) is converted into the optimistic-concurrency
+  // `expectedVersion` the server enforces.
+  payload: Omit<StoreSettings, 'updatedAt'> & { expectedVersion?: number },
 ];
 
 export type AdminUpdateUserNoteArgs = [

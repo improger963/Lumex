@@ -663,6 +663,18 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            // Telegram Business Notification Center §5. No role guard here on
+            // purpose: the screen degrades per capability — admins manage the
+            // installation, managers link and manage their own chat.
+            path: 'settings/telegram',
+            lazy: async () => {
+              const { TelegramSettingsPage } = await import(
+                './app/admin/TelegramSettingsPage'
+              );
+              return { Component: TelegramSettingsPage };
+            },
+          },
+          {
             path: 'audit',
             lazy: async () => {
               const { AuditLogPage } = await import('./app/admin/AuditLogPage');

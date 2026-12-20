@@ -179,3 +179,81 @@ gates. Final manual acceptance stays with the operator.
 - **Status:** FIXED (automated + rolled-back real-stack verified). Final manual acceptance —
   driving a brand/category through activate→publish→archive→restore→purge in the browser and
   reusing a freed slug — is left to the operator.
+
+---
+
+## BUG-003 — Telegram integration HTTP 500 on `/admin/settings/telegram`
+
+- **Severity:** P1 (the Telegram integration screen was completely unreachable; every read
+  endpoint returned `500 INTERNAL_ERROR`).
+- **Reported:** `/admin/settings/telegram` fails with HTTP 500 on
+  `GET /api/v1/admin/telegram/settings`, `/templates`, `/bindings`, `/my-binding`.
+- **Affected modules:**
+  - Server migrations: `2026_12_19_030000_create_receivable_integration_jobs_table`,
+    `2026_12_20_000100_create_telegram_integration_tables`,
+    `2026_12_20_000200_add_idempotency_key_to_outbox_messages`,
+    `2026_12_20_000300_make_telegram_categories_nullable` (new).
+  - Server code: `App\Services\Telegram\SettingsService`,
+    `App\Http\Controllers\Api\V1\Admin\TelegramController`.
+  - Regression guard: `tests/Feature/TelegramContractTest.php` (new).
+- **Evidence (dev MySQL `lumex`, `storage/logs/laravel.log`, request ids
+  `44770dd3…`, `23c120e0…`, `bcf10cb8…`, 2026-12-20 16:29):**
+  `SQLSTATE[42S02] 1146 — Table 'lumex.telegram_settings'/'telegram_templates'/
+  'telegram_bindings' doesn't exist` on all four endpoints; `php artisan migrate:status`
+  showed three migrations **Pending** on the live database while the sqlite test harness
+  (fresh `RefreshDatabase`) stayed green — the classic schema-drift pattern.
+- **Root causes (all confirmed, four layers):**
+  1. *Unapplied migrations.* The three Telegram/outbox migrations had never been run against
+     the dev MySQL, so every read died on a missing table.
+  2. *NOT NULL vs null semantics.* `telegram_settings.categories` and
+     `telegram_bindings.categories` were declared as plain `$t->json()` — NOT NULL by default
+     in Laravel — while every reader (`SettingsService::current()`, the controller, the
+     resource, `allowsCategory()`) treats an absent map as "all categories on" and seeds the
+     settings row with `null`. Even with the tables present, the first read would 500 on a
+     never-configured install.
+  3. *Audit-write TypeError.* `SettingsService::update()` passed `$settings->uuid` to
+     `AuditLogWrite::telegram(AuditEvent, string $targetId, …)` — `telegram_settings` has no
+     `uuid` column — so `PUT /settings` threw a `TypeError` on the audit write.
+  4. *Null-body coercion.* `GET /my-binding` answered `response()->json(null)`, which
+     coerces `null` to `[]`; the client contract is `TelegramBindingRow | null`.
+- **Fixes (root cause → change):**
+  1. *Schema drift.* Verified all three pending migrations as additive and applied them with
+    `php artisan migrate --force` (no destructive operations); seeded the 14 default templates
+    idempotently via `TelegramTemplatesSeeder` (insert-if-missing).
+  2. *Nullability.* Added `2026_12_20_000300_make_telegram_categories_nullable`
+    (`->nullable()->change()` on both `categories` columns — applied to dev MySQL) and updated
+    the create migration so fresh installs match; `down()` restores NOT NULL and fails loudly
+    if nulls exist. Applied; no existing value altered.
+  3. *Audit target.* `SettingsService` now audits the row `id` (`(string) $settings->id`).
+  4. *Honest null.* `TelegramController::myBinding()` now returns a literal `null` body via
+    `new JsonResponse()` + `setContent('null')` — an unlinked account is a fact, not an empty
+    collection. The client `http` transport parses it back to `null`.
+  5. *Honest unconfigured state preserved.* With no `TELEGRAM_*` env vars the screen reports
+    `credentialsPresent=false`, `live=false`, bindings `[]`, my-binding `null`, and only the
+    actions that need an operational connection (test message, code delivery) are disabled or
+    answered with `400 TELEGRAM_NOT_CONFIGURED` / `400 NO_BINDING`; all reads stay 200.
+- **Cross-integration audit (same config-failure pattern):** no other integration carries it.
+  `IdramPaymentProvider` guards with `isImplemented()` + `validateConfiguration()` (missing
+  `LUMEX_IDRAM_*` vars are reported, never thrown); card provider is inert without
+  `LUMEX_CARD_*`; SMS messages park honestly in the outbox ("No SMS gateway is configured");
+  mail uses configured `MAIL_*` vars. The also-pending `receivable_integration_jobs` migration
+  is now applied. `migrate:status` shows zero pending; no new 500s in the log since the fix.
+- **Constraints honoured:** no destructive migration, no database reset, no fake successes —
+  every failure mode is an honest state or a named error code; RBAC (`outbox` read,
+  `settings` write, own-chat verbs auth-only), the outbox architecture and all business
+  records untouched; localization stays with the shared hy/ru error contract.
+- **Verification:**
+  - New `tests/Feature/TelegramContractTest.php` — **12 tests** covering all endpoints in both
+    states: unconfigured reads honest (settings `credentialsPresent=false`/`live=false`, 14
+    templates, empty bindings, literal-`null` my-binding), manager read-without-write 403,
+    unconfigured test-message refusal, binding-code lifecycle, admin revoke, kill-switch/summary
+    updates + `422` invalid time, template version lock (`409 VERSION_CONFLICT`), configured
+    delivery via `Http::fake` (`delivered=true`, Bot API message asserted), Bot API failure
+    `502 TELEGRAM_ERROR`, webhook secret enforcement (`403` wrong/missing, `200` verified).
+  - Server suite: `php artisan test` **292 passed (2426 assertions)**.
+  - Live dev MySQL (`lumex`): settings row created (`credentialsPresent=false`,
+    `live=false`), 14 templates, bindings `0`, my-binding `null`, `PUT settings` audit path
+    exercised inside a rolled-back transaction — **ALL LIVE PATHS OK**.
+- **Status:** FIXED (automated + live-MySQL code-path verified). Final manual acceptance —
+  loading `/admin/settings/telegram` in the browser against the dev server and later
+  connecting a real bot via BotFather — is left to the operator.

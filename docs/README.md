@@ -17,6 +17,7 @@ reference material.
 - [DELIVERY.md](DELIVERY.md) — single-source delivery estimate rules.
 - [CONTENT.md](CONTENT.md) — CMS content engine (draft/publish/schedule); §12 covers the server-backed authoritative mode.
 - [ADMIN.md](ADMIN.md) — admin roles, permissions and capabilities.
+- [TELEGRAM.md](TELEGRAM.md) — Telegram Business Notification Center: BotFather setup, webhook config, staff linking.
 - [FINANCE.md](FINANCE.md) — pricing, tax and finance rules.
 - [CHANGELOG.md](CHANGELOG.md) — dated summary of every phase.
 - [SYNC_MATRIX.md](SYNC_MATRIX.md) — authoritative sync/invalidation matrix.

@@ -6,14 +6,22 @@ use App\Enums\AuditEvent;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationTemplateKey;
 use App\Enums\OutboxStatus;
+use App\Enums\TelegramEventType;
 use App\Http\Middleware\AssignRequestId;
 use App\Jobs\DeliverOutboxMessage;
 use App\Mail\OutboxMail;
 use App\Models\AuditLog;
 use App\Models\OutboxMessage;
+use App\Models\TelegramBinding;
 use App\Models\User;
+use App\Services\Telegram\Recipients;
+use App\Services\Telegram\SettingsService;
+use App\Services\Telegram\TelegramAuthorizationException;
+use App\Services\Telegram\TelegramTemplates;
+use App\Services\Telegram\Transport;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
@@ -49,6 +57,9 @@ final class Outbox
         private readonly Templates $templates,
         private readonly Preferences $preferences,
         private readonly TemplateRenderer $renderer,
+        private readonly TelegramTemplates $telegramTemplates,
+        private readonly Recipients $telegramRecipients,
+        private readonly Transport $telegramTransport,
     ) {}
 
     /**
@@ -128,6 +139,134 @@ final class Outbox
     }
 
     /**
+     * Queue one staff-facing Telegram event to every ELIGIBLE linked chat.
+     *
+     * The staff-side twin of {@see self::enqueue()}: same durable row, same
+     * claim/retry/park machinery, but recipients are staff Telegram bindings
+     * selected by {@see Recipients} (category + account status + RBAC
+     * capability) instead of a customer's email/phone preferences.
+     *
+     * Two ways a message is not created, and neither is silent:
+     *  - no eligible recipient (installation off, category off, no binding,
+     *    deactivated or under-granted account) produces no row at all;
+     *  - an `idempotencyKey` already present in the table makes the duplicate
+     *    a no-op — stable event-recipient keys are what prevent a retried
+     *    domain event from scheduling the same alert twice (§6).
+     *
+     * @param  array<string, mixed>  $vars  template tokens (see TelegramEventType::variables())
+     * @param  array{relatedEntityType?: string|null, relatedEntityId?: string|null, idempotencyBase?: string|null}  $context
+     * @return list<OutboxMessage>
+     */
+    public function enqueueStaff(TelegramEventType $type, array $vars, array $context = []): array
+    {
+        // Env credentials absent = the integration does not exist: no rows, no
+        // claims of delivery (§8). The runtime kill switch is enforced by
+        // Recipients::eligible() as well.
+        if (! SettingsService::credentialsPresent()) {
+            return [];
+        }
+
+        $idempotencyBase = self::token($context['idempotencyBase'] ?? null, 100);
+        $created = [];
+
+        foreach ($this->telegramRecipients->forEvent($type) as $binding) {
+            $message = $this->enqueueStaffRow($binding, $type, $vars, $idempotencyBase, $context);
+
+            if ($message !== null) {
+                $created[] = $message;
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Queue one staff Telegram event to ONE specific eligible binding — the
+     * per-recipient path the daily summary uses, because its finance figures
+     * are gated per recipient (a recipient without the `finance` capability
+     * receives the commercial lines without the money lines).
+     *
+     * @param  array<string, mixed>  $vars
+     * @param  array{relatedEntityType?: string|null, relatedEntityId?: string|null, idempotencyBase?: string|null}  $context
+     */
+    public function enqueueStaffFor(TelegramBinding $binding, TelegramEventType $type, array $vars, array $context = []): ?OutboxMessage
+    {
+        if (! SettingsService::credentialsPresent()) {
+            return null;
+        }
+
+        return $this->enqueueStaffRow(
+            $binding,
+            $type,
+            $vars,
+            self::token($context['idempotencyBase'] ?? null, 100),
+            $context,
+        );
+    }
+
+    /**
+     * The row-creation half shared by both staff enqueue paths: render, stamp
+     * the stable event+recipient idempotency key, persist, hand off. Returns
+     * null when the idempotency key already exists — a duplicate of an event
+     * this recipient was already scheduled for (§6), not an error.
+     *
+     * @param  array<string, mixed>  $vars
+     * @param  array{relatedEntityType?: string|null, relatedEntityId?: string|null}  $context
+     */
+    private function enqueueStaffRow(
+        TelegramBinding $binding,
+        TelegramEventType $type,
+        array $vars,
+        ?string $idempotencyBase,
+        array $context,
+    ): ?OutboxMessage {
+        $locale = $this->locale($binding->locale);
+        $rendered = $this->telegramTemplates->render($type, $locale, $vars);
+
+        // Stable EVENT+RECIPIENT key: the same event firing twice for the
+        // same chat collides on the unique column and is skipped; two
+        // recipients of one event never collide with each other (§6).
+        $idempotencyKey = $idempotencyBase !== null
+            ? mb_substr($idempotencyBase.':'.(string) $binding->chat_id, 0, 120)
+            : null;
+
+        try {
+            $message = OutboxMessage::query()->create([
+                'channel' => NotificationChannel::Telegram->value,
+                'recipient' => (string) $binding->chat_id,
+                'recipient_norm' => (string) $binding->chat_id,
+                'user_id' => (int) $binding->user_id,
+                'template_key' => $type->value,
+                'locale' => $locale,
+                'subject' => trim($rendered['title']) !== '' ? mb_substr($rendered['title'], 0, 255) : null,
+                'body' => $rendered['body'],
+                'vars' => $vars,
+                'status' => OutboxStatus::Queued->value,
+                'attempts' => 0,
+                'available_at' => Carbon::now(),
+                'related_entity_type' => self::token($context['relatedEntityType'] ?? null, 30),
+                'related_entity_id' => self::token($context['relatedEntityId'] ?? null, 64),
+                'idempotency_key' => $idempotencyKey,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // A row with this idempotency key already exists: the event was
+            // already scheduled (or delivered) for this recipient. Skipping
+            // is the deduplication, not an error (§6).
+            return null;
+        }
+
+        if (trim($rendered['body']) === '') {
+            // Nothing to send: recorded as a visible failure instead of a
+            // blank message, exactly as the customer path behaves.
+            $this->park($message, 'The telegram template has no copy for this locale.');
+        } else {
+            DeliverOutboxMessage::dispatch($message->uuid);
+        }
+
+        return $message;
+    }
+
+    /**
      * Hand one row to the transport. Safe to call twice for the same row: the loser of
      * the claim returns without sending, and an already-terminal row is left alone.
      */
@@ -143,6 +282,12 @@ final class Outbox
 
         try {
             $transportId = $this->send($message);
+        } catch (TelegramAuthorizationException $e) {
+            // Not a transport failure: the recipient stopped being eligible
+            // (revoked binding, suspended account, lost capability). Retrying
+            // cannot fix it and must not deliver to a chat that no longer may
+            // receive protected notifications — park with the reason (§4).
+            return $this->park($message, $e->getMessage());
         } catch (Throwable $e) {
             return $this->recordFailure($message, self::describe($e));
         }
@@ -179,13 +324,22 @@ final class Outbox
         $key = $original->template_key;
         $locale = $this->locale($original->locale);
         $vars = (array) ($original->vars ?? []);
-        $template = $this->templates->resolve($key);
-        $rendered = $this->renderer->render($template, $original->channel, $locale, $vars);
 
-        $body = trim($rendered['body']) !== '' ? $rendered['body'] : $original->body;
-        $subject = $original->channel === NotificationChannel::Sms
-            ? null
-            : (trim((string) $rendered['subject']) !== '' ? $rendered['subject'] : $original->subject);
+        // Channel-aware re-render: a telegram row re-renders against the staff
+        // template vocabulary, a customer row against the customer one. A
+        // resend must never cross the two vocabularies.
+        if ($original->channel === NotificationChannel::Telegram && $key instanceof TelegramEventType) {
+            $rendered = $this->telegramTemplates->render($key, $locale, $vars);
+            $body = trim($rendered['body']) !== '' ? $rendered['body'] : $original->body;
+            $subject = trim($rendered['title']) !== '' ? $rendered['title'] : $original->subject;
+        } else {
+            $template = $this->templates->resolve($key);
+            $rendered = $this->renderer->render($template, $original->channel, $locale, $vars);
+            $body = trim($rendered['body']) !== '' ? $rendered['body'] : $original->body;
+            $subject = $original->channel === NotificationChannel::Sms
+                ? null
+                : (trim((string) $rendered['subject']) !== '' ? $rendered['subject'] : $original->subject);
+        }
 
         $message = OutboxMessage::query()->create([
             'channel' => $original->channel->value,
@@ -194,7 +348,7 @@ final class Outbox
             'user_id' => $original->user_id,
             'template_key' => $key->value,
             'locale' => $locale,
-            'subject' => $subject !== null ? mb_substr($subject, 0, 255) : null,
+            'subject' => $subject !== null ? mb_substr((string) $subject, 0, 255) : null,
             'body' => $body,
             'vars' => $vars,
             'status' => OutboxStatus::Queued->value,
@@ -203,6 +357,9 @@ final class Outbox
             'available_at' => Carbon::now(),
             'related_entity_type' => $original->related_entity_type,
             'related_entity_id' => $original->related_entity_id,
+            // A deliberate human resend is NOT a duplicate of the original
+            // event: the idempotency key belongs to the original row only.
+            'idempotency_key' => null,
         ]);
 
         $this->audit(AuditEvent::OutboxMessageResent, $message, [
@@ -259,7 +416,7 @@ final class Outbox
             $query->where('status', $status);
         }
 
-        if (NotificationTemplateKey::tryFrom($templateKey) !== null) {
+        if (NotificationTemplateKey::tryFrom($templateKey) !== null || TelegramEventType::tryFrom($templateKey) !== null) {
             $query->where('template_key', $templateKey);
         }
 
@@ -360,6 +517,12 @@ final class Outbox
      */
     private function send(OutboxMessage $message): ?string
     {
+        if ($message->channel === NotificationChannel::Telegram) {
+            // Staff Telegram delivery: eligibility re-checked inside, Bot API
+            // acceptance returned as the transport message id (§4/§6).
+            return $this->telegramTransport->deliver($message);
+        }
+
         if ($message->channel !== NotificationChannel::Email) {
             // There is no SMS gateway in this install. The channel is modelled because
             // the customer-facing preference screen offers it, but turning it on

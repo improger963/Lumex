@@ -5,12 +5,14 @@ namespace App\Services\Finance\Integration;
 use App\Enums\FinancialPostingType;
 use App\Enums\JournalSourceDomain;
 use App\Enums\PostingJobStatus;
+use App\Enums\TelegramEventType;
 use App\Exceptions\ApiException;
 use App\Jobs\ProcessFinancialPostingJob;
 use App\Models\FinancialPostingJob;
 use App\Models\User;
 use App\Services\Finance\FinanceEngine;
 use App\Services\Finance\JournalPosting;
+use App\Services\Telegram\Notifier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
@@ -39,6 +41,7 @@ final class FinancialPostingCoordinator
     public function __construct(
         private readonly PostingRules $rules,
         private readonly FinanceEngine $engine,
+        private readonly Notifier $telegram,
     ) {}
 
     /**
@@ -144,6 +147,26 @@ final class FinancialPostingCoordinator
             'status' => $job->status->value,
             'error' => $job->last_error,
         ]);
+
+        // A posting job that exhausted its retries is a CRITICAL financial
+        // failure: alert finance-capable staff once per job (throttled +
+        // idempotent in the notifier). Wrapped so an alerting glitch can never
+        // interfere with the durable posting spine (§04/§6).
+        if ($job->status === PostingJobStatus::Failed) {
+            try {
+                $this->telegram->notify(TelegramEventType::FinancePostingFailed, [
+                    'postingType' => (string) $job->posting_type->value,
+                    'sourceDomain' => (string) $job->source_domain->value,
+                    'attempts' => (string) $job->attempts,
+                    'lastError' => (string) ($job->last_error ?? ''),
+                ], [
+                    'entityType' => 'financial_posting_job',
+                    'entityId' => (string) $job->id,
+                ]);
+            } catch (Throwable $e) {
+                Log::warning('Telegram finance-posting alert failed', ['error' => $e->getMessage()]);
+            }
+        }
     }
 
     private function backoffSeconds(int $attempts): int

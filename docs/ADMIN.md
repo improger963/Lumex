@@ -57,6 +57,7 @@ Legend: ● = granted, ○ = denied.
 | `content.homeBuilder` | ● | ○ | **Admin-only**: home section layout |
 | `users` | ● | ○ | **Admin-only**: user & role management |
 | `settings` | ● | ○ | **Admin-only**: store settings |
+| `telegram.credentials` | ● | ○ | **Admin-only**: Telegram bot token save / verify / reconnect / disconnect (mirrors `Permission::TELEGRAM_CREDENTIALS`) |
 | `audit` | ● | ○ | **Admin-only**: audit log viewer |
 | `backup` | ● | ○ | **Admin-only**: backup / restore / export |
 

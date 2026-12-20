@@ -14,9 +14,12 @@ use Illuminate\Support\Facades\Lang;
  * client/src/lib/notifications.ts, and the ONLY place substitute values are
  * resolved. Two properties are load-bearing:
  *
- *  - Substitution is `{{token}}` against a fixed map, and an unknown token becomes
- *    the empty string. A customer must never receive the literal `{{orderId}}`, and
- *    must never receive a value that was not explicitly offered to the template.
+ *  - Substitution is `{{token}}` against the fixed map below, then the raw
+ *    caller-supplied vars, and anything neither offers becomes the empty string.
+ *    A customer must never receive the literal `{{orderId}}`, and must never
+ *    receive a value that was not explicitly offered to the template. The raw
+ *    passthrough exists for the staff-facing Telegram channel, whose tokens
+ *    (orderNumber, adminUrl, …) are owned by its own enum, not this map.
  *  - Locale falls back to the requested locale, then Armenian, then any non-empty
  *    value — the client's `body[locale] || body.hy` rule, so a half-translated
  *    template sends real copy instead of a blank subject line.
@@ -58,7 +61,7 @@ final class TemplateRenderer
 
         return (string) preg_replace_callback(
             '/\{\{(\w+)\}\}/u',
-            static fn (array $m): string => (string) ($map[$m[1]] ?? ''),
+            static fn (array $m): string => (string) ($map[$m[1]] ?? $vars[$m[1]] ?? ''),
             $text,
         );
     }

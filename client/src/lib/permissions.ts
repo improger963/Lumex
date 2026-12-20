@@ -76,6 +76,10 @@ export type Capability =
   // Control plane (admin-only)
   | 'users'
   | 'settings'
+  // Telegram bot credentials (token save / verify / reconnect / disconnect).
+  // Admin-only by design: a manager may READ the integration state but never
+  // holds the bot's credentials (mirrors Permission::TELEGRAM_CREDENTIALS).
+  | 'telegram.credentials'
   | 'audit'
   | 'backup'
   // Money & profitability (admin-only; manager access requires an explicit
@@ -135,6 +139,7 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'content.homeBuilder',
   'users',
   'settings',
+  'telegram.credentials',
   'audit',
   'backup',
   'finance',

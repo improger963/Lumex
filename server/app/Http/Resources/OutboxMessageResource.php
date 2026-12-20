@@ -52,7 +52,15 @@ final class OutboxMessageResource extends JsonResource
             $out['userId'] = (string) $message->user_id;
         }
 
-        if (in_array($message->related_entity_type, ['order', 'product', 'callback', 'user'], true)) {
+        // The staff-facing Telegram channel attaches its own entity kinds
+        // (stock balances, payables, posting jobs, …) alongside the customer
+        // ones; both sets are part of the ledger's honest record.
+        if (in_array($message->related_entity_type, [
+            'order', 'product', 'callback', 'user', 'chat_conversation',
+            'payment_attempt', 'payment_intent', 'return_request', 'refund',
+            'inventory_balance', 'supplier_payable', 'daily_summary',
+            'financial_posting_job', 'app_failure', 'backup',
+        ], true)) {
             $out['relatedEntityType'] = (string) $message->related_entity_type;
         }
 

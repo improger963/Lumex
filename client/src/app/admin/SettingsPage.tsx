@@ -10,6 +10,7 @@ import {
   MapPin,
   MessagesSquare,
   Plus,
+  Send,
   Store,
   Tags,
   Trash2,
@@ -636,6 +637,21 @@ export function SettingsPage() {
           {t('admin.settings.warning')}
         </p>
       </div>
+
+      {/* Integrations live on their own screen (Telegram Business
+          Notification Center §5); the link keeps Settings as the one index. */}
+      <Link
+        to="/admin/settings/telegram"
+        className="flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-700 hover:bg-lime-50 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none"
+      >
+        <span className="flex min-w-0 items-center gap-2 text-small font-semibold">
+          <Send className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
+          <span className="truncate">{t('admin.settings.telegramLink')}</span>
+        </span>
+        <span className="hidden text-caption text-ink-muted sm:block">
+          {t('admin.settings.telegramLinkHint')}
+        </span>
+      </Link>
 
       <nav
         aria-label={t('admin.settings.title')}

@@ -247,6 +247,23 @@ enum AuditEvent: string
     case NotificationTemplateUpdated = 'notification.template.updated';
     case OutboxMessageResent = 'outbox.message.resent';
 
+    // Telegram Business Notification Center — binding lifecycle and integration
+    // settings. Delivery outcomes themselves are audited as NotificationSent /
+    // NotificationFailed on the shared outbox, so no separate case exists.
+    case TelegramBindingCodeIssued = 'telegram.binding.code_issued';
+    case TelegramBindingLinked = 'telegram.binding.linked';
+    case TelegramBindingRevoked = 'telegram.binding.revoked';
+    case TelegramBindingPreferencesUpdated = 'telegram.binding.preferences.updated';
+    case TelegramTemplateUpdated = 'telegram.template.updated';
+    case TelegramSettingsUpdated = 'telegram.settings.updated';
+
+    // Telegram Dynamic Admin Configuration — credential and webhook lifecycle.
+    // Metadata NEVER carries a secret value: bot identity, source and posture
+    // only, so the audit ledger stays readable and leak-free.
+    case TelegramCredentialsSaved = 'telegram.credentials.saved';
+    case TelegramCredentialsDisconnected = 'telegram.credentials.disconnected';
+    case TelegramWebhookReconnected = 'telegram.webhook.reconnected';
+
     // Store settings & engagement (real-backend parity tranche). These were the
     // last writes that only ever existed inside the browser's IndexedDB, so each
     // one now trails server-side like everything else.

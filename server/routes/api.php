@@ -58,6 +58,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminSupplierPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
+use App\Http\Controllers\Api\V1\Admin\TelegramController;
 use App\Http\Controllers\Api\V1\Admin\AdminTransferController;
 use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
@@ -91,6 +92,7 @@ use App\Http\Controllers\Api\V1\ProductReviewController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\SiteContentController;
 use App\Http\Controllers\Api\V1\StoreSettingsController;
+use App\Http\Controllers\Api\V1\TelegramWebhookController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use Illuminate\Support\Facades\Route;
 
@@ -417,6 +419,12 @@ Route::prefix('webhooks')->group(function (): void {
     Route::post('payments/{provider}', [PaymentWebhookController::class, 'handle'])
         ->where('provider', '[A-Za-z0-9_-]+')
         ->middleware('throttle:60,1');
+
+    // Telegram webhook ingress (Telegram Business Notification Center §4).
+    // Shared-secret header verification happens inside the controller; an
+    // unverifiable update is refused, and a verified one always answers 200.
+    Route::post('telegram', [TelegramWebhookController::class, 'handle'])
+        ->middleware('throttle:120,1');
 });
 
 /* -------------------------------------------------------------------------
@@ -1060,6 +1068,52 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::put('{key}', [AdminNotificationTemplateController::class, 'update'])
             ->where('key', '[a-z][a-z_]{2,59}')
             ->middleware('can.permission:settings');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Telegram Business Notification Center — Admin Settings >
+     |  Integrations > Telegram. Reading the integration state, copy and
+     |  bindings belongs to whoever can read the ledger (`outbox`);
+     |  installation settings, template copy and unlinking others are
+     |  `settings` (admin-only). The own-chat verbs (codes, my-binding,
+     |  test) need no capability beyond the group's auth+active — §4 lets
+     |  any active staff account link and manage their own chat.
+     | -------------------------------------------------------------- */
+    Route::prefix('telegram')->group(function (): void {
+        Route::get('settings', [TelegramController::class, 'show'])
+            ->middleware('can.permission:outbox');
+        Route::put('settings', [TelegramController::class, 'update'])
+            ->middleware('can.permission:settings');
+
+        // Dynamic Admin Configuration — bot credentials, webhook lifecycle.
+        // Admin-only on purpose (telegram.credentials is NOT in manager
+        // defaults): credential handling is never an ordinary manager's verb.
+        Route::post('credentials', [TelegramController::class, 'saveCredentials'])
+            ->middleware('can.permission:telegram.credentials');
+        Route::post('verify', [TelegramController::class, 'verifyCredentials'])
+            ->middleware('can.permission:telegram.credentials');
+        Route::post('webhook/reconnect', [TelegramController::class, 'reconnectWebhook'])
+            ->middleware('can.permission:telegram.credentials');
+        Route::delete('credentials', [TelegramController::class, 'disconnectCredentials'])
+            ->middleware('can.permission:telegram.credentials');
+
+        Route::get('templates', [TelegramController::class, 'templates'])
+            ->middleware('can.permission:outbox');
+        Route::put('templates/{key}', [TelegramController::class, 'updateTemplate'])
+            ->where('key', '[a-z][a-z_]{2,59}')
+            ->middleware('can.permission:settings');
+        Route::get('bindings', [TelegramController::class, 'bindings'])
+            ->middleware('can.permission:outbox');
+        Route::delete('bindings/{binding}', [TelegramController::class, 'revokeBinding'])
+            ->whereUuid('binding')
+            ->middleware('can.permission:settings');
+
+        // Own-chat operations — any authenticated active staff member (§4).
+        Route::post('codes', [TelegramController::class, 'issueCode']);
+        Route::get('my-binding', [TelegramController::class, 'myBinding']);
+        Route::put('my-binding', [TelegramController::class, 'updateMyPreferences']);
+        Route::delete('my-binding', [TelegramController::class, 'revokeMyBinding']);
+        Route::post('test', [TelegramController::class, 'sendTest']);
     });
 
     /* -----------------------------------------------------------------

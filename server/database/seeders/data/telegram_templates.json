@@ -1,0 +1,183 @@
+{
+    "_source": "Staff-facing Telegram copy (Telegram Business Notification Center §3). Keys are TelegramEventType values (server app/Enums/TelegramEventType.php); the tokens each template may use are owned by that enum's variables(). The commands section is operational bot reply copy read by WebhookHandler via TelegramTemplates::command(). Insert-if-missing seeded by TelegramTemplatesSeeder; admin edits in telegram_templates override this floor.",
+    "templates": {
+        "order_new": {
+            "title": {
+                "hy": "Նոր պատվեր — {{orderNumber}}",
+                "ru": "Новый заказ — {{orderNumber}}"
+            },
+            "body": {
+                "hy": "Պատվեր՝ {{orderNumber}}\nՀաճախորդ՝ {{customerName}}\nԱպրանքների քանակ՝ {{itemsCount}}\nԳումար՝ {{total}} {{currency}}\nՎճարում՝ {{paymentMethod}} ({{paymentStatus}})\nԱռաքում՝ {{deliveryMethod}}\nԿարգավիճակ՝ {{orderStatus}}\nԳրանցված է՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Заказ: {{orderNumber}}\nКлиент: {{customerName}}\nТоваров: {{itemsCount}}\nСумма: {{total}} {{currency}}\nОплата: {{paymentMethod}} ({{paymentStatus}})\nДоставка: {{deliveryMethod}}\nСтатус: {{orderStatus}}\nСоздан: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "order_cancelled": {
+            "title": {
+                "hy": "Պատվերը չեղարկված է — {{orderNumber}}",
+                "ru": "Заказ отменён — {{orderNumber}}"
+            },
+            "body": {
+                "hy": "Պատվեր՝ {{orderNumber}}\nՀաճախորդ՝ {{customerName}}\nԳումար՝ {{total}} {{currency}}\nՉեղարկման պատճառ՝ {{reason}}\nԺամանակ՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Заказ: {{orderNumber}}\nКлиент: {{customerName}}\nСумма: {{total}} {{currency}}\nПричина отмены: {{reason}}\nВремя: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "payment_confirmed": {
+            "title": {
+                "hy": "Վճարումը հաստատված է — {{orderNumber}}",
+                "ru": "Платёж подтверждён — {{orderNumber}}"
+            },
+            "body": {
+                "hy": "Պատվեր՝ {{orderNumber}}\nԳումար՝ {{amount}} {{currency}}\nՎճարման եղանակ՝ {{method}}\nԺամանակ՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Заказ: {{orderNumber}}\nСумма: {{amount}} {{currency}}\nСпособ оплаты: {{method}}\nВремя: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "payment_failed": {
+            "title": {
+                "hy": "Վճարումը ձախողվել է — {{orderNumber}}",
+                "ru": "Платёж не прошёл — {{orderNumber}}"
+            },
+            "body": {
+                "hy": "Պատվեր՝ {{orderNumber}}\nԳումար՝ {{amount}} {{currency}}\nՎճարման եղանակ՝ {{method}}\nՁախողման պատճառ՝ {{reason}}\nԺամանակ՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Заказ: {{orderNumber}}\nСумма: {{amount}} {{currency}}\nСпособ оплаты: {{method}}\nПричина: {{reason}}\nВремя: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "return_requested": {
+            "title": {
+                "hy": "Նոր վերադարձի հայց — {{rmaNumber}}",
+                "ru": "Новый запрос на возврат — {{rmaNumber}}"
+            },
+            "body": {
+                "hy": "Վերադարձ՝ {{rmaNumber}}\nՊատվեր՝ {{orderNumber}}\nՀաճախորդ՝ {{customerName}}\nՊատճառ՝ {{reasonCode}}\nԺամանակ՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Возврат: {{rmaNumber}}\nЗаказ: {{orderNumber}}\nКлиент: {{customerName}}\nПричина: {{reasonCode}}\nВремя: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "refund_completed": {
+            "title": {
+                "hy": "Վերադարձը կատարված է — {{orderNumber}}",
+                "ru": "Возврат проведён — {{orderNumber}}"
+            },
+            "body": {
+                "hy": "Պատվեր՝ {{orderNumber}}\nԳումար՝ {{amount}} {{currency}}\nԵղանակ՝ {{method}}\nԿատարվել է՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Заказ: {{orderNumber}}\nСумма: {{amount}} {{currency}}\nСпособ: {{method}}\nПроведён: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "chat_message": {
+            "title": {
+                "hy": "Նոր հաղորդագրություն հաճախորդից",
+                "ru": "Новое сообщение от клиента"
+            },
+            "body": {
+                "hy": "Հաճախորդ՝ {{customerName}}\n{{messagePreview}}\nԺամանակ՝ {{createdAt}}\n{{adminUrl}}",
+                "ru": "Клиент: {{customerName}}\n{{messagePreview}}\nВремя: {{createdAt}}\n{{adminUrl}}"
+            }
+        },
+        "low_stock": {
+            "title": {
+                "hy": "Ցածր պաշար — {{productName}}",
+                "ru": "Низкий остаток — {{productName}}"
+            },
+            "body": {
+                "hy": "Ապրանք՝ {{productName}}\nԿոդ՝ {{sku}}\nՄնացորդ՝ {{available}}\nՎերալրացման շեմ՝ {{threshold}}\nՊահեստ՝ {{warehouse}}\n{{adminUrl}}",
+                "ru": "Товар: {{productName}}\nКод: {{sku}}\nОстаток: {{available}}\nПорог пополнения: {{threshold}}\nСклад: {{warehouse}}\n{{adminUrl}}"
+            }
+        },
+        "out_of_stock": {
+            "title": {
+                "hy": "Պաշարը սպառվել է — {{productName}}",
+                "ru": "Товар закончился — {{productName}}"
+            },
+            "body": {
+                "hy": "Ապրանք՝ {{productName}}\nԿոդ՝ {{sku}}\nՄնացորդ՝ {{available}}\nՎերալրացման շեմ՝ {{threshold}}\nՊահեստ՝ {{warehouse}}\n{{adminUrl}}",
+                "ru": "Товар: {{productName}}\nКод: {{sku}}\nОстаток: {{available}}\nПорог пополнения: {{threshold}}\nСклад: {{warehouse}}\n{{adminUrl}}"
+            }
+        },
+        "supplier_payment_due": {
+            "title": {
+                "hy": "Մատակարարի վճարման ժամկետ — {{supplierName}}",
+                "ru": "Срок оплаты поставщику — {{supplierName}}"
+            },
+            "body": {
+                "hy": "Մատակարար՝ {{supplierName}}\nՀաշիվ՝ {{invoiceNumber}}\nՄնացորդ՝ {{amount}} {{currency}}\nՎճարման ժամկետ՝ {{dueDate}}\nՄնացած օրեր՝ {{daysUntilDue}}\n{{adminUrl}}",
+                "ru": "Поставщик: {{supplierName}}\nСчёт: {{invoiceNumber}}\nОстаток: {{amount}} {{currency}}\nСрок оплаты: {{dueDate}}\nДней до срока: {{daysUntilDue}}\n{{adminUrl}}"
+            }
+        },
+        "finance_posting_failed": {
+            "title": {
+                "hy": "Ֆինանսական արձանագրման ձախողում",
+                "ru": "Сбой финансового проводок"
+            },
+            "body": {
+                "hy": "Տեսակ՝ {{postingType}}\nԱղբյուր՝ {{sourceDomain}}\nՓորձեր՝ {{attempts}}\nՎերջին սխալ՝ {{lastError}}\n{{adminUrl}}",
+                "ru": "Тип: {{postingType}}\nИсточник: {{sourceDomain}}\nПопыток: {{attempts}}\nПоследняя ошибка: {{lastError}}\n{{adminUrl}}"
+            }
+        },
+        "app_failure": {
+            "title": {
+                "hy": "Հավելվածի սխալ",
+                "ru": "Сбой приложения"
+            },
+            "body": {
+                "hy": "Տեսակ՝ {{exceptionClass}}\nՀարցում՝ {{path}}\nՄանրամասն՝ {{message}}\n{{adminUrl}}",
+                "ru": "Тип: {{exceptionClass}}\nЗапрос: {{path}}\nПодробности: {{message}}\n{{adminUrl}}"
+            }
+        },
+        "backup_failure": {
+            "title": {
+                "hy": "Պահուսային պատճենման սխալ",
+                "ru": "Ошибка резервного копирования"
+            },
+            "body": {
+                "hy": "Մանրամասն՝ {{message}}\n{{adminUrl}}",
+                "ru": "Подробности: {{message}}\n{{adminUrl}}"
+            }
+        },
+        "daily_summary": {
+            "title": {
+                "hy": "Օրվա ամփոփում — {{date}}",
+                "ru": "Дневная сводка — {{date}}"
+            },
+            "body": {
+                "hy": "Նոր պատվերներ՝ {{newOrdersCount}}\nԱվարտված պատվերներ՝ {{completedOrdersCount}}\nՉեղարկված պատվերներ՝ {{cancelledOrdersCount}}\nՍպասող պատվերներ՝ {{pendingOrdersCount}}\nՑածր պաշարով ապրանքներ՝ {{lowStockCount}}\n{{lowStockLines}}\n{{financeLines}}\n{{adminUrl}}",
+                "ru": "Новые заказы: {{newOrdersCount}}\nЗавершённые заказы: {{completedOrdersCount}}\nОтменённые заказы: {{cancelledOrdersCount}}\nОжидающие заказы: {{pendingOrdersCount}}\nТовары с низким остатком: {{lowStockCount}}\n{{lowStockLines}}\n{{financeLines}}\n{{adminUrl}}"
+            }
+        }
+    },
+    "commands": {
+        "start": {
+            "hy": "Բարև Ձեզ։ LUMEX-ի Telegram ծանուցումների օգնականն եմ։ Կապել Ձեր աշխատակազմի հաշիվը՝ /connect հրամանով և ստացված կոդով (Admin Settings > Integrations > Telegram)։",
+            "ru": "Здравствуйте! Я бот уведомлений LUMEX. Привяжите свой рабочий аккаунт командой /connect и полученным кодом (Admin Settings > Integrations > Telegram)."
+        },
+        "help": {
+            "hy": "Հրամաններ՝\n/connect <կոդ> — կապել հաշիվը\n/status — կապի վիճակը\n/disconnect — անկապել հաշիվը\n/help — օգնություն",
+            "ru": "Команды:\n/connect <код> — привязать аккаунт\n/status — статус привязки\n/disconnect — отвязать аккаунт\n/help — помощь"
+        },
+        "connect_usage": {
+            "hy": "Օգտագործեք՝ /connect <կոդ>։ Կոդը գրանցվում է Admin Settings > Integrations > Telegram բաժնում և գործում է սահմանափակ ժամկետով։",
+            "ru": "Используйте: /connect <код>. Код выдаётся в разделе Admin Settings > Integrations > Telegram и действует ограниченное время."
+        },
+        "connected": {
+            "hy": "Հաշիվը կապված է։ Դուք կստանաք ձեր ընտրած ծանուցումները։",
+            "ru": "Аккаунт привязан. Вы будете получать выбранные уведомления."
+        },
+        "link_failed": {
+            "hy": "Կապի կոդը սխալ է կամ ժամկետանց է։ Ստեղծեք նոր կոդ Admin panel-ում և կրկին փորձեք։",
+            "ru": "Код неверен или истёк. Создайте новый код в админ-панели и попробуйте снова."
+        },
+        "not_linked": {
+            "hy": "Այս զրույցը դեռ կապված չէ LUMEX հաշվին։ Օգտագործեք /connect <կոդ>։",
+            "ru": "Этот чат не привязан к аккаунту LUMEX. Используйте /connect <код>."
+        },
+        "status_linked": {
+            "hy": "Կապված է՝ {name} հաշիվը։",
+            "ru": "Привязано: аккаунт {name}."
+        },
+        "disconnected": {
+            "hy": "Կապը անկապվեց։ Դուք այլևս չեք ստանա ծանուցումներ այս զրույցից։",
+            "ru": "Привязка удалена. Вы больше не будете получать уведомления в этот чат."
+        },
+        "test": {
+            "hy": "Ստուգում՝ LUMEX Telegram ծանուցումները։ Այս հաղորդագրությունը ստանալը նշանակում է, որ Ձեր կապը գործում է։",
+            "ru": "Проверка: уведомления LUMEX Telegram. Получение этого сообщения означает, что ваша привязка работает."
+        }
+    }
+}

@@ -533,6 +533,56 @@ return [
             'mail_from' => env('LUMEX_MAIL_FROM', env('MAIL_FROM_ADDRESS')),
             'mail_from_name' => env('LUMEX_MAIL_FROM_NAME', env('MAIL_FROM_NAME', 'Lumex')),
         ],
+
+        /*
+         * Telegram Business Notification Center.
+         *
+         * Staff-facing operational alerts ride the SAME durable outbox as
+         * customer mail (channel `telegram`), so the ledger, retries, resends
+         * and the honest `sent`/`failed` statuses are shared, not duplicated.
+         *
+         * `enabled` + a non-empty `bot_token` are both required for any row to
+         * be created at all — an install without credentials produces no
+         * notifications and no claim of delivery. Credentials live ONLY here
+         * (server-side env); they are never serialized to the frontend, never
+         * logged and never part of an API response. `webhook_secret` is the
+         * shared secret Telegram echoes back in X-Telegram-Bot-Api-Secret-Token;
+         * without it inbound webhook authenticity cannot be verified and the
+         * webhook endpoint refuses every update.
+         */
+        'telegram' => [
+            'enabled' => filter_var(env('LUMEX_TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'bot_token' => (string) env('TELEGRAM_BOT_TOKEN', ''),
+            'bot_username' => (string) env('TELEGRAM_BOT_USERNAME', ''),
+            'webhook_secret' => (string) env('TELEGRAM_WEBHOOK_SECRET', ''),
+            'api_url' => rtrim((string) env('TELEGRAM_API_URL', 'https://api.telegram.org'), '/'),
+            // Explicit public HTTPS origin for the webhook callback (nginx/
+            // tunnel hostname). Empty falls back to APP_URL — local hosts are
+            // never registered as a public webhook (Dynamic Admin Config).
+            'public_url' => (string) env('LUMEX_TELEGRAM_PUBLIC_URL', ''),
+
+            // Binding codes are short-lived and single-use: an issued code dies
+            // this many minutes after it is created unless consumed.
+            'binding_code_ttl_minutes' => (int) env('LUMEX_TELEGRAM_BINDING_TTL_MIN', 15),
+
+            // Storm control for operational alerts (stock, postings, failures):
+            // the same event+entity within this window produces one message.
+            'alert_throttle_minutes' => (int) env('LUMEX_TELEGRAM_ALERT_THROTTLE_MIN', 30),
+            // Chat messages throttle per conversation on their own, tighter clock.
+            'chat_throttle_minutes' => (int) env('LUMEX_TELEGRAM_CHAT_THROTTLE_MIN', 5),
+
+            // Outbound ceiling per minute against the Bot API, so a burst of
+            // domain events degrades into outbox backoff instead of 429s.
+            'max_messages_per_minute' => (int) env('LUMEX_TELEGRAM_RATE_MAX', 25),
+
+            'summary' => [
+                // Daily commercial summary delivery time, business timezone.
+                'time' => (string) env('LUMEX_TELEGRAM_SUMMARY_TIME', '09:00'),
+                'timezone' => (string) env('LUMEX_BUSINESS_TIMEZONE', 'Asia/Yerevan'),
+                // How many days ahead the supplier payment deadline sweep looks.
+                'supplier_due_days' => (int) env('LUMEX_TELEGRAM_SUPPLIER_DUE_DAYS', 3),
+            ],
+        ],
     ],
 
     /*

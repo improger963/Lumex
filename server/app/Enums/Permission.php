@@ -86,6 +86,12 @@ final class Permission
 
     public const MODERATION = 'moderation';
 
+    // Telegram Dynamic Admin Configuration — managing the bot credentials,
+    // webhook registration and disconnect. Admin-only on purpose (NOT in
+    // managerDefaults): ordinary managers read the integration state and run
+    // their own chat, but never hold the bot's credentials.
+    public const TELEGRAM_CREDENTIALS = 'telegram.credentials';
+
     // Customers
     public const CUSTOMERS = 'customers';
 
@@ -202,6 +208,7 @@ final class Permission
             self::CONTENT_LEGAL,
             self::CONTENT_SEO,
             self::CONTENT_HOME_BUILDER,
+            self::TELEGRAM_CREDENTIALS,
             self::USERS,
             self::ROLES,
             self::SETTINGS,
@@ -228,7 +235,7 @@ final class Permission
                 self::PRICE_LISTS, self::CUSTOMER_PRICING, self::TAX_CONFIG,
                 self::BULK_PRICES, self::PRICING_HISTORY,
             ],
-            'communication' => [self::CHATS, self::INBOX, self::OUTBOX, self::MODERATION],
+            'communication' => [self::CHATS, self::INBOX, self::OUTBOX, self::MODERATION, self::TELEGRAM_CREDENTIALS],
             'customers' => [self::CUSTOMERS, self::CUSTOMERS_MANAGE],
             'content' => [
                 self::CONTENT_BANNERS, self::CONTENT_ANNOUNCEMENT, self::CONTENT_FAQ,

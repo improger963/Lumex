@@ -58,3 +58,23 @@ Schedule::command('finance:process-receivable-integrations')->everyFiveMinutes()
 // a row atomically, so an overlapping run sends nothing twice and never touches a
 // `sent` or parked `failed` row.
 Schedule::command('lumex:deliver-outbox')->everyFiveMinutes()->withoutOverlapping();
+
+// Telegram Business Notification Center — the daily commercial summary (§7).
+// Business-timezone scheduled (Asia/Yerevan by default) at the configured time;
+// the summary itself is idempotent per recipient per day, so an overlapping or
+// manually re-run schedule never double-delivers.
+Schedule::command('lumex:telegram-daily-summary')
+    ->dailyAt((string) config('lumex.communication.telegram.summary.time', '09:00'))
+    ->timezone((string) config('lumex.communication.telegram.summary.timezone', 'Asia/Yerevan'))
+    ->withoutOverlapping();
+
+// Stock transition alerts (§2). Transition-based + throttled, so the cadence
+// only decides detection latency — repeated sweeps never repeat a message.
+Schedule::command('lumex:telegram-stock-alerts')->everyThirtyMinutes()->withoutOverlapping();
+
+// Supplier payment deadline sweep (§2). One alert per payable per due date,
+// so a daily run is enough; the horizon is configured in lumex.php.
+Schedule::command('lumex:telegram-supplier-due')
+    ->dailyAt('08:30')
+    ->timezone((string) config('lumex.communication.telegram.summary.timezone', 'Asia/Yerevan'))
+    ->withoutOverlapping();

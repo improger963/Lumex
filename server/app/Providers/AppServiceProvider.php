@@ -14,6 +14,7 @@ use App\Events\PricingEvent;
 use App\Listeners\InvalidateOrderCache;
 use App\Listeners\InvalidatePricingCache;
 use App\Listeners\NotifyCustomerOnOrderChange;
+use App\Listeners\NotifyStaffOnTelegram;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
 use App\Listeners\RecordChatAudit;
@@ -403,10 +404,16 @@ class AppServiceProvider extends ServiceProvider
         // customer is reachable, but a notification must never be the thing that
         // decides whether the mutation is recorded (V9 §3).
         Event::listen(OrderEvent::class, [NotifyCustomerOnOrderChange::class, 'handle']);
+        // Staff Telegram alerts ride the SAME authoritative dispatch, after the
+        // audit listener so a notification never decides whether the mutation is
+        // recorded, and registered here exactly once (event discovery is off).
+        Event::listen(OrderEvent::class, [NotifyStaffOnTelegram::class, 'handleOrder']);
         Event::listen(CommerceEvent::class, [RecordCommerceAudit::class, 'handle']);
+        Event::listen(CommerceEvent::class, [NotifyStaffOnTelegram::class, 'handleCommerce']);
         Event::listen(FinanceEvent::class, [RecordFinanceAudit::class, 'handle']);
         Event::listen(ContentEvent::class, [RecordContentAudit::class, 'handle']);
         Event::listen(ChatEvent::class, [RecordChatAudit::class, 'handle']);
+        Event::listen(ChatEvent::class, [NotifyStaffOnTelegram::class, 'handleChat']);
         Event::listen(EngagementEvent::class, [RecordEngagementAudit::class, 'handle']);
     }
 }

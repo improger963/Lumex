@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\TelegramEventType;
+use App\Exceptions\ApiException;
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureAccountActive;
@@ -9,11 +11,14 @@ use App\Http\Middleware\PermissionMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\VerifyCsrfDoubleSubmit;
+use App\Services\Telegram\Notifier;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     // Every listener in app/Listeners is registered explicitly in
@@ -78,5 +83,35 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // Critical application failures (Telegram Business Notification Center
+        // §2): genuine server faults alert settings-capable staff. Expected
+        // outcomes — the API error contract, validation, auth, 404/405 and
+        // friends — are NOT failures and never alert. The notifier's throttle
+        // window collapses a fault loop into one alert, and everything here is
+        // wrapped so alerting can never interfere with error handling itself.
+        $exceptions->report(function (Throwable $e): void {
+            $expected = $e instanceof ApiException
+                || $e instanceof ValidationException
+                || $e instanceof AuthenticationException
+                || $e instanceof HttpExceptionInterface;
+
+            if ($expected) {
+                return;
+            }
+
+            try {
+                app(Notifier::class)->notify(TelegramEventType::AppFailure, [
+                    'exceptionClass' => $e::class,
+                    'path' => mb_substr(request()->path(), 0, 190),
+                    'message' => mb_substr($e->getMessage(), 0, 300),
+                ], [
+                    'entityType' => 'app_failure',
+                    'entityId' => '',
+                ]);
+            } catch (Throwable) {
+                // Alerting is best-effort; the exception is already reported.
+            }
         });
     })->create();

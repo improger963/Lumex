@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             ChartOfAccountsSeeder::class,
             ContentDefaultsSeeder::class,
             NotificationTemplatesSeeder::class,
+            TelegramTemplatesSeeder::class,
             StoreSettingsSeeder::class,
         ]);
     }

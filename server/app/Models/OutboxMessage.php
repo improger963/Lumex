@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\NotificationChannel;
 use App\Enums\OutboxStatus;
+use App\Support\TemplateKeyCast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -38,7 +39,7 @@ class OutboxMessage extends Model
             'channel' => NotificationChannel::class,
             // Two closed vocabularies share this column (customer template keys
             // and staff Telegram event types) — see App\Support\TemplateKeyCast.
-            'template_key' => \App\Support\TemplateKeyCast::class,
+            'template_key' => TemplateKeyCast::class,
             'status' => OutboxStatus::class,
             'vars' => 'array',
             'attempts' => 'integer',

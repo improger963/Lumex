@@ -59,6 +59,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -1270,32 +1271,36 @@ export function ProductsListPage() {
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel>
-                  {t('admin.products.columns.visibility')}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem
-                  checked={columnVisibility.cost !== false}
-                  onCheckedChange={(checked) =>
-                    setColumnVisibility((prev) => ({
-                      ...prev,
-                      cost: Boolean(checked),
-                    }))
-                  }
-                >
-                  {t('admin.products.columns.cost')}
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={columnVisibility.margin !== false}
-                  onCheckedChange={(checked) =>
-                    setColumnVisibility((prev) => ({
-                      ...prev,
-                      margin: Boolean(checked),
-                    }))
-                  }
-                >
-                  {t('admin.products.columns.margin')}
-                </DropdownMenuCheckboxItem>
+                {/* BUG-012: a Base UI GroupLabel must sit inside Menu.Group or the
+                    MenuGroupContext is missing and the whole page crashes. */}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    {t('admin.products.columns.visibility')}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={columnVisibility.cost !== false}
+                    onCheckedChange={(checked) =>
+                      setColumnVisibility((prev) => ({
+                        ...prev,
+                        cost: Boolean(checked),
+                      }))
+                    }
+                  >
+                    {t('admin.products.columns.cost')}
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={columnVisibility.margin !== false}
+                    onCheckedChange={(checked) =>
+                      setColumnVisibility((prev) => ({
+                        ...prev,
+                        margin: Boolean(checked),
+                      }))
+                    }
+                  >
+                    {t('admin.products.columns.margin')}
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           )}

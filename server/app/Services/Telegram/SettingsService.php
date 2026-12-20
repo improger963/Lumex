@@ -3,6 +3,7 @@
 namespace App\Services\Telegram;
 
 use App\Enums\AuditEvent;
+use App\Enums\TelegramCategory;
 use App\Models\TelegramSettings;
 use App\Models\User;
 
@@ -109,7 +110,7 @@ final class SettingsService
     /**
      * Coerce an incoming category map to boolean-only values keyed by known
      * categories — an unknown key is dropped rather than stored, so the wire
-     * shape always matches {@see \App\Enums\TelegramCategory}.
+     * shape always matches {@see TelegramCategory}.
      *
      * @param  array<string, mixed>  $map
      * @return array<string, bool>
@@ -118,7 +119,7 @@ final class SettingsService
     {
         $out = [];
 
-        foreach (\App\Enums\TelegramCategory::cases() as $category) {
+        foreach (TelegramCategory::cases() as $category) {
             if (array_key_exists($category->value, $map)) {
                 $out[$category->value] = (bool) $map[$category->value];
             }

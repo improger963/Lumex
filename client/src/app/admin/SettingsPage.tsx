@@ -213,7 +213,6 @@ export function SettingsPage() {
       contactPhone: '',
       contactEmail: '',
       address: { hy: '', ru: '' },
-      workingHours: { hy: '', ru: '' },
       regions: [],
       shippingMethods: DEFAULT_SHIPPING_METHODS,
       enabledPaymentMethods: PAYMENT_METHODS.map((m) => m.id),
@@ -431,7 +430,6 @@ export function SettingsPage() {
         contactPhone: s.contactPhone,
         contactEmail: s.contactEmail,
         address: s.address,
-        workingHours: s.workingHours,
         regions: s.regions,
         shippingMethods:
           s.shippingMethods && s.shippingMethods.length > 0
@@ -599,6 +597,10 @@ export function SettingsPage() {
       setSavedBypass(true);
       await updateMutation.mutateAsync({
         ...values,
+        // BUG-011: the form no longer owns the hours text — the server
+        // regenerates it from the schedule on every save. Echo the loaded
+        // projection back so the document shape stays complete.
+        workingHours: settingsQuery.data?.workingHours ?? { hy: '', ru: '' },
         // The loaded document's version drives the server's optimistic-concurrency
         // check (expectedVersion → 409 on miss). `updatedAt` is never sent: the
         // server owns and stamps it, and the save endpoint refuses unknown keys.
@@ -796,24 +798,10 @@ export function SettingsPage() {
             required
           />
 
-          <BilingualInput
-            idPrefix="store-hours"
-            labelHy={t('admin.settings.fields.hoursHy')}
-            labelRu={t('admin.settings.fields.hoursRu')}
-            registerHy={register('workingHours.hy')}
-            registerRu={register('workingHours.ru')}
-            errorHy={
-              errors.workingHours?.hy?.message
-                ? t(errors.workingHours.hy.message)
-                : undefined
-            }
-            errorRu={
-              errors.workingHours?.ru?.message
-                ? t(errors.workingHours.ru.message)
-                : undefined
-            }
-            required
-          />
+          {/* BUG-011: the hand-typed hy/ru hours block is gone. The schedule in
+              the Communication section (opening/closing time, working days,
+              timezone) is the single knob; the server generates the localized
+              storefront text from it on every read and save. */}
         </SettingsGroup>
 
         <SettingsGroup title={t('admin.settings.sections.social')}>

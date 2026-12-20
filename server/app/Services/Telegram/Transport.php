@@ -5,12 +5,13 @@ namespace App\Services\Telegram;
 use App\Enums\TelegramEventType;
 use App\Models\OutboxMessage;
 use App\Models\TelegramBinding;
+use App\Services\Communication\Outbox;
 
 /**
  * The telegram leg of the outbox transport (Telegram Business Notification
  * Center §4/§6).
  *
- * Called by {@see \App\Services\Communication\Outbox::send()} for rows whose
+ * Called by {@see Outbox::send()} for rows whose
  * channel is `telegram`. Two responsibilities, in this order:
  *
  *  1. RE-CHECK eligibility at the moment of sending — the same gate the

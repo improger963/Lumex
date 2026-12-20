@@ -49,6 +49,13 @@ final class UpdateStoreSettingsRequest extends FormRequest
     {
         $localized = ['sometimes', 'array'];
 
+        // BUG-010: social profiles are absolute http(s) links. The storefront
+        // refuses to render anything else, so an unsafe value (javascript:,
+        // data:, a bare hostname) is rejected at the edge instead of being
+        // stored and silently hidden. Empty or null still passes: the owner
+        // clearing a platform is a legitimate save.
+        $socialUrl = ['sometimes', 'nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/[^\s]+)?$/'];
+
         return [
             'expectedVersion' => ['sometimes', 'integer', 'min:1'],
             'contactPhone' => ['sometimes', 'string', 'max:60'],
@@ -65,6 +72,9 @@ final class UpdateStoreSettingsRequest extends FormRequest
             'address' => $localized,
             'workingHours' => $localized,
             'socialLinks' => ['sometimes', 'array'],
+            'socialLinks.instagram' => $socialUrl,
+            'socialLinks.facebook' => $socialUrl,
+            'socialLinks.telegram' => $socialUrl,
             'communication' => ['sometimes', 'array'],
             'shippingMethods' => ['sometimes', 'array'],
             'delivery' => ['sometimes', 'array'],

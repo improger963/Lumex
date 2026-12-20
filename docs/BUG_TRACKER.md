@@ -569,3 +569,148 @@ gates. Final manual acceptance stays with the operator.
     customer polling requests.
 - **Status:** FIXED (automated + live two-session verified). Final manual acceptance —
   chatting between a real storefront browser and the admin panel — is left to the operator.
+
+## BUG-010 — Storefront shows no social media links (Instagram / Facebook / Telegram)
+
+- **Severity:** P2 (a storefront credibility surface was entirely absent; the admin
+  already had working social-profile inputs whose values never reached any visitor).
+- **Reported:** 2026-12-20 — the Footer renders no social icons on desktop or mobile even
+  though the admin settings carry Instagram/Facebook/Telegram URLs.
+- **Affected modules:**
+  - Client: `components/layout/Footer.tsx`, new `components/layout/SocialLinks.tsx`,
+    `components/layout/__tests__/SocialLinks.test.tsx`.
+  - Server: `App\Http\Requests\UpdateStoreSettingsRequest` (edge URL validation),
+    `App\Services\Settings\StoreSettingsService` (`hydrate()` socialLinks integrity),
+    `database/seeders/data/store_settings_defaults.json` (demo URLs removed).
+  - Regression guards: `tests/Feature/EngagementContractTest.php`.
+- **Root causes (traced admin form → settings API → publicView → Footer):**
+  1. *Missing consumer.* The `socialLinks` pipeline was complete end-to-end (admin inputs
+     `#social-ig`/`#social-fb`/`#social-tg` → `PUT /admin/settings/store` → `publicView()`
+     → client types), but the **only** reader was HomePage's JSON-LD `sameAs` — the Footer
+     never rendered them. No hardcode was involved; the surface simply did not exist.
+  2. *Cleared profiles resurrected.* `hydrate()` layers stored documents over the shipped
+     defaults with a recursive associative merge, and the defaults carried **demo social
+     URLs**. Dropping the `facebook` key on save therefore brought the demo URL back on
+     every read — an owner could never actually clear a platform.
+- **Fixes (root cause → change):**
+  1. *New `SocialLinks` component* — pure and settings-driven: renders one branded icon
+     (lucide Instagram/Facebook/Send, the same vocabulary as MessengerLinks) per **non-empty,
+     safe** URL from `settings.socialLinks`, in fixed order; returns `null` for an empty
+     block. Anchors are hardened: `target="_blank"` + `rel="noopener noreferrer"`,
+     `aria-label`/`title`, visible focus ring; size-11 controls match the footer bottom bar.
+     Integrated into the Footer bottom bar next to the language switch — desktop and mobile.
+  2. *URL safety at both edges.* Client: `^https?://` prefix + the existing `isAllowedUrl()`
+     allowlist parser (`lib/richText.ts`) before rendering. Server: the save request now
+     validates all three keys with a `https?://`-or-empty regex — an unsafe value is refused
+     at the edge instead of stored and silently hidden.
+  3. *Stored intent wins.* `hydrate()` treats the stored `socialLinks` block as the complete
+     owner intent (the same rule lists already follow) and normalizes it to the three-key
+     shape instead of merging defaults into it; the shipped demo URLs were removed from the
+     defaults JSON (no mock data anywhere). A legacy row with no block still resolves to
+     the (now empty) defaults.
+- **Constraints honoured:** no hardcoded links or mock data; existing settings architecture
+  and components reused (no new services, no new keys); hy/ru localization untouched; the
+  save→storefront sync path (`settingsChanged` invalidation + `settings.changed` broadcast)
+  unchanged — verified live, no rebuild required.
+- **Verification:**
+  - Server: new guard *a cleared social profile stays cleared on every read* — full suite
+    **308 passed (2541 assertions)**; `pint --test` PASS (the two residual Telegram style
+    findings noted in BUG-009 were formatted in this pass).
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (28 rules); `vitest run` **395 passed
+    (41 files)** incl. new `SocialLinks` cases (unsafe/empty URL filtering, hardened
+    anchors, per-icon hiding).
+  - Live (two isolated Playwright sessions, admin + storefront, dev server only): footer
+    renders all three icons with `target=_blank rel="noopener noreferrer"` and the exact
+    admin-saved hrefs; clearing Facebook in the admin and saving drops **only** the Facebook
+    icon in a separately loaded storefront session with **zero** rebuilds; values restored
+    afterwards; 0 uncaught page errors. **15/15 checks passed.**
+- **Status:** FIXED (automated + live save-to-storefront sync verified).
+
+## BUG-011 — Business hours configured in three places (manual hy/ru text vs schedule vs env)
+
+- **Severity:** P2 (duplicate configuration that could silently disagree: the admin could
+  type storefront hours text that contradicted the schedule the client and chat used).
+- **Reported:** 2026-12-20 — duplicate business hours configuration across manual HY/RU
+  inputs, the structured schedule and server env config.
+- **Affected modules:**
+  - Server: `App\Services\Settings\StoreSettingsService` (text generation + projection),
+    `App\Services\Communication\WorkingHours` (schedule authority),
+    `tests/Feature/EngagementContractTest.php`.
+  - Client: `app/admin/SettingsPage.tsx`, `lib/validation.ts` (manual inputs removed).
+  - Inspected, unchanged: Header/Footer/Contact/Delivery consumers (already read the
+    `workingHours` projection), `config/lumex.php` (kept as fallback only).
+- **Root causes:**
+  1. *Two storefront inputs for one truth.* The admin form carried a hand-typed
+     `workingHours` LocalizedString (rendered by Header, Footer, Contact, Delivery) **and**
+     a structured `communication.businessHours` schedule (start/end/workDays/timezone) that
+     drove client availability (`isWithinWorkingHours`) — nothing kept the text in sync.
+  2. *Chat hours looked independent but were not.* `WorkingHours::config()` read
+     `config/lumex.php` env knobs. Its own docblock states it deliberately mirrors the
+     client check "so the chat widget's offline banner and the server's auto-reply can
+     never disagree", with identical shipped defaults (09:00–19:00, Mon–Sat,
+     Asia/Yerevan) — **not** a genuinely independent schedule, so consolidation was safe.
+- **Fixes (root cause → change):**
+  1. *One authoritative schedule.* `communication.businessHours` (admin schedule editor:
+     opening time, closing time, working days, timezone) is the single knob. The hy/ru text
+     is now a **server-generated projection**: `deriveWorkingHoursText()` builds
+     `{days} {start}–{end}` per locale (contiguous days as a range — Երկ–Շբթ / Пн–Сб —
+     scattered days as a Monday-first list), applied in `hydrate()` on every read and in
+     the save mutator. A malformed or absent schedule returns `null` and the last valid
+     text survives — generation never destroys data.
+  2. *Chat follows the schedule.* `WorkingHours::config()` now prefers the settings
+     document (`scheduleFromSettings()`, validated: times, day range, real timezone) and
+     falls back to `config/lumex.php` only when the document has no usable schedule — the
+     env knobs stay as deployment fallback, no longer a second source.
+  3. *Redundant inputs removed.* The manual `workingHours` BilingualInput block, its
+     defaults/reset mapping and its `settingsFormSchema` entry are gone; the save echoes
+     the loaded projection so the document shape stays complete (the server re-derives on
+     every save regardless). Migration is safe by construction: existing stored text is
+     superseded on first read by the projection of the existing schedule, which always
+     resolves (shipped defaults) — no data loss path.
+- **Constraints honoured:** existing settings architecture reused (no new keys, no new
+  services); consumers (Header, Footer, Contact, Delivery, client availability) unchanged —
+  they already read the projection; chat's documented mirror-the-client contract preserved;
+  env fallback preserved for deployments without an editable schedule.
+- **Verification:**
+  - Server: two new guards — generated text matches the schedule (range + scattered, hy/ru,
+    public projection, chat config reads the same schedule) and a malformed schedule never
+    destroys the existing text; full suite **308 passed (2541 assertions)**; `pint --test`
+    PASS.
+  - Client: `tsc --noEmit` clean; `check:guards` PASS; `vitest run` **395 passed (41 files)**.
+  - Live (admin session + separate storefront session): the manual HY/RU hours inputs are
+    gone; the schedule editor is present; editing the schedule and saving regenerates the
+    hy/ru text on the public API **and** in a freshly loaded storefront footer with no
+    rebuild; baseline values restored afterwards; 0 uncaught page errors.
+- **Status:** FIXED (automated + live verified).
+
+## BUG-012 — `/admin/orders` crash: "Base UI: MenuGroupContext is missing"
+
+- **Severity:** P1 (the orders list page — and the products list page — crashed on load;
+  an unhandled render error takes the whole admin surface down).
+- **Reported:** 2026-12-20 — `/admin/orders` runtime error: "Base UI: MenuGroupContext is
+  missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>."
+- **Affected modules:**
+  - Client: `app/admin/OrdersListPage.tsx`, `app/admin/ProductsListPage.tsx`.
+  - Inspected, unchanged: `components/ui/dropdown-menu.tsx` (shared wrapper),
+    `components/layout/Header.tsx` (already valid composition).
+- **Root cause (proven from the library source, not guessed):**
+  `@base-ui/react`'s `MenuGroupLabel` calls `useMenuGroupRootContext()`, which throws
+  `MenuGroupContext is missing` when no `Menu.Group` ancestor exists. The shared
+  `DropdownMenuLabel` wrapper is a faithful passthrough of `MenuPrimitive.GroupLabel` — it
+  is not broken — but two call sites placed a label **directly under
+  `DropdownMenuContent`** with no `DropdownMenuGroup` wrapper: the orders and products
+  columns-visibility menus. The Header's usage was already correctly grouped.
+- **Fix:** both invalid compositions wrapped in `DropdownMenuGroup` (label, separator and
+  checkbox items now sit inside a real Base UI group), with a BUG-012 comment explaining
+  the invariant. The shared menu component was deliberately left unchanged — it was not
+  responsible, and altering it would affect every menu in the app.
+- **Constraints honoured:** menu actions, filters, permissions, keyboard accessibility and
+  the existing design untouched — the fix is purely structural (a grouping wrapper around
+  markup that already existed); a full audit of `DropdownMenuLabel` usages confirmed only
+  these two invalid compositions.
+- **Verification:**
+  - `tsc --noEmit` clean; `check:guards` PASS; `vitest run` **395 passed (41 files)**.
+  - Live (Playwright, admin session): `/admin/orders` and `/admin/products` load with **0
+    page errors**; the columns dropdown opens, shows its checkbox items, toggles one and
+    closes with Escape — no crash, no console errors across all sessions.
+- **Status:** FIXED (automated + live verified).

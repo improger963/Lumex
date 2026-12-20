@@ -304,7 +304,9 @@ export const settingsFormSchema = z.object({
   contactPhone: phoneSchema,
   contactEmail: emailSchema,
   address: localizedStringSchema,
-  workingHours: localizedStringSchema,
+  // BUG-011: no `workingHours` field — the storefront hours text is generated
+  // server-side from the structured schedule below (communication.businessHours),
+  // so the form no longer carries a redundant hand-typed hy/ru copy.
   // No min(1): the server accepts an empty regions list, and deleting the
   // last region is a valid owner decision (BUG-008). The delivery engine then
   // simply stops quoting region courier for a store with no regions.

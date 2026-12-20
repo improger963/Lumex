@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TelegramCategory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,11 +18,12 @@ use Illuminate\Support\Str;
  * answerable from the ledger.
  *
  * `categories` is the per-binding switch map ({orders: true, …}) in the wire
- * shape of {@see \App\Enums\TelegramCategory}; an absent key means on.
+ * shape of {@see TelegramCategory}; an absent key means on.
  */
 class TelegramBinding extends Model
 {
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_REVOKED = 'revoked';
 
     protected $table = 'telegram_bindings';

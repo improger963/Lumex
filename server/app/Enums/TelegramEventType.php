@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Services\Telegram\Notifier;
+
 /**
  * The staff-facing Telegram event vocabulary (Telegram Business Notification Center).
  *
@@ -91,7 +93,7 @@ enum TelegramEventType: string
     /**
      * Operational alerts are storm-prone by nature (a stock sweep, a retry loop,
      * a chat flurry), so they carry a throttle window keyed on event+entity in
-     * {@see \App\Services\Telegram\Notifier::notify()}. Customer-driven events
+     * {@see Notifier::notify()}. Customer-driven events
      * (orders, payments) deduplicate by idempotency key instead and are never
      * silently swallowed by a throttle.
      */

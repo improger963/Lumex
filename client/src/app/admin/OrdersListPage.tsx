@@ -31,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -736,43 +737,47 @@ export function OrdersListPage() {
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel>
-                {t('admin.perfection.columnsVisibility')}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={columnVisibility.createdAt !== false}
-                onCheckedChange={(checked) =>
-                  setColumnVisibility((prev) => ({
-                    ...prev,
-                    createdAt: Boolean(checked),
-                  }))
-                }
-              >
-                {t('admin.orders.columns.date')}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={columnVisibility.items !== false}
-                onCheckedChange={(checked) =>
-                  setColumnVisibility((prev) => ({
-                    ...prev,
-                    items: Boolean(checked),
-                  }))
-                }
-              >
-                {t('admin.orders.columns.items')}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={columnVisibility.payment !== false}
-                onCheckedChange={(checked) =>
-                  setColumnVisibility((prev) => ({
-                    ...prev,
-                    payment: Boolean(checked),
-                  }))
-                }
-              >
-                {t('admin.orders.columns.payment')}
-              </DropdownMenuCheckboxItem>
+              {/* BUG-012: a Base UI GroupLabel must sit inside Menu.Group or the
+                  MenuGroupContext is missing and the whole page crashes. */}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {t('admin.perfection.columnsVisibility')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.createdAt !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      createdAt: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.orders.columns.date')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.items !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      items: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.orders.columns.items')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.payment !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      payment: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.orders.columns.payment')}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

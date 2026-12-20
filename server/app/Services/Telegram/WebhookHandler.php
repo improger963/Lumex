@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Http\Controllers\Api\V1\TelegramWebhookController;
 use App\Models\TelegramBinding;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -10,7 +11,7 @@ use Throwable;
  * Routes VERIFIED Telegram webhook updates (Telegram Business Notification
  * Center §4).
  *
- * The caller ({@see \App\Http\Controllers\Api\V1\TelegramWebhookController})
+ * The caller ({@see TelegramWebhookController})
  * has already checked the shared-secret header, so the chat identity in the
  * update is the only identity trusted here — nothing caller-supplied outside
  * the verified update is ever believed.

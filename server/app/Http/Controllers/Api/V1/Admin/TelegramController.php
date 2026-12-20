@@ -291,7 +291,7 @@ final class TelegramController extends Controller
         if ($binding === null) {
             // An unlinked account answers a literal JSON null — the screen's
             // "not linked yet" state is a fact, not an empty collection.
-            $empty = new JsonResponse();
+            $empty = new JsonResponse;
             $empty->setContent('null');
 
             return $empty;

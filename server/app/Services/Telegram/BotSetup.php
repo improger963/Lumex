@@ -5,6 +5,7 @@ namespace App\Services\Telegram;
 use App\Enums\AuditEvent;
 use App\Exceptions\ApiException;
 use App\Models\TelegramBinding;
+use App\Models\TelegramSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Throwable;
@@ -425,7 +426,7 @@ final class BotSetup
      *
      * @param  array<string, mixed>  $resolved
      */
-    public static function integrationState(\App\Models\TelegramSettings $row, array $resolved): string
+    public static function integrationState(TelegramSettings $row, array $resolved): string
     {
         if ($resolved['botToken'] === '') {
             return 'notConfigured';
@@ -453,7 +454,7 @@ final class BotSetup
      *
      * @return array<string, mixed>
      */
-    private function statePayload(\App\Models\TelegramSettings $row): array
+    private function statePayload(TelegramSettings $row): array
     {
         $resolved = TelegramConfig::resolve();
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Enums\AccountStatus;
 use App\Enums\AuditEvent;
 use App\Models\TelegramBinding;
 use App\Models\TelegramBindingCode;
@@ -109,7 +110,7 @@ final class Bindings
 
         // The issuer must still be an active, unblocked account at the moment of
         // linking — a code issued before a suspension must not resurrect access.
-        if ($user === null || $user->status !== \App\Enums\AccountStatus::Active || $user->isBlocked()) {
+        if ($user === null || $user->status !== AccountStatus::Active || $user->isBlocked()) {
             return null;
         }
 
@@ -216,7 +217,7 @@ final class Bindings
      */
     public function mayIssue(User $user): bool
     {
-        return $user->status === \App\Enums\AccountStatus::Active && ! $user->isBlocked();
+        return $user->status === AccountStatus::Active && ! $user->isBlocked();
     }
 
     /** @return list<TelegramBindingCode> open (unconsumed, unexpired) codes for a user */

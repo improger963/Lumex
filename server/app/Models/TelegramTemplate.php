@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TelegramEventType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * is deliberately an UNSAVED model — persisting defaults on first read would
  * turn every unseeded install into an "admin edited this template" record.
  *
- * `key` is the {@see \App\Enums\TelegramEventType} value, which is also what an
+ * `key` is the {@see TelegramEventType} value, which is also what an
  * `outbox_messages` telegram row carries as its template_key.
  */
 class TelegramTemplate extends Model

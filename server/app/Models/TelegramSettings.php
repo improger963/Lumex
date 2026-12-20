@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Telegram\SettingsService;
+use App\Services\Telegram\TelegramConfig;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,13 +17,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * admin-managed bot credentials and webhook posture.
  *
  * Credentials stored here are ENCRYPTED at rest (Crypt / APP_KEY) and are
- * never serialized, logged or returned — {@see \App\Services\Telegram\TelegramConfig}
+ * never serialized, logged or returned — {@see TelegramConfig}
  * is the only reader. Legacy env-only installs (LUMEX_TELEGRAM_ENABLED /
  * TELEGRAM_BOT_TOKEN) keep working: `credentials_source` null means the env
  * contract governs, 'database' means admin-managed credentials govern and
  * 'none' means explicitly disconnected (env fallback locked out).
  *
- * The row is created lazily by {@see \App\Services\Telegram\SettingsService}
+ * The row is created lazily by {@see SettingsService}
  * on first read; before that, `current()` answers a sane default object that
  * persists nothing.
  */

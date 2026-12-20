@@ -25,6 +25,7 @@ import { Input } from '../ui/input';
 import { MessengerLinks } from '../communication/MessengerLinks';
 import { LanguageSwitch } from '../common/LanguageSwitch';
 import { Logo } from './Logo';
+import { SocialLinks } from './SocialLinks';
 
 export function Footer() {
   const { t } = useTranslation();
@@ -390,6 +391,10 @@ export function Footer() {
             {copyrightText}
           </p>
           <div className="flex flex-wrap items-center gap-4">
+            {/* BUG-010: admin-managed social profiles, rendered from the live
+                settings document — saved changes appear without a rebuild, and
+                empty URLs simply drop their icon. */}
+            <SocialLinks settings={settings} />
             <LanguageSwitch tone="dark" />
           </div>
         </div>

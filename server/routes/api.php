@@ -58,7 +58,6 @@ use App\Http\Controllers\Api\V1\Admin\AdminSupplierPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
-use App\Http\Controllers\Api\V1\Admin\TelegramController;
 use App\Http\Controllers\Api\V1\Admin\AdminTransferController;
 use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
@@ -71,6 +70,7 @@ use App\Http\Controllers\Api\V1\Admin\NotificationTemplateController as AdminNot
 use App\Http\Controllers\Api\V1\Admin\OutboxController as AdminOutboxController;
 use App\Http\Controllers\Api\V1\Admin\PermissionController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
+use App\Http\Controllers\Api\V1\Admin\TelegramController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackInStockSubscriptionController;

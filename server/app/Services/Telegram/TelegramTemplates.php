@@ -7,12 +7,14 @@ use App\Enums\TelegramEventType;
 use App\Exceptions\ApiException;
 use App\Models\TelegramTemplate;
 use App\Models\User;
+use App\Services\Communication\Outbox;
 use App\Services\Communication\TemplateRenderer;
+use App\Services\Communication\Templates;
 use JsonException;
 
 /**
  * Staff-facing Telegram copy: the staff-side twin of
- * {@see \App\Services\Communication\Templates} (Telegram Business
+ * {@see Templates} (Telegram Business
  * Notification Center §3).
  *
  * Same two-tier contract, nothing invented in between: the exported JSON
@@ -74,7 +76,7 @@ final class TelegramTemplates
     /**
      * Render one message: title line + body, in the recipient's locale with the
      * hy → ru fallback. Returns empty strings when the template has no copy —
-     * {@see \App\Services\Communication\Outbox} parks those as visible failures
+     * {@see Outbox} parks those as visible failures
      * instead of delivering a blank message.
      *
      * @param  array<string, mixed>  $vars

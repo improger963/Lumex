@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\TelegramEventType;
 use App\Models\TelegramTemplate;
+use App\Services\Telegram\TelegramTemplates;
 use Illuminate\Database\Seeder;
 use JsonException;
 
@@ -22,7 +23,7 @@ use JsonException;
  *
  * Insert-if-missing only: re-seeding must not roll back copy an editor has
  * already corrected in the admin (the stored row overrides the fixture floor
- * at render time anyway — see {@see \App\Services\Telegram\TelegramTemplates}).
+ * at render time anyway — see {@see TelegramTemplates}).
  */
 final class TelegramTemplatesSeeder extends Seeder
 {

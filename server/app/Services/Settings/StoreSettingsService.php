@@ -44,6 +44,17 @@ final class StoreSettingsService
 
     private const TAX_MODES = ['vat', 'turnover', 'none'];
 
+    /**
+     * BUG-011: day abbreviations used to generate the storefront hours text.
+     * Indexed by JS getDay() numbering (Sunday = 0) so the generator and the
+     * admin schedule editor agree. Same labels the client uses for the schedule
+     * toggles (comm.settings.days.*), keeping hy/ru copy consistent.
+     */
+    private const HOURS_DAY_ABBREVIATIONS = [
+        'hy' => ['Կիր', 'Երկ', 'Երք', 'Չոր', 'Հնգ', 'Ուրբ', 'Շբթ'],
+        'ru' => ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
+    ];
+
     /** @return array<string, mixed> the full document (admin shape) */
     public function document(): array
     {
@@ -80,6 +91,14 @@ final class StoreSettingsService
             $next = $payload;
             unset($next['expectedVersion'], $next['version'], $next['updatedAt']);
             $next = array_merge($previous, $next);
+
+            // BUG-011: the structured schedule is the only editable hours knob —
+            // the hy/ru text the storefront renders is generated from it on every
+            // save, so a stale hand-typed string can never survive an edit.
+            $derivedHours = $this->deriveWorkingHoursText($next['communication']['businessHours'] ?? null);
+            if ($derivedHours !== null) {
+                $next['workingHours'] = $derivedHours;
+            }
 
             // 0–500 stays a hard refusal (not a silent clamp): the form has no
             // business accepting a markup the owner did not type. Same code the
@@ -374,7 +393,100 @@ final class StoreSettingsService
             $merged['vatRate'] ?? $defaults['vatRate'],
         );
 
+        // BUG-011: the storefront hours text is a projection of the schedule,
+        // never a second store of truth. Deriving on read migrates any legacy
+        // hand-typed `workingHours` value safely: the schedule (which always
+        // resolves to the shipped defaults) wins, and a malformed or absent
+        // schedule leaves the stored text untouched instead of blanking it.
+        $derivedHours = $this->deriveWorkingHoursText($merged['communication']['businessHours'] ?? null);
+        if ($derivedHours !== null) {
+            $merged['workingHours'] = $derivedHours;
+        }
+
+        // BUG-010: the stored socialLinks block is the owner's complete intent —
+        // the same rule lists already follow. The recursive merge above would
+        // otherwise resurrect the shipped demo URLs on every read whenever a
+        // platform key was dropped, so a cleared profile could never disappear
+        // from the storefront. A document that carries no block at all (legacy
+        // rows) still resolves to the defaults.
+        if (array_key_exists('socialLinks', $doc) && is_array($doc['socialLinks'])) {
+            $stored = $doc['socialLinks'];
+            $merged['socialLinks'] = [
+                'instagram' => (string) ($stored['instagram'] ?? ''),
+                'facebook' => (string) ($stored['facebook'] ?? ''),
+                'telegram' => (string) ($stored['telegram'] ?? ''),
+            ];
+        }
+
         return $merged;
+    }
+
+    /**
+     * BUG-011: builds the localized "days HH:MM–HH:MM" storefront text from the
+     * authoritative structured schedule (opening time, closing time, working
+     * days, timezone). A contiguous run of days renders as a range
+     * ("Երկ–Շբթ 09:00–19:00"), scattered days as a list; the timezone stays
+     * metadata (the text never carried it, and consumers render local store
+     * time). Returns null for an absent or malformed schedule so callers keep
+     * whatever text they already have — generation never destroys data.
+     *
+     * @return array{hy: string, ru: string}|null
+     */
+    private function deriveWorkingHoursText(mixed $schedule): ?array
+    {
+        if (! is_array($schedule)) {
+            return null;
+        }
+
+        $timePattern = '/^([01]?\d|2[0-3]):[0-5]\d$/';
+        $start = trim((string) ($schedule['start'] ?? ''));
+        $end = trim((string) ($schedule['end'] ?? ''));
+
+        if (! preg_match($timePattern, $start) || ! preg_match($timePattern, $end)) {
+            return null;
+        }
+
+        $days = [];
+        foreach ((array) ($schedule['workDays'] ?? []) as $day) {
+            if (! is_numeric($day)) {
+                continue;
+            }
+            $day = (int) $day;
+            if ($day >= 0 && $day <= 6) {
+                $days[$day] = true;
+            }
+        }
+        $days = array_keys($days);
+        sort($days);
+
+        if ($days === []) {
+            return null;
+        }
+
+        $contiguous = count($days) > 1 && (count($days) - 1 === $days[count($days) - 1] - $days[0]);
+
+        // Display order Monday..Sunday for the scattered-day list; a contiguous
+        // range reads first–last ascending (Sunday-only lists never occur here
+        // because the admin editor keeps at least one day).
+        $displayOrder = [1, 2, 3, 4, 5, 6, 0];
+        $ordered = array_values(array_filter(
+            $displayOrder,
+            static fn (int $d): bool => in_array($d, $days, true),
+        ));
+
+        $range = [];
+        $list = [];
+        foreach (self::HOURS_DAY_ABBREVIATIONS as $locale => $abbreviations) {
+            $range[$locale] = $contiguous
+                ? $abbreviations[$days[0]].'–'.$abbreviations[$days[count($days) - 1]]
+                : implode(', ', array_map(static fn (int $d): string => $abbreviations[$d], $ordered));
+            $list[$locale] = $range[$locale].' '.$start.'–'.$end;
+        }
+
+        return [
+            'hy' => $list['hy'],
+            'ru' => $list['ru'],
+        ];
     }
 
     /**

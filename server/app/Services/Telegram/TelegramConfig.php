@@ -42,7 +42,9 @@ use Throwable;
 final class TelegramConfig
 {
     public const SOURCE_DATABASE = 'database';
+
     public const SOURCE_ENVIRONMENT = 'environment';
+
     public const SOURCE_NONE = 'none';
 
     /**
@@ -146,7 +148,6 @@ final class TelegramConfig
     }
 
     /**
-     * @param  TelegramSettings|null  $row
      * @return array{botToken: string, webhookSecret: string, botId: int|null, botUsername: string, botName: string|null, source: string|null}
      */
     private static function resolveFromRow(

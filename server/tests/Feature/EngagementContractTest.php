@@ -21,6 +21,7 @@ use App\Models\Role;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Models\WishlistItem;
+use App\Services\Communication\WorkingHours;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -101,6 +102,146 @@ final class EngagementContractTest extends TestCase
             'tagline' => ['hy' => 'Stale', 'ru' => 'Stale'],
             'expectedVersion' => 1,
         ])->assertStatus(409);
+    }
+
+    public function test_business_hours_text_is_generated_from_the_structured_schedule(): void
+    {
+        $admin = $this->admin();
+
+        // BUG-011: the schedule is the single knob. Saving it regenerates the
+        // hy/ru storefront text; the form no longer carries a hand-typed copy.
+        $response = $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'communication' => [
+                'telegram' => ['enabled' => true, 'username' => 'lumex_am'],
+                'viber' => ['enabled' => true, 'number' => '+37410554433'],
+                'whatsapp' => ['enabled' => true, 'number' => '+37410554433'],
+                'defaultGreeting' => ['hy' => 'Բարև', 'ru' => 'Здравствуйте'],
+                'businessHours' => [
+                    'start' => '10:00',
+                    'end' => '20:00',
+                    'workDays' => [1, 2, 3, 4, 5],
+                    'timezone' => 'Asia/Yerevan',
+                ],
+            ],
+            'expectedVersion' => 1,
+        ])->assertOk();
+
+        // A contiguous run renders as a range, in the same format the shipped
+        // defaults use ("Երկ–Շբթ 09:00–19:00").
+        $this->assertSame('Երկ–Ուրբ 10:00–20:00', $response->json('workingHours.hy'));
+        $this->assertSame('Пн–Пт 10:00–20:00', $response->json('workingHours.ru'));
+
+        // The public projection carries the generated text too — Header, Footer
+        // and the contact surfaces all read it from here.
+        $public = $this->getJson('/api/v1/settings')->assertOk()->json();
+        $this->assertSame('Երկ–Ուրբ 10:00–20:00', $public['workingHours']['hy']);
+        $this->assertSame('Пн–Пт 10:00–20:00', $public['workingHours']['ru']);
+
+        // Scattered days render as a list in Monday-first display order.
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'communication' => [
+                'telegram' => ['enabled' => true, 'username' => 'lumex_am'],
+                'viber' => ['enabled' => true, 'number' => '+37410554433'],
+                'whatsapp' => ['enabled' => true, 'number' => '+37410554433'],
+                'defaultGreeting' => ['hy' => 'Բարև', 'ru' => 'Здравствуйте'],
+                'businessHours' => [
+                    'start' => '11:00',
+                    'end' => '18:00',
+                    'workDays' => [1, 3, 6],
+                    'timezone' => 'Asia/Yerevan',
+                ],
+            ],
+            'expectedVersion' => 2,
+        ])->assertOk()
+            ->assertJsonPath('workingHours.hy', 'Երկ, Չոր, Շբթ 11:00–18:00')
+            ->assertJsonPath('workingHours.ru', 'Пн, Ср, Сб 11:00–18:00');
+
+        // Chat availability reads the SAME schedule — one authority, no drift.
+        $config = app(WorkingHours::class)->config();
+        $this->assertSame('11:00', $config['start']);
+        $this->assertSame('18:00', $config['end']);
+        $this->assertSame([1, 3, 6], $config['work_days']);
+        $this->assertSame('Asia/Yerevan', $config['timezone']);
+    }
+
+    public function test_a_malformed_schedule_never_destroys_the_existing_hours_text(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'communication' => [
+                'telegram' => ['enabled' => true, 'username' => 'lumex_am'],
+                'viber' => ['enabled' => true, 'number' => '+37410554433'],
+                'whatsapp' => ['enabled' => true, 'number' => '+37410554433'],
+                'defaultGreeting' => ['hy' => 'Բարև', 'ru' => 'Здравствуйте'],
+                'businessHours' => [
+                    'start' => '10:00',
+                    'end' => '20:00',
+                    'workDays' => [1, 2, 3, 4, 5],
+                    'timezone' => 'Asia/Yerevan',
+                ],
+            ],
+            'expectedVersion' => 1,
+        ])->assertOk()->assertJsonPath('workingHours.hy', 'Երկ–Ուրբ 10:00–20:00');
+
+        // A typo in the schedule is refused by generation, not by blanking the
+        // storefront: the last valid text survives the save, and chat
+        // availability falls back to the documented deployment defaults.
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'communication' => [
+                'telegram' => ['enabled' => true, 'username' => 'lumex_am'],
+                'viber' => ['enabled' => true, 'number' => '+37410554433'],
+                'whatsapp' => ['enabled' => true, 'number' => '+37410554433'],
+                'defaultGreeting' => ['hy' => 'Բարև', 'ru' => 'Здравствуйте'],
+                'businessHours' => [
+                    'start' => '99:99',
+                    'end' => '20:00',
+                    'workDays' => [1, 2, 3, 4, 5],
+                    'timezone' => 'Asia/Yerevan',
+                ],
+            ],
+            'expectedVersion' => 2,
+        ])->assertOk()->assertJsonPath('workingHours.hy', 'Երկ–Ուրբ 10:00–20:00');
+
+        $config = app(WorkingHours::class)->config();
+        $this->assertSame('09:00', $config['start']);
+        $this->assertSame('19:00', $config['end']);
+        $this->assertSame([1, 2, 3, 4, 5, 6], $config['work_days']);
+    }
+
+    public function test_a_cleared_social_profile_stays_cleared_on_every_read(): void
+    {
+        $admin = $this->admin();
+
+        // BUG-010: the owner can clear a platform, and the storefront must drop
+        // only that icon. The stored socialLinks block is the complete intent —
+        // the recursive defaults merge must not resurrect a dropped key.
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'socialLinks' => [
+                'instagram' => 'https://instagram.com/lumex.armenia',
+                'facebook' => 'https://facebook.com/lumex.armenia',
+                'telegram' => 'https://t.me/lumex_am',
+            ],
+            'expectedVersion' => 1,
+        ])->assertOk()
+            ->assertJsonPath('socialLinks.facebook', 'https://facebook.com/lumex.armenia');
+
+        // The admin form sends an omitted key for a cleared platform (its
+        // `|| undefined` mapping), so the save carries no facebook entry.
+        $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
+            'socialLinks' => [
+                'instagram' => 'https://instagram.com/lumex.armenia',
+                'telegram' => 'https://t.me/lumex_am',
+            ],
+            'expectedVersion' => 2,
+        ])->assertOk()
+            ->assertJsonPath('socialLinks.instagram', 'https://instagram.com/lumex.armenia')
+            ->assertJsonPath('socialLinks.telegram', 'https://t.me/lumex_am');
+
+        // Both the admin document and the public projection read the cleared
+        // shape back — no demo URL comes back on a later read.
+        $this->assertSame('', $this->actingAs($admin)->getJson('/api/v1/admin/settings')->assertOk()->json('socialLinks.facebook'));
+        $this->assertSame('', $this->getJson('/api/v1/settings')->assertOk()->json('socialLinks.facebook'));
     }
 
     public function test_finance_settings_mirror_vat_into_the_order_rate(): void

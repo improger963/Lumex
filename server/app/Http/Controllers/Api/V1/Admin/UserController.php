@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Actions\CreateStaffUser;
 use App\Actions\LogoutAllDevices;
 use App\Actions\UpdateUser;
+use App\Enums\AccountStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminCreateUserRequest;
@@ -63,7 +64,15 @@ final class UserController extends Controller
             )
             ->when(
                 isset($filters['status']) && $filters['status'] !== '',
-                fn ($q) => $q->where('status', $filters['status']),
+                function (Builder $q) use ($filters): void {
+                    // 'blocked' is the directory's own grouping — the same
+                    // projection UserResource publishes (`blocked => status !==
+                    // active`) — so it matches every non-active state instead
+                    // of silently dropping archived accounts from the filter.
+                    $filters['status'] === 'blocked'
+                        ? $q->whereIn('status', [AccountStatus::Suspended->value, AccountStatus::Archived->value])
+                        : $q->where('status', $filters['status']);
+                },
             )
             ->orderByDesc('created_at');
 

@@ -305,16 +305,17 @@ export const settingsFormSchema = z.object({
   contactEmail: emailSchema,
   address: localizedStringSchema,
   workingHours: localizedStringSchema,
-  regions: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        name: localizedStringSchema,
-        shippingCost: z.number().min(0, { message: 'validation.stockNonNegative' }),
-        freeAbove: z.number().positive().optional(),
-      }),
-    )
-    .min(1),
+  // No min(1): the server accepts an empty regions list, and deleting the
+  // last region is a valid owner decision (BUG-008). The delivery engine then
+  // simply stops quoting region courier for a store with no regions.
+  regions: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: localizedStringSchema,
+      shippingCost: z.number().min(0, { message: 'validation.stockNonNegative' }),
+      freeAbove: z.number().positive().optional(),
+    }),
+  ),
   socialLinks: z.object({
     instagram: optionalUrlSchema,
     facebook: optionalUrlSchema,

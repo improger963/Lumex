@@ -346,3 +346,144 @@ gates. Final manual acceptance stays with the operator.
     **302 passed (2492 assertions)**.
 - **Status:** FIXED (live-API verified). Final manual acceptance — opening the journal
   console in the admin panel — is left to the operator.
+
+---
+
+## BUG-006 — Telegram credentials save refused with 403 for administrators
+
+- **Severity:** P1 (the bot token could never be installed from the admin panel; the
+  whole Telegram Business Notification Center stayed dark for every role).
+- **Reported:** 2026-12-20 — `POST /api/v1/admin/telegram/credentials` → `403 FORBIDDEN`
+  for an `admin`-role account saving the bot token.
+- **Affected modules:**
+  - Server data: `permissions` / `role_permission` rows, RBAC cache (Redis).
+  - Client: `TelegramSettingsPage` error toast (raw server message followed the server
+    locale, not the UI locale).
+- **Evidence (live MySQL probe):** `Permission::all()` declares 53 capabilities but the
+  `permissions` table carried only 52 rows — `telegram.credentials` was added to the enum
+  *after* the last `db:seed` run, so the route's `can.permission:telegram.credentials`
+  gate (deny-by-default, `PermissionMiddleware`) refused every admin. The admin role held
+  52 grants; the Redis RBAC cache (`lumex-rbac:user:*`, TTL 300 s) kept serving the stale
+  set on top of it.
+- **Root cause (confirmed):** role-assignment drift between the permission enum and the
+  seeded catalog — not a policy bug. The route middleware, the client capability matrix
+  (`ADMIN_CAPABILITIES`) and `TelegramSetupService` (encrypted storage, real `getMe`
+  validation before any write) were all correct; only the DB grant and its cache were
+  missing.
+- **Fix (root cause → change):**
+  1. *RBAC catalog re-synced.* Re-ran the idempotent `RolesAndPermissionsSeeder` against
+     the live DB: `permissions` 53/53 with the enum, admin role synced to all 53 grants,
+     manager deliberately untouched at 31 (`telegram.credentials` is admin-only by design
+     — not in `managerDefaults()`).
+  2. *Caches synchronised.* `RbacResolver::forget()` flushed every cached permission set
+     so the fresh grant takes effect immediately (no TTL wait).
+  3. *Localization.* The 403/401 toasts now map the stable error codes
+     (`FORBIDDEN`, `UNAUTHENTICATED`) to new `admin.telegram.credentials.errors.*` keys in
+     hy+ru, instead of leaking the server-message locale into the UI.
+  4. **No authorization was bypassed** — the gate still refuses anyone without the grant;
+     encrypted token storage and `getMe` pre-validation are untouched.
+- **Verification:**
+  - Live: `/auth/me` now lists `telegram.credentials`; `POST /admin/telegram/credentials`
+    with a fake token → `400 INVALID_TOKEN` (Telegram rejected the token — the permission
+    gate passed; previously `403`). Browser run: token save on
+    `/admin/settings/telegram` → 400, never 403.
+  - Server: `IdentityContractTest` + `EngagementContractTest` 30 passed (187 assertions);
+    `pint --test` PASS; full suite re-run green.
+- **Status:** FIXED (live-API + browser verified).
+
+---
+
+## BUG-007 — `/admin/users` returned 422 on every load (filter contract mismatch)
+
+- **Severity:** P1 (the staff directory was unreadable by default; the block toggle was
+  equally refused).
+- **Reported:** 2026-12-20 — `GET /api/v1/admin/users` → `422 VALIDATION_ERROR`.
+- **Affected modules:**
+  - Client: `UsersPage` (status filter vocabulary), `adminUsers.ts` transport.
+  - Server: `AdminListUsersRequest`, `UserController::index`.
+- **Evidence:** `UsersPage` defaults its status filter to the UI grouping `all` and passed
+  it verbatim; `buildApiUrl` only skips `undefined`, so `status=all` reached the wire and
+  `Rule::in(['active','suspended','archived'])` refused the whole request → 422 on every
+  load. The `blocked` option and `PATCH {status:'blocked'}` (block toggle) were equally
+  outside the server vocabulary.
+- **Root cause (confirmed):** frontend/backend status-vocabulary mismatch — the UI groups
+  accounts as `all | active | blocked`, the server only knows `AccountStatus` literals.
+- **Fix (root cause → change):**
+  1. *`all` never rides the wire.* `fetchUsers` omits the `status` param when it is `all`
+     (the same idiom `catalog.ts` already uses).
+  2. *`blocked` became an accepted server-side read grouping.* `AdminListUsersRequest`
+     allows it and `UserController::index` expands it to `whereIn(suspended, archived)` —
+     exactly the `blocked => status !== active` projection `UserResource` publishes, so the
+     filter can no longer silently drop archived accounts.
+  3. *Write vocabulary stays canonical.* The block toggle now PATCHes `status: 'suspended'`
+     (unblock `'active'`); `blocked` exists only as a read-side grouping.
+  4. *Localization.* A residual `VALIDATION_ERROR` on the page toasts
+     `admin.users.errors.invalidData` (hy+ru) instead of the server-locale raw text.
+  5. Default filters, search (`q`), role filter and pagination (`page`/`pageSize`)
+     were audited and needed no change — they serialize correctly.
+- **Verification:**
+  - Live: `GET /admin/users` (no status), `?status=active`, `?status=blocked`,
+    `?role=customer`, `?q=…&page=1&pageSize=20` → all `200`; `?status=all` still `422`
+    (server stays strict — the client no longer sends it). Suspend → `200 blocked=true`,
+    blocked filter returned exactly the suspended account, unsuspend → `200`.
+  - Browser: page loads, Blocked/Active filters and debounced search all work, no error
+    panel.
+  - Gates: `tsc --noEmit` clean, `check:guards` 28 PASS, `vitest run` **384 passed** incl.
+    i18n hy/ru parity; Identity contract suite green.
+- **Status:** FIXED (live-API + browser verified).
+
+---
+
+## BUG-008 — Delivery region deletion did not persist (regions resurrected after save)
+
+- **Severity:** P1 (every region removal silently reverted on the next read — the delivery
+  area list could never be shrunk, and middle deletions corrupted the list order).
+- **Reported:** 2026-12-20 — removing a region in `/admin/settings`, saving, reloading →
+  the region was back.
+- **Affected modules:**
+  - Server: `StoreSettingsService::hydrate` (settings merge semantics).
+  - Client: `SettingsPage` (delete button + transit-dependency pruning), `validation.ts`
+    (`regions.min(1)`).
+- **Root cause (confirmed by simulation against the live defaults):** `hydrate()` layered
+  the stored document over the shipped defaults with `array_replace_recursive()`, which
+  merges **lists index-by-index**. Deleting the last region stored 10 but every read
+  re-merged the 11th default row back (resurrection); deleting a middle one shifted the
+  remaining ids over the wrong default rows and duplicated the tail. Proven: stored
+  `[…,vayots_dzor]` → hydrated `[…,vayots_dzor,syunik]` (delete-last) and
+  `[…,syunik,syunik]` (delete-middle). Two secondary client blockers: zod `min(1)` and a
+  `disabled` guard made deleting the LAST region impossible although the server accepts an
+  empty list.
+- **Fix (root cause → change):**
+  1. *List-aware merge.* New `StoreSettingsService::mergeStored()`: associative blocks
+     still merge recursively (defaults remain the floor for absent keys), but list arrays
+     are replaced wholesale — a stored list, including an empty one, IS the owner's
+     intent. Applies to every list in the document (`regions`, `shippingMethods`,
+     `enabledPaymentMethods`, `volumeTiers`, `delivery.workingDays/holidays/regionTransit`,
+     `communication.businessHours.workDays`).
+  2. *Last region deletable.* zod `min(1)` and the `disabled={fields.length <= 1}` guard
+     removed; the server already accepts `regions: []` (the delivery engine simply stops
+     quoting region courier when no regions exist).
+  3. *Protected delivery dependency handled explicitly.* Removing a region now also prunes
+     its `delivery.regionTransit` override row, so a save can never carry
+     `regionTransitDays` for an id that no longer exists.
+  4. *Localization.* The only user-facing error of this defect was zod's default English
+     `min(1)` message — eliminated by the fix; save failures already toast the localized
+     `common.error`, and unrelated settings plus the BUG-004 optimistic-lock guard are
+     untouched (stale version still → `409 VERSION_CONFLICT`).
+- **Constraints honoured:** unrelated settings preserved on every probe save
+  (`storeName`, `freeShippingThreshold`, finance block intact); version counter advanced
+  only as any save does; verification data reversible.
+- **Verification:**
+  - Live: PUT regions−`syunik` → `200`, subsequent GETs show 10 with no resurrection;
+    PUT regions−`kotayk` (middle) → 10, `syunik` exactly once, order correct;
+    PUT `regions: []` → persisted empty; restore → 11 == canonical defaults; direct MySQL
+    row check confirmed the stored JSON at every step.
+  - Browser: added a probe region → save → reload → present; deleted it → save → reload →
+    gone (the exact reported flow).
+  - Gates: full server suite green, `pint` PASS, `tsc` clean, `vitest run` **384 passed**.
+- **Disclosure:** the operator's own browser session was testing region deletion during
+  the audit (audit rows v6–v11, v18–v21, actor `admin@lumex.am`). The region list was
+  restored to the canonical defaults during probe isolation; it now holds the operator's
+  own later test state. The shipped defaults (`store_settings_defaults.json`) remain the
+  reset floor. Probe artifacts (temporary accounts, scripts, cookie jars) were all removed.
+- **Status:** FIXED (live-API + MySQL + browser verified).

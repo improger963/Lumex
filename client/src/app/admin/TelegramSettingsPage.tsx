@@ -167,6 +167,10 @@ const CREDENTIAL_ERROR_KEYS: Record<string, string> = {
   TELEGRAM_UNREACHABLE: 'admin.telegram.credentials.errors.unreachable',
   NO_PUBLIC_URL: 'admin.telegram.credentials.errors.noPublicUrl',
   TELEGRAM_ERROR: 'admin.telegram.credentials.errors.telegramError',
+  // BUG-006: the server's raw message follows ITS locale, not the UI's — map
+  // the stable code so hy/ru operators get copy in their own language.
+  FORBIDDEN: 'admin.telegram.credentials.errors.forbidden',
+  UNAUTHENTICATED: 'admin.telegram.credentials.errors.unauthenticated',
 };
 
 export function TelegramSettingsPage() {

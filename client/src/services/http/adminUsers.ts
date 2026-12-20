@@ -24,7 +24,11 @@ export async function fetchUsers(params: AdminUsersParams = {}): Promise<Paginat
     query: {
       q: params.q,
       role: params.role,
-      status: params.status,
+      // 'all' is the UI grouping for "no status filter" and must never reach
+      // the wire — the server's Rule::in refuses it (422). 'blocked' IS an
+      // accepted server-side grouping (suspended OR archived), mirroring the
+      // `blocked` projection every row carries.
+      status: params.status === 'all' ? undefined : params.status,
       page: params.page,
       pageSize: params.pageSize,
     },
@@ -43,7 +47,9 @@ export async function updateUserRole(id: string, role: UserRole): Promise<User> 
 export async function setUserBlocked(id: string, blocked: boolean): Promise<User> {
   const user = await request<BackendAuthUser>(`/admin/users/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: { status: blocked ? 'blocked' : 'active' },
+    // The write vocabulary is AccountStatus (active/suspended/archived);
+    // 'blocked' exists only as a read-side grouping, so blocking suspends.
+    body: { status: blocked ? 'suspended' : 'active' },
   });
   return toClientUser(user);
 }

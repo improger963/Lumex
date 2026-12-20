@@ -120,6 +120,12 @@ export function UsersPage() {
         toast.error(t('admin.users.errors.self'));
         return;
       }
+      if (err.code === 'VALIDATION_ERROR') {
+        // BUG-007: a refused filter/status payload must answer in the UI's
+        // own language — the server's raw validation text follows its locale.
+        toast.error(t('admin.users.errors.invalidData'));
+        return;
+      }
     }
     toast.error(t('common.error'));
   };

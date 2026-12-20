@@ -300,6 +300,22 @@ export function SettingsPage() {
   const [holidayInput, setHolidayInput] = useState('');
   const watchedDelivery = watch('delivery');
   const regionsWatched = watch('regions');
+
+  // Removing a region must also drop its per-region transit override row, or
+  // the save would carry regionTransitDays for an id that no longer exists
+  // (BUG-008 — the delivery dependency is pruned, never orphaned). Deleting
+  // the LAST region is allowed too: the server accepts an empty regions list.
+  const removeRegion = (idx: number) => {
+    const regionId = regionsWatched?.[idx]?.id;
+    remove(idx);
+    if (!regionId) return;
+    const rows = form.getValues('delivery.regionTransit') ?? [];
+    const kept = rows.filter((row) => row.regionId !== regionId);
+    if (kept.length !== rows.length) {
+      setValue('delivery.regionTransit', kept, { shouldDirty: true });
+    }
+  };
+
   const holidayList = watchedDelivery?.holidays ?? [];
   const workingDayList = watchedDelivery?.workingDays ?? [];
   const previewNow = useDeliveryNow();
@@ -892,8 +908,7 @@ export function SettingsPage() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  disabled={fields.length <= 1}
-                  onClick={() => remove(idx)}
+                  onClick={() => removeRegion(idx)}
                   aria-label={t('admin.common.delete')}
                   className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger [@media(pointer:coarse)]:size-11"
                 >

@@ -1448,6 +1448,7 @@ export const resources = {
           errors: {
             lastAdmin: 'Հնարավոր չէ փոխել կամ ջնջել վերջին ադմինիստրատորին',
             self: 'Հնարավոր չէ կատարել այս գործողությունը սեփական հաշվի վրա',
+            invalidData: 'Ստուգեք ֆիլտրերի և էջի պարամետրերը',
           },
         },
         coupons: {
@@ -1643,6 +1644,8 @@ export const resources = {
               unreachable: 'Չհաջողվեց կապ հաստատել Telegram-ի հետ։ Ստուգեք ցանցը և կրկին փորձեք',
               noPublicUrl: 'Հանրային HTTPS հասցե բացակայում է։ Կարգավորեք APP_URL-ը կամ LUMEX_TELEGRAM_PUBLIC_URL-ը webhook-ի համար',
               telegramError: 'Telegram-ի սխալ։ Ստուգեք պահպանված կոդերը',
+              forbidden: 'Դուք չունեք այս գործողությունը կատարելու իրավունք։',
+              unauthenticated: 'Խնդրում ենք մուտք գործել շարունակելու համար։',
             },
           },
           summary: {
@@ -5672,6 +5675,7 @@ export const resources = {
           errors: {
             lastAdmin: 'Нельзя понизить, заблокировать или удалить последнего администратора',
             self: 'Нельзя выполнить это действие над собственным аккаунтом',
+            invalidData: 'Проверьте фильтры и параметры страницы',
           },
         },
         coupons: {
@@ -5867,6 +5871,8 @@ export const resources = {
               unreachable: 'Не удалось связаться с Telegram. Проверьте сеть и попробуйте снова',
               noPublicUrl: 'Нет публичного HTTPS-адреса. Настройте APP_URL или LUMEX_TELEGRAM_PUBLIC_URL для webhook',
               telegramError: 'Ошибка Telegram. Проверьте сохранённые учётные данные',
+              forbidden: 'У вас нет прав для выполнения этого действия.',
+              unauthenticated: 'Пожалуйста, войдите, чтобы продолжить.',
             },
           },
           summary: {

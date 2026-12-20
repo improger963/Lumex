@@ -363,7 +363,7 @@ final class StoreSettingsService
     private function hydrate(array $doc): array
     {
         $defaults = $this->defaultDocument();
-        $merged = array_replace_recursive($defaults, array_diff_key($doc, ['version' => 1, 'updatedAt' => 1]));
+        $merged = $this->mergeStored($defaults, array_diff_key($doc, ['version' => 1, 'updatedAt' => 1]));
         $merged['version'] = (int) ($doc['version'] ?? 1);
         $merged['updatedAt'] = $doc['updatedAt'] ?? ($defaults['updatedAt'] ?? now()->toIso8601String());
 
@@ -375,6 +375,43 @@ final class StoreSettingsService
         );
 
         return $merged;
+    }
+
+    /**
+     * Layers the stored document over the shipped defaults.
+     *
+     * Associative blocks merge recursively so the defaults stay the floor for
+     * any key the document does not carry. List arrays, however, are replaced
+     * wholesale: {@see array_replace_recursive()} merges lists index-by-index,
+     * which resurrected the default tail whenever an admin deleted a row
+     * (deleting the last region brought it back on every read, deleting a
+     * middle one shifted ids over the wrong rows and duplicated the tail).
+     * A stored list — including an empty one — IS the owner's intent.
+     *
+     * @param  array<string, mixed>  $defaults
+     * @param  array<string, mixed>  $doc
+     * @return array<string, mixed>
+     */
+    private function mergeStored(array $defaults, array $doc): array
+    {
+        foreach ($doc as $key => $value) {
+            $current = $defaults[$key] ?? null;
+
+            if (
+                is_array($value)
+                && ! array_is_list($value)
+                && is_array($current)
+                && ! array_is_list($current)
+            ) {
+                $defaults[$key] = $this->mergeStored($current, $value);
+
+                continue;
+            }
+
+            $defaults[$key] = $value;
+        }
+
+        return $defaults;
     }
 
     private function row(): StoreSetting

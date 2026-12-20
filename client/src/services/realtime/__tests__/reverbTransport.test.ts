@@ -423,6 +423,10 @@ describe('ReverbTransport subscriptions', () => {
     // A 403 is a decision (no session, or not a participant), not a transient
     // failure: one refetch, no subscribe frame, no retry loop.
     expect(h.socket.sent.some((frame) => JSON.stringify(frame).includes('pusher:subscribe'))).toBe(false);
+
+    // BUG-009: the refusal is recorded, so the bounded HTTP fallback keeps
+    // polling this topic instead of trusting a channel that can never deliver.
+    expect(h.transport.isTopicLive('chat:thread-1')).toBe(false);
   });
 
   it('refetches when Reverb refuses authorization without naming a channel', async () => {
@@ -459,6 +463,9 @@ describe('ReverbTransport subscriptions', () => {
 
     expect(h.resyncs).toEqual(['chat:thread-4']);
     expect(h.transport.status$.get()).toBe('online');
+
+    // BUG-009: a named refusal on the current socket makes the topic not live.
+    expect(h.transport.isTopicLive('chat:thread-4')).toBe(false);
   });
 
   it('leaves a visitor-scoped topic entirely to the cross-tab channel', async () => {
@@ -594,5 +601,130 @@ describe('ReverbTransport event conversion', () => {
       event: 'pusher:unsubscribe',
       data: { channel: 'public' },
     });
+  });
+});
+
+describe('ReverbTransport topic liveness (BUG-009 bounded fallback)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is live only for a subscribed channel on an open socket', async () => {
+    const h = createHarness();
+    await handshake(h);
+
+    // Local-only topics have no server channel: never live, so a guest's
+    // `customer:visitor:*` topic keeps its HTTP fallback forever.
+    expect(h.transport.isTopicLive('customer:visitor:v-1')).toBe(false);
+    // Subscribed-and-authorized is the only live state.
+    expect(h.transport.isTopicLive('admin')).toBe(false);
+
+    h.transport.subscribe('admin', () => undefined);
+    await settle();
+    expect(h.transport.isTopicLive('admin')).toBe(true);
+  });
+
+  it('goes dark on a refusal or a dropped socket and comes back on the fresh one', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // deterministic 150ms jitter
+
+    const sockets: FakeSocket[] = [];
+    // The guest refusal sticks only until the socket is replaced: the same
+    // browser may sign in and the new connection can authorize.
+    let refuseAuth = true;
+    const transport = new ReverbTransport({
+      appKey: APP_KEY,
+      host: 'localhost:8080',
+      authOrigin: 'http://localhost:8000',
+      baseBackoffMs: 100,
+      createSocket: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      authorize: async (channel: string, socketId: string) => {
+        if (refuseAuth) throw new Error('4009 unauthorized');
+        return { auth: `${APP_KEY}:sig-${socketId}-${channel}` };
+      },
+    });
+
+    const connect = transport.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0].triggerOpen();
+    sockets[0].triggerFrame({
+      event: 'pusher:connection_established',
+      data: JSON.stringify({ socket_id: '1111.1', activity_timeout: 120 }),
+    });
+    await connect;
+
+    transport.subscribe('chat:conv-1', () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    // Authorization refused: not live — the bounded fallback must take over.
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+
+    // A dropped socket delivers nothing either, and clears the recorded refusal.
+    sockets[0].close(4201, 'Pong reply not received in time');
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+
+    // Reconnect delay: 100 * 2^0 + 150 = 250ms, then the fresh socket re-mints
+    // authorization — now granted — and the topic is live again.
+    await vi.advanceTimersByTimeAsync(260);
+    expect(sockets).toHaveLength(2);
+    refuseAuth = false;
+    sockets[1].triggerOpen();
+    sockets[1].triggerFrame({
+      event: 'pusher:connection_established',
+      data: JSON.stringify({ socket_id: '2222.2', activity_timeout: 120 }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transport.isTopicLive('chat:conv-1')).toBe(true);
+
+    transport.disconnect();
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+  });
+
+  it('re-authorizes a refused channel on the same socket when asked (BUG-009)', async () => {
+    // A guest's private-chat refusal sticks on the socket, and signing in does
+    // not replace the connection — so the client must explicitly re-ask. Once
+    // the account is bound to the thread the same round-trip succeeds.
+    let refuseAuth = true;
+    const socket = new FakeSocket();
+    const authCalls: string[] = [];
+    const transport = new ReverbTransport({
+      appKey: APP_KEY,
+      host: 'localhost:8080',
+      authOrigin: 'http://localhost:8000',
+      createSocket: () => socket,
+      authorize: async (channel: string, socketId: string) => {
+        authCalls.push(channel);
+        if (refuseAuth) throw new Error('403');
+        return { auth: `${APP_KEY}:sig-${socketId}-${channel}` };
+      },
+    });
+
+    const connect = transport.connect();
+    await settle();
+    socket.triggerOpen();
+    socket.triggerFrame({
+      event: 'pusher:connection_established',
+      data: JSON.stringify({ socket_id: SOCKET_ID, activity_timeout: 120 }),
+    });
+    await connect;
+
+    transport.subscribe('chat:conv-1', () => undefined);
+    await settle();
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+    expect(authCalls).toEqual(['private-chat.conv-1']);
+
+    // Sign-in and the binding write land; the client re-asks the refused channel
+    // on the SAME socket — no reconnect required — and it goes live.
+    refuseAuth = false;
+    transport.refreshAuthorization(['chat:conv-1']);
+    await settle();
+    expect(authCalls).toEqual(['private-chat.conv-1', 'private-chat.conv-1']);
+    expect(transport.isTopicLive('chat:conv-1')).toBe(true);
+
+    transport.disconnect();
   });
 });

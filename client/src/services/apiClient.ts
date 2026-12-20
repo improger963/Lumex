@@ -843,7 +843,11 @@ export const api = {
     ...args: StartOrUpdateVisitorChatArgs
   ) {
     const res = await chatTransport.startThread(args[0]);
-    getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
+    const client = getRealtimeClient();
+    client.registerOwnedChatConversation(res.conversation.id);
+    // BUG-009: this write may have just bound the account to a thread that was
+    // opened as a guest; re-authorize its private channel so replies arrive live.
+    client.refreshChatAuthorization([res.conversation.id]);
     broadcastDomainEvent('chatChanged', res.conversation.id);
     return res;
   },
@@ -900,7 +904,12 @@ export const api = {
     ...args: SendVisitorChatMessageArgs
   ) {
     const res = await chatTransport.sendMessage(args[0]);
-    getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
+    const client = getRealtimeClient();
+    client.registerOwnedChatConversation(res.conversation.id);
+    // BUG-009: the server binds user_id on this authenticated write, which is
+    // exactly what lets private-chat.{uuid} authorize the customer's subscriber;
+    // re-ask the channel now so the next staff reply rides Reverb, not polling.
+    client.refreshChatAuthorization([res.conversation.id]);
     return res;
   },
 

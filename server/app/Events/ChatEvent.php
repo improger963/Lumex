@@ -82,7 +82,9 @@ final class ChatEvent extends DomainEvent implements ShouldBroadcast
             'id' => (string) Str::uuid(),
             'type' => $this->broadcastType,
             'topic' => $this->forAdminInbox ? 'admin.chats' : 'chat:'.$this->conversationUuid,
-            'ts' => (int) Carbon::now()->format('v'),
+            // BUG-009: epoch milliseconds, not `format('v')` — 'v' is the
+            // microsecond field (0–999999), which no client reads as a timestamp.
+            'ts' => (int) Carbon::now()->getTimestampMs(),
             'actor' => [
                 'id' => $this->actor?->id !== null ? (string) $this->actor->id : 'system',
                 'role' => $this->actor?->primaryRole() ?? 'system',

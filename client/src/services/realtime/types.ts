@@ -285,4 +285,22 @@ export interface RealtimeTransport {
     handler: (event: RealtimeEvent) => void,
   ): () => void;
   resync?(topic: RealtimeTopic, lastEventId: string | null): Promise<void>;
+  /**
+   * Whether this transport can actually deliver the topic right now — socket
+   * up, channel subscribed, authorization not refused. Screens use it to run a
+   * bounded HTTP fallback exactly while the realtime path is unavailable
+   * (a guest's private chat channel can never authorize; a dropped socket
+   * delivers nothing). Transports that do not implement it are never live.
+   */
+  isTopicLive?(topic: RealtimeTopic): boolean;
+  /**
+   * BUG-009: re-attempt authorization for topics whose private channel was
+   * refused on the current socket. A thread opened as a guest is refused (no
+   * session); once the visitor signs in — and the first authenticated write
+   * binds the account to the thread — the same channel must be allowed. Only
+   * channels actually on the refusal list are re-asked, so this is safe to call
+   * from any identity-change or write hook. Transports that cannot re-authorize
+   * omit it and keep their bounded fallback.
+   */
+  refreshAuthorization?(topics: readonly RealtimeTopic[]): void;
 }

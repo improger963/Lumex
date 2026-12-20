@@ -94,6 +94,8 @@ export class RealtimeClient {
   private readonly lastEventIdByTopic = new Map<RealtimeTopic, string>();
   private readonly reorderByStream = new Map<string, PendingReorderEntry>();
   private readonly ownedChatIds = new Set<string>();
+  /** BUG-009: last userId seen by syncSubscriptions, to spot the guest -> auth switch. */
+  private lastSessionUserId: string | null | undefined;
 
   private readonly topicRefCounts = new Map<RealtimeTopic, number>();
   private readonly topicTransportUnsubs = new Map<RealtimeTopic, () => void>();
@@ -148,6 +150,32 @@ export class RealtimeClient {
   registerOwnedChatConversation(conversationId: string): void {
     if (!conversationId) return;
     this.ownedChatIds.add(conversationId);
+  }
+
+  /**
+   * BUG-009 — whether the current transport can actually deliver this topic
+   * right now (socket up, channel subscribed, authorization not refused).
+   * Screens use it to run a bounded HTTP fallback exactly while the realtime
+   * path is unavailable; transports without liveness support are never live.
+   */
+  isRealtimeTopicLive(topic: RealtimeTopic): boolean {
+    if (!this.started) return false;
+    return this.transport.isTopicLive?.(topic) ?? false;
+  }
+
+  /**
+   * BUG-009: a thread this browser owns may have been refused while it was still
+   * a guest. Once the session is authenticated — and the first write has bound
+   * the account to the thread — ask the transport to re-authorize those private
+   * channels so staff replies arrive over Reverb instead of the bounded
+   * fallback. A no-op for guests and for transports without re-authorization.
+   */
+  refreshChatAuthorization(conversationIds: readonly string[]): void {
+    if (conversationIds.length === 0) return;
+    const ctx = this.getSession();
+    if (!ctx.userId) return;
+    const topics = conversationIds.map((id) => `chat:${id}` as const);
+    this.transport.refreshAuthorization?.(topics);
   }
 
   subscribeStatus(listener: (status: RealtimeStatus) => void): () => void {
@@ -272,6 +300,22 @@ export class RealtimeClient {
    */
   syncSubscriptions(): void {
     const ctx = this.getSession();
+
+    // BUG-009: guest -> authenticated is the moment a thread refused as a guest
+    // may become authorizable. Re-ask the channels we hold once per transition;
+    // a thread that is not bound yet simply stays on its bounded fallback until
+    // the first authenticated write calls refreshChatAuthorization.
+    const nowUserId = ctx.userId ?? null;
+    if (this.lastSessionUserId !== nowUserId) {
+      const becameAuthenticated = nowUserId !== null && this.lastSessionUserId === null;
+      this.lastSessionUserId = nowUserId;
+      if (becameAuthenticated) {
+        const held = Array.from(this.topicRefCounts.keys()).filter(
+          (topic): topic is `chat:${string}` => topic.startsWith('chat:'),
+        );
+        if (held.length > 0) this.transport.refreshAuthorization?.(held);
+      }
+    }
 
     // Remove subscriptions no longer permitted or with zero ref count
     for (const [topic, unsub] of this.topicTransportUnsubs.entries()) {
@@ -647,11 +691,12 @@ export class RealtimeClient {
         this.addQueryKey(queryKeys.admin.stats());
         break;
       case 'chat.read':
+        // BUG-009: read receipts flip unread counters only — the transcript
+        // never changes. Invalidating the open thread here made the admin GET
+        // refetch the conversation, which broadcast chat.read again, an
+        // infinite GET↔broadcast echo loop while a thread was open.
         this.addQueryKey(queryKeys.visitorChat());
         this.addQueryKey(queryKeys.admin.chats);
-        this.addQueryKey(
-          queryKeys.admin.chatMessages(event.payload.conversationId),
-        );
         break;
       case 'chat.typing':
       case 'presence.update':

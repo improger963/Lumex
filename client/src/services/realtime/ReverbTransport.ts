@@ -212,6 +212,8 @@ export class ReverbTransport implements RealtimeTransport {
 
   /** Channels whose subscribe frame has been sent and not answered with an error. */
   private readonly subscribedChannels = new Set<string>();
+  /** Channels whose authorization was refused on the current socket (BUG-009). */
+  private readonly failedChannels = new Set<string>();
   /** Channels whose authorization request is in flight (one per socket id). */
   private readonly authorizingChannels = new Set<string>();
 
@@ -262,6 +264,7 @@ export class ReverbTransport implements RealtimeTransport {
     this.clearReconnectTimer();
     this.socketId = null;
     this.subscribedChannels.clear();
+    this.failedChannels.clear();
     this.authorizingChannels.clear();
 
     if (this.socket) {
@@ -332,6 +335,42 @@ export class ReverbTransport implements RealtimeTransport {
     this.onResyncRequired?.(topic ?? null);
   }
 
+  /**
+   * BUG-009: can this transport actually deliver the topic right now?
+   *
+   * The guest's `private-chat.{uuid}` can never authorize (no session), a
+   * refused channel stays refused until the socket is replaced, and a dropped
+   * socket delivers nothing — all three answer `false`, which is exactly when
+   * the screens are allowed to run their bounded HTTP fallback. Optimistic
+   * marking in `sendSubscribe` is safe because an authorization refusal never
+   * reaches that method: `authorizeChannel` fails before the frame is sent.
+   */
+  isTopicLive(topic: RealtimeTopic): boolean {
+    const channel = reverbChannelForTopic(topic);
+    if (!channel) return false; // local-only topic (e.g. a visitor customer topic)
+    if (!this.socket || this.socket.readyState !== WS_OPEN) return false;
+    if (this.failedChannels.has(channel)) return false;
+    return this.subscribedChannels.has(channel);
+  }
+
+  /**
+   * BUG-009: drop a refusal and ask again. A private-chat channel refused while
+   * the visitor was a guest may authorize now that they are signed in and the
+   * thread is bound to their account. Only channels actually on the refusal
+   * list are re-asked, so a live channel is never disturbed and repeated calls
+   * are cheap. `ensureChannel` re-runs the authorization round-trip with the
+   * current session cookie.
+   */
+  refreshAuthorization(topics: readonly RealtimeTopic[]): void {
+    for (const topic of topics) {
+      const channel = reverbChannelForTopic(topic);
+      if (!channel || channel === 'public') continue;
+      if (!this.failedChannels.has(channel)) continue;
+      this.failedChannels.delete(channel);
+      this.ensureChannel(topic);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Internals
   // ---------------------------------------------------------------------------
@@ -376,9 +415,12 @@ export class ReverbTransport implements RealtimeTransport {
     if (this.socket && this.socket.readyState === WS_OPEN) return;
 
     // A new socket means a new Reverb connection id, which invalidates every
-    // authorization already minted for the previous one.
+    // authorization already minted for the previous one — and every refusal
+    // recorded against it (BUG-009: a guest refused on the old socket may be
+    // an authenticated customer on the new one, so the refusal must not stick).
     this.socketId = null;
     this.subscribedChannels.clear();
+    this.failedChannels.clear();
     this.authorizingChannels.clear();
     this.setStatus(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
 
@@ -410,6 +452,7 @@ export class ReverbTransport implements RealtimeTransport {
       this.socket = null;
       this.socketId = null;
       this.subscribedChannels.clear();
+      this.failedChannels.clear();
       this.authorizingChannels.clear();
       if (this.shouldStayConnected) {
         this.scheduleReconnect();
@@ -471,6 +514,10 @@ export class ReverbTransport implements RealtimeTransport {
         // reconnects would be a lie. A genuine drop arrives as `close`.
         if (channel) {
           this.subscribedChannels.delete(channel);
+          // A named refusal is a decision about this channel on this socket
+          // (quota, name too long, authorization): remember it so `isTopicLive`
+          // reports the truth until the socket is replaced.
+          this.failedChannels.add(channel);
           this.onResyncRequired?.(reverbTopicForChannel(channel));
           return;
         }
@@ -572,7 +619,12 @@ export class ReverbTransport implements RealtimeTransport {
         return;
       }
       this.sendSubscribe(channel, auth, result.channel_data);
+      this.failedChannels.delete(channel);
     } catch {
+      // A refusal is a decision, not a transient failure (BUG-009): record it
+      // so the liveness query stops claiming this topic can deliver, and let
+      // the caller refetch over HTTP once.
+      this.failedChannels.add(channel);
       this.onResyncRequired?.(topic);
     } finally {
       this.authorizingChannels.delete(channel);

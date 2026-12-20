@@ -7,6 +7,7 @@ use App\Enums\OrderDeliveryStatus;
 use App\Enums\OrderFulfillmentStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Events\ChatEvent;
 use App\Models\AuditLog;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Services\Communication\ChatAccess;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
@@ -577,5 +579,98 @@ final class ChatContractTest extends TestCase
 
         $this->assertSame(1, ChatConversation::query()->count());
         $this->assertSame('vis-third-device', ChatConversation::query()->value('visitor_id'));
+    }
+
+    public function test_read_receipts_ride_actual_counter_transitions_only(): void
+    {
+        // BUG-009: the GET↔broadcast echo loop. Every staff thread GET used to
+        // re-broadcast chat.read, which the inbox treated as "thread changed,
+        // refetch" — an infinite loop while a manager had the thread open. The
+        // receipt must ride an actual unread-counter transition only.
+        $receipts = [];
+        Event::listen(ChatEvent::class, function (ChatEvent $event) use (&$receipts): void {
+            if ($event->broadcastType === 'chat.read' && ! $event->forAdminInbox) {
+                $receipts[] = $event->payload['readerRole'];
+            }
+        });
+
+        [$uuid] = $this->openThread();
+        $this->bound($uuid)->postJson('/api/v1/chat/messages', [
+            'visitorId' => self::VISITOR,
+            'text' => 'Ի՞նչ ժամին կհասնի պատվերը',
+        ])->assertOk();
+
+        $admin = $this->admin();
+
+        // First staff open: unread 1 -> 0 is a real transition, receipt + audit.
+        $this->actingAs($admin)->getJson('/api/v1/admin/chat/conversations/'.$uuid)->assertOk();
+        $this->assertSame(['staff'], $receipts);
+
+        // A second GET with nothing to clear must not echo a receipt.
+        $this->actingAs($admin)->getJson('/api/v1/admin/chat/conversations/'.$uuid)->assertOk();
+        $this->assertSame(['staff'], $receipts);
+
+        // A staff reply makes the visitor unread again: the visitor receipt
+        // fires once, on the transition, and never on a repeat.
+        $this->actingAs($admin)->postJson('/api/v1/admin/chat/conversations/'.$uuid.'/messages', [
+            'text' => 'Կեսօրից հետո',
+        ])->assertOk();
+
+        $this->bound($uuid)->postJson('/api/v1/chat/read', ['visitorId' => self::VISITOR])
+            ->assertNoContent();
+        $this->assertSame(['staff', 'visitor'], $receipts);
+
+        $this->bound($uuid)->postJson('/api/v1/chat/read', ['visitorId' => self::VISITOR])
+            ->assertNoContent();
+        $this->assertSame(['staff', 'visitor'], $receipts);
+    }
+
+    public function test_an_authenticated_customer_write_binds_the_thread_for_realtime(): void
+    {
+        // BUG-009: `private-chat.{uuid}` authorizes the account owner
+        // (routes/channels.php), so a signed-in customer's widget only gets
+        // staff replies over Reverb once the write binds user_id.
+        $customer = $this->staff('buyer-realtime', []);
+
+        $this->visitor()->postJson('/api/v1/chat/conversation', [
+            'visitorId' => 'vis-realtime-1',
+            'name' => 'Վահե',
+            'contact' => 'vahe@example.com',
+        ])->assertOk();
+
+        $uuid = (string) ChatConversation::query()->value('uuid');
+        $this->assertNull(ChatConversation::query()->where('uuid', $uuid)->value('user_id'));
+
+        $this->bound($uuid)->actingAs($customer)->postJson('/api/v1/chat/messages', [
+            'visitorId' => 'vis-realtime-1',
+            'text' => 'Ստորագրված հաղորդագրություն',
+        ])->assertOk();
+
+        $this->assertSame(
+            $customer->id,
+            ChatConversation::query()->where('uuid', $uuid)->value('user_id')
+        );
+    }
+
+    public function test_a_plain_read_never_binds_the_account_to_a_thread(): void
+    {
+        // Privilege-expansion guard: user_id would let the account subscribe to
+        // the private chat channel from ANY device. The binding cookie, not the
+        // account, owns a thread until someone actually writes.
+        $customer = $this->staff('reader-realtime', []);
+
+        $this->visitor()->postJson('/api/v1/chat/conversation', [
+            'visitorId' => 'vis-read-only',
+            'name' => 'Նոնե',
+            'contact' => 'none@example.com',
+        ])->assertOk();
+
+        $uuid = (string) ChatConversation::query()->value('uuid');
+
+        $this->bound($uuid)->actingAs($customer)
+            ->getJson('/api/v1/chat/conversation?visitorId=vis-read-only')
+            ->assertOk();
+
+        $this->assertNull(ChatConversation::query()->where('uuid', $uuid)->value('user_id'));
     }
 }

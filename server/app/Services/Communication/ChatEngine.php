@@ -146,6 +146,16 @@ final class ChatEngine
             requireProfile: false,
         )[0];
 
+        // BUG-009 — the thread follows the account. Binding the authenticated
+        // customer on a write (never on a plain read) is what lets
+        // `private-chat.{uuid}` authorize their subscriber (routes/channels.php),
+        // so a staff reply reaches the widget over Reverb instead of waiting for a
+        // manual refresh. A guest thread stays unbound by design: the binding
+        // cookie, not the account, owns it until someone signs in and writes.
+        if ($user !== null && $conversation->user_id === null) {
+            $conversation->forceFill(['user_id' => $user->id])->save();
+        }
+
         $now = Carbon::now();
         $locale = $this->locale($data);
         $wasClosed = $conversation->status === ChatConversationStatus::Closed;
@@ -210,11 +220,16 @@ final class ChatEngine
             return null;
         }
 
-        if ((int) $conversation->unread_by_visitor > 0) {
-            $conversation->forceFill(['unread_by_visitor' => 0])->save();
-        }
+        $hadUnread = (int) $conversation->unread_by_visitor > 0;
 
-        $this->broadcastRead($conversation, 'visitor');
+        if ($hadUnread) {
+            $conversation->forceFill(['unread_by_visitor' => 0])->save();
+
+            // BUG-009: the receipt rides an actual counter transition only. A read
+            // with nothing to clear carries no information, and re-broadcasting it
+            // would echo chat.read back into every inbox refetch of this thread.
+            $this->broadcastRead($conversation, 'visitor');
+        }
 
         return ChatConversationResource::forVisitor($conversation);
     }
@@ -268,7 +283,15 @@ final class ChatEngine
 
         $messages = $this->messages($conversation);
 
-        $this->broadcastRead($conversation, 'staff', audit: $hadUnread);
+        // BUG-009: the staff receipt rides an actual counter transition only.
+        // Broadcasting on every GET made the transcript refetch re-broadcast
+        // chat.read, which the inbox treats as "this thread changed, refetch"
+        // — a GET↔broadcast echo loop that floods the API while a manager has
+        // the thread open. With the counter already clear there is nothing new
+        // for the visitor's read receipt to say.
+        if ($hadUnread) {
+            $this->broadcastRead($conversation, 'staff', audit: true);
+        }
 
         return [
             'conversation' => ChatConversationResource::forStaff($conversation),

@@ -487,3 +487,85 @@ gates. Final manual acceptance stays with the operator.
   own later test state. The shipped defaults (`store_settings_defaults.json`) remain the
   reset floor. Probe artifacts (temporary accounts, scripts, cookie jars) were all removed.
 - **Status:** FIXED (live-API + MySQL + browser verified).
+
+---
+
+## BUG-009 — Chat realtime broken: request flood + admin replies need a manual refresh
+
+- **Severity:** P1 (the live-chat surface on both the storefront and the admin panel was
+  unusable in practice: an open support thread hammered the API continuously, and a
+  customer only saw a staff reply after reloading the page).
+- **Reported:** 2026-12-20 — continuous excessive API requests while chat is open, and
+  admin messages appear on the customer side only after a manual page refresh.
+- **Affected modules:**
+  - Server: `App\Services\Communication\ChatEngine` (read receipts + account binding),
+    `App\Events\ChatEvent`, `routes/channels.php` (inspected, unchanged).
+  - Client: `services/realtime/RealtimeClient` (`chat.read` invalidation + liveness +
+    re-authorization), `services/realtime/ReverbTransport` (refusal memory + liveness +
+    `refreshAuthorization`), `services/realtime/types.ts`, `services/apiClient`
+    (visitor write hooks), `hooks/useCommunication` (bounded fallback).
+  - Regression guards: `tests/Feature/ChatContractTest.php`,
+    `services/realtime/__tests__/realtime.test.ts`,
+    `services/realtime/__tests__/reverbTransport.test.ts`.
+- **Root causes (traced across React Query, effects, Laravel broadcasting and Reverb):**
+  1. *Flood — the GET↔broadcast echo loop.* `openThreadForStaff` (a manager opening a
+     thread doubles as the read receipt) broadcast `chat.read` on **every** GET, and the
+     client's `chat.read` handler invalidated `admin.chatMessages(conversationId)` — the
+     open transcript query. That refetch called the GET again, which broadcast `chat.read`
+     again: an infinite loop while any thread was open. `markVisitorRead` had the same
+     unguarded shape.
+  2. *Missed replies — no realtime path for the customer.* A guest thread never binds
+     `user_id`, and guests cannot authorize `private-chat.{uuid}` (deliberate: a private
+     channel is only ever answered for an authenticated session), so the widget had no
+     subscription that could carry a staff reply — it surfaced only on a refetch/refresh.
+  3. *No bounded fallback.* Nothing polled when the realtime path was unavailable, so a
+     reply either never arrived or arrived only via an unbounded/excessive refetch.
+  4. *Refusal stickiness after sign-in.* A guest's refused `private-chat.{uuid}` is
+     remembered on the socket, and a client-side login does **not** replace the socket —
+     so even an authenticated customer stayed on the fallback until the connection cycled.
+- **Fixes (root cause → change):**
+  1. *Receipts ride real transitions.* `markVisitorRead` broadcasts only when
+     `unread_by_visitor > 0`; `openThreadForStaff` only when `unread_by_admin > 0`. A read
+     with nothing to clear carries no information, so the echo loop has no fuel.
+  2. *The thread follows the account.* `sendVisitorMessage` binds `user_id` on an
+     authenticated **write** (never on a plain read), which is exactly what lets
+     `routes/channels.php` authorize the customer's `private-chat.{uuid}` subscriber. Guest
+     threads stay unbound by design; the binding cookie, not the account, owns them.
+  3. *The echo is cut client-side too.* The `chat.read` handler no longer invalidates the
+     open transcript — read receipts flip unread counters only; `chat.message` still
+     invalidates inbox, widget and open thread.
+  4. *Bounded fallback, honestly gated.* `ReverbTransport.isTopicLive` reports whether the
+     topic can actually deliver (socket up, channel subscribed, authorization not refused).
+     `useVisitorChat` polls on a bounded 15 s interval **only** while the topic is not live
+     and the tab is visible — the sanctioned guest/disconnected path; zero polling when
+     realtime is live.
+  5. *Re-authorization on identity change.* New `RealtimeTransport.refreshAuthorization`
+     (Reverb re-asks only channels actually on the refusal list) is triggered once on the
+     guest→authenticated transition in `syncSubscriptions` and again after an authenticated
+     visitor write (`sendVisitorChatMessage` / `startOrUpdateVisitorChat`) — precisely when
+     the server binds `user_id`. An authenticated customer's reply then rides Reverb
+     instantly instead of polling.
+- **Constraints honoured:** private-channel authorization preserved (guests still cannot
+  subscribe; staff stay capability-gated; a customer is matched only by bound `user_id` +
+  thread uuid); guest conversation ownership unchanged (cookie binding); **no new realtime
+  engine** — the fix reuses ChatEngine, Reverb, the existing RealtimeClient and the query
+  caches; LRU dedupe, per-topic sequence ordering and scroll preservation untouched; a
+  committed write is never announced twice.
+- **Verification:**
+  - Server: `ChatContractTest` **13 passed (170 assertions)** incl. the three new guards —
+    read receipts ride counter transitions only, an authenticated write binds the thread,
+    a plain read never binds the account. Full suite **305 passed (2512 assertions)**;
+    `pint --test` PASS on the changed files (the residual pint findings are pre-existing
+    Telegram files outside this bug's scope).
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (28 rules); `vitest run` **390 passed
+    (40 files)** incl. new BUG-009 cases — `chat.read` never invalidates the transcript,
+    topic liveness gating, same-socket re-authorization of a refused channel, and the
+    guest→authenticated refresh trigger.
+  - Live (two isolated Playwright browser sessions — storefront customer + admin panel —
+    with no manual refresh): guest→admin instant over Reverb (~1.4 s); admin→guest delivered
+    without refresh via the bounded fallback (~14 s); authenticated customer→admin instant
+    (~1.5 s); admin→authenticated customer instant over Reverb (~0.9 s, the re-authorization
+    fix); 30 s idle with both threads open produced **0** admin echo requests and **0**
+    customer polling requests.
+- **Status:** FIXED (automated + live two-session verified). Final manual acceptance —
+  chatting between a real storefront browser and the admin panel — is left to the operator.

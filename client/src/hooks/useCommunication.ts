@@ -93,12 +93,31 @@ export function useMarkAllInAppNotificationsRead() {
 
 // ---------------- LIVE CHAT (VISITOR) ----------------
 
+/**
+ * BUG-009 — bounded fallback cadence. Guests and disconnected tabs can never
+ * authorize `private-chat.{uuid}`, so while the Reverb path is unavailable the
+ * widget reconciles missed messages over HTTP. 15s keeps the visitor chat
+ * budget far below the 60/min server throttle; realtime delivery stops it
+ * entirely the moment the channel goes live.
+ */
+const CHAT_FALLBACK_POLL_MS = 15_000;
+
 export function useVisitorChat(visitorId: string) {
   return useQuery({
     queryKey: queryKeys.visitorChat(visitorId),
     queryFn: () => api.getVisitorChatConversation(visitorId),
     enabled: Boolean(visitorId),
     staleTime: 5_000,
+    refetchInterval: (query) => {
+      const conversationId = query.state.data?.conversation?.id;
+      if (!conversationId) return false;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return false;
+      }
+      return getRealtimeClient().isRealtimeTopicLive(`chat:${conversationId}`)
+        ? false
+        : CHAT_FALLBACK_POLL_MS;
+    },
   });
 }
 

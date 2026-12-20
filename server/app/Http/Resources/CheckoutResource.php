@@ -49,6 +49,10 @@ final class CheckoutResource extends JsonResource
                 'reason' => $delivery['reason'] ?? null,
                 'courier' => (bool) ($delivery['courier'] ?? false),
                 'fee' => $this->major((int) ($delivery['fee_minor'] ?? 0)),
+                // BUG-013: which zone the fee was resolved for, and from which
+                // source in the unified tariff model (settings_region, etc.).
+                'region' => $delivery['region'] ?? null,
+                'feeSource' => $delivery['fee_source'] ?? null,
                 'freeByThreshold' => (bool) ($delivery['free_by_threshold'] ?? false),
                 'freeByBenefit' => (bool) ($delivery['free_by_benefit'] ?? false),
                 // §12 boundary: the promise belongs to the future delivery service.

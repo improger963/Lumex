@@ -91,13 +91,11 @@ export function ProductDeliveryBlock({
   const pickupDisabled = product.pickupReady === false;
   const regions = settings.regions ?? [];
 
-  const activeCutoff = activeRow?.method.cutoffTime ?? deliverySettings.cutoffTime;
-  const countdown = getCutoffCountdown(now, {
-    ...deliverySettings,
-    cutoffTime: activeCutoff,
-  });
+  // BUG-013: the cutoff lives only in the delivery schedule block — the
+  // per-method mirror was removed as a redundant field.
+  const countdown = getCutoffCountdown(now, deliverySettings);
   const countdownParts = formatCountdownParts(countdown.minutesLeft);
-  const cutoffClock = minutesToClock(activeCutoff);
+  const cutoffClock = minutesToClock(deliverySettings.cutoffTime);
 
   const notice =
     product.availabilityType === 'discontinued'

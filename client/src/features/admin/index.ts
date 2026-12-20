@@ -163,6 +163,7 @@ export {
   useStaffStoreSettings as useStoreSettings,
   useAdminStoreSettings,
   useAdminUpdateSettings,
+  useDeliveryConfigConflicts,
 } from '../../hooks/useStoreSettings';
 export {
   usePromoRules,

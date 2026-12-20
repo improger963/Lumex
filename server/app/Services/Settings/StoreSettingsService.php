@@ -142,8 +142,13 @@ final class StoreSettingsService
     {
         $fields = ['store', 'freeShippingThreshold'];
 
+        // BUG-013: the tariff resolver charges from the settings document, so
+        // zone rates and method tariffs move the delivery domain exactly like
+        // the threshold and schedule blocks do (BUG-004/BUG-008 invalidation).
         $moved = (string) ($previous['freeShippingThreshold'] ?? '') !== (string) ($next['freeShippingThreshold'] ?? '')
-            || serialize($previous['delivery'] ?? null) !== serialize($next['delivery'] ?? null);
+            || serialize($previous['delivery'] ?? null) !== serialize($next['delivery'] ?? null)
+            || serialize($previous['regions'] ?? null) !== serialize($next['regions'] ?? null)
+            || serialize($previous['shippingMethods'] ?? null) !== serialize($next['shippingMethods'] ?? null);
 
         return $moved ? [...$fields, 'delivery'] : $fields;
     }

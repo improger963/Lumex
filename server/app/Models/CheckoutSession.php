@@ -19,7 +19,7 @@ class CheckoutSession extends Model
     protected $fillable = [
         'uuid', 'cart_id', 'user_id', 'guest_token', 'status', 'currency',
         'contact_name', 'contact_phone', 'contact_email',
-        'delivery_method', 'payment_method', 'customer_address_id',
+        'delivery_method', 'delivery_region', 'payment_method', 'customer_address_id',
         'quote_snapshot', 'quote_pricing_revision', 'delivery_snapshot', 'payment_snapshot',
         'placed_order_id', 'expires_at', 'version',
     ];

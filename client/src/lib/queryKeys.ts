@@ -65,6 +65,8 @@ export const queryKeys = {
     ['catalog-facets', scope.categoryIds ?? [], scope.brandIds ?? []] as const,
   storeSettings: ['store-settings', 'public'] as const,
   adminStoreSettings: ['store-settings', 'admin'] as const,
+  /** BUG-013 — read-only conflict report between settings and legacy delivery sources. */
+  deliveryConfigConflicts: ['delivery-config-conflicts'] as const,
   promoRules: ['promo-rules'] as const,
   sitemap: ['sitemap-entries'] as const,
 
@@ -563,6 +565,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.inventoryPlanning,
     queryKeys.storeSettings,
     queryKeys.adminStoreSettings,
+    queryKeys.deliveryConfigConflicts,
     queryKeys.customerPricingGroup(),
     queryKeys.products.all,
     queryKeys.product(),
@@ -579,6 +582,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   deliveryChanged: [
     queryKeys.storeSettings,
     queryKeys.adminStoreSettings,
+    queryKeys.deliveryConfigConflicts,
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),

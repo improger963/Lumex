@@ -3358,6 +3358,25 @@ export const resources = {
             fri: 'Ուր',
             sat: 'Շբթ',
           },
+          configConflictsTitle: 'Հակոնֆլիկտների հաշվետվություն',
+          configConflictsHint:
+            'Ցույց է տրվում, թե որտեղ ժառանգական աղբյուրները դեռ չեն համընկնում կարգավորումների հետ։ Հաշվետվությունը տեղեկատվական է՝ առևտրային գները երբեք չի փոխում։',
+          configConflictsClean: 'Հակոնֆլիկտներ չկան — բոլոր աղբյուրները համաձայն են։',
+          configConflictsCheckedAt: 'Ստուգվել է {{time}}',
+          configConflictsScopes: {
+            settings_vs_config: 'Համեմատվում է .env կատալոգի հետ',
+            settings_vs_delivery_engine: 'Համեմատվում է առաքման շարժիչի հետ',
+          },
+          configConflictsFields: {
+            enabled: 'Միացյալ',
+            fee_minor: 'Առաքման վճար',
+            free_above_minor: 'Անվճար առաքման շեմ',
+          },
+          configConflictsSettings: 'Կարգավորումներ',
+          configConflictsConfig: 'Կատալոգ',
+          configConflictsEngine: 'Շարժիչ',
+          configConflictsYes: 'Այո',
+          configConflictsNo: 'Ոչ',
         },
       },
       finance: {
@@ -7585,6 +7604,25 @@ export const resources = {
             fri: 'Пт',
             sat: 'Сб',
           },
+          configConflictsTitle: 'Отчёт о конфликтах конфигурации',
+          configConflictsHint:
+            'Показано, где устаревшие источники всё ещё расходятся с настройками. Отчёт носит информационный характер — коммерческие ставки он никогда не изменяет.',
+          configConflictsClean: 'Конфликтов нет — все источники согласованы.',
+          configConflictsCheckedAt: 'Проверено {{time}}',
+          configConflictsScopes: {
+            settings_vs_config: 'Сравнивается с .env каталогом',
+            settings_vs_delivery_engine: 'Сравнивается с движком доставки',
+          },
+          configConflictsFields: {
+            enabled: 'Включён',
+            fee_minor: 'Стоимость доставки',
+            free_above_minor: 'Порог бесплатной доставки',
+          },
+          configConflictsSettings: 'Настройки',
+          configConflictsConfig: 'Каталог',
+          configConflictsEngine: 'Движок',
+          configConflictsYes: 'Да',
+          configConflictsNo: 'Нет',
         },
       },
       finance: {

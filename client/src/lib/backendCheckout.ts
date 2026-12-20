@@ -57,6 +57,9 @@ export async function placeBackendOrder(input: BackendCheckoutInput): Promise<Pl
   await commerce.updateCheckout(session.id, {
     ...contact,
     deliveryMethod: input.deliveryMethod,
+    // BUG-013: the zone selection rides with the method so the server quote
+    // charges the same zone tariff the storefront displayed.
+    deliveryRegion: input.address?.region ?? null,
     paymentMethod: input.paymentMethod,
   });
   await commerce.quoteCheckout(session.id);

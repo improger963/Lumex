@@ -714,3 +714,101 @@ gates. Final manual acceptance stays with the operator.
     page errors**; the columns dropdown opens, shows its checkbox items, toggles one and
     closes with Escape — no crash, no console errors across all sessions.
 - **Status:** FIXED (automated + live verified).
+
+## BUG-013 — Delivery configuration split across three sources with conflicting values
+
+- **Severity:** P1 (checkout charged delivery fees from an env catalogue nobody could edit
+  while the storefront displayed fees from the settings document — two sources of truth for
+  commercial money, disagreeing silently).
+- **Reported:** 2026-12-21 — region rates, global free-shipping thresholds and delivery
+  method rates overlapped and contained conflicting values.
+- **Affected modules:**
+  - Server: `Services/Checkout/CheckoutEngine.php`, `Actions/Order/PlaceOrder.php`,
+    `Models/CheckoutSession.php`, `Http/Requests/UpdateCheckoutRequest.php`,
+    `Http/Resources/CheckoutResource.php`, `Services/Settings/StoreSettingsService.php`,
+    `Http/Controllers/Api/V1/Admin/AdminDeliveryController.php`, `routes/api.php`,
+    `database/seeders/data/store_settings_defaults.json`; new `Services/Delivery/
+    DeliveryTariffResolver.php`, `Services/Delivery/DeliveryConfigAuditor.php`, migration
+    `2026_12_21_000100_add_delivery_region_to_checkout_sessions.php`.
+  - Client: `lib/backendCheckout.ts`, `lib/constants.ts`, `services/types.ts`,
+    `lib/delivery.ts`, `app/admin/SettingsPage.tsx`,
+    `components/delivery/ProductDeliveryBlock.tsx`, `lib/__tests__/delivery.test.ts`,
+    `services/http/commerce.ts`, `services/http/commerceTransport.ts`,
+    `services/http/orders.ts`, `lib/queryKeys.ts`, `hooks/useStoreSettings.ts`,
+    `features/admin/index.ts`, `lib/i18n.ts`.
+  - Inspected, unchanged: `lib/pricing.ts` `calculateShippingCost` (its precedence already
+    matched the unified model — kept as the client mirror), the V7 `DeliveryEngine` and its
+    tables (dormant, zero rows, no seeder — kept for the read-only oversight API), the V7
+    `{session}/delivery-quote` endpoint (no client UI ever called it).
+- **Root causes:**
+  1. *Three overlapping fee sources.* `CheckoutEngine::quoteDelivery()` charged from
+     `config('lumex.orders.delivery_methods.*')` (env knobs, minor units); the storefront
+     computed fees from the settings document (regions → methods → `freeShippingThreshold`,
+     major units); the V7 delivery-engine DB tables existed as a third source but were empty
+     and unused. Nothing reconciled them, so checkout and storefront could charge/display
+     different amounts.
+  2. *Availability lived only in env config.* An owner disabling a method in admin had no
+     checkout effect — the server read `enabled` from the catalogue alone.
+  3. *Redundant mirrors.* Per-method `cutoffTime` and pickup `pickupReadyDays` duplicated
+     the `delivery` schedule block; the admin form re-synced them on every save, so the two
+     copies could drift the moment anything else touched the document.
+  4. *No conflict path.* Disagreements were invisible; any “fix” would have silently chosen
+     or overwritten a commercial rate.
+- **Fixes (root cause → change):**
+  1. *One authoritative model.* The settings document is the single source. New
+     `DeliveryTariffResolver::forMethod()` implements the canonical precedence — zone
+     override (`regions[regionId].shippingCost/.freeAbove`) → method default
+     (`shippingMethods[methodId].cost/.freeAbove`) → global `freeShippingThreshold` →
+     env-config fallback — normalizing to AMD minor units (×100) at the boundary, exactly
+     mirroring the client's `calculateShippingCost`. `CheckoutEngine::quoteDelivery()`,
+     `PlaceOrder` and `isDeliveryConfigured()` all route through the resolver.
+  2. *Region-aware charging.* New nullable `checkout_sessions.delivery_region` (migration
+     applied); the client sends `deliveryRegion` on every checkout update; `PlaceOrder`
+     adopts the inline shipping-address region before final validation when the session has
+     none. Quotes now report `region` and `feeSource` so the money trail is auditable.
+  3. *Availability unified.* Settings `enabled` wins; the env catalogue is fallback only.
+     Pickup stays independent: non-courier methods force fee 0 (`feeSource: non_courier`),
+     preserving store-pickup semantics structurally.
+  4. *Conflicts reported, never resolved.* `DeliveryConfigAuditor` compares the settings
+     document against the env catalogue and the V7 engine tables (both normalized to minor
+     units; “not configured” is never a conflict) and
+     `GET /api/v1/admin/delivery/config-conflicts` lists every disagreement as
+     `{scope, method, field, settings, config|deliveryEngine, authoritative: 'settings'}`.
+     Read-only by construction — it never picks a winner and never writes. The admin
+     SettingsPage renders a read-only panel (hy/ru copy) gated on the `delivery`
+     permission; staff without it never fire the request.
+  5. *Redundant fields removed.* Per-method `cutoffTime` and pickup `pickupReadyDays` are
+     gone from the server defaults JSON, client constants/types, the `delivery.ts` read
+     path, the SettingsPage save/load projections, `ProductDeliveryBlock` and the delivery
+     tests; cutoff and pickup windows now live only in the `delivery` schedule block.
+     `regionTransitDays` is kept (BUG-008 mechanism).
+  6. *BUG-004/BUG-008 preserved and extended.* `storeChangedFields()` now also raises the
+     `delivery` domain when `regions` or `shippingMethods` change (previously only
+     `freeShippingThreshold` + the delivery block), so quote/cache invalidation covers the
+     new authoritative fields; the regionTransit list-aware merge and pruning are untouched.
+  7. *Historical orders preserved.* Delivery fees persist as `orders.delivery_fee_minor`
+     at placement; later settings changes never rewrite a placed order's fee (test-proven).
+- **Constraints honoured:** the existing delivery engine and settings architecture are
+  reused (no new config surface, one new nullable column); commercial rates are never
+  silently chosen or overwritten — conflicts are listed for the owner to reconcile in the
+  settings form; hy/ru localization maintained (Armenian + Russian panel copy);
+  V7 engine/tables untouched.
+- **Verification:**
+  - Server: new `tests/Feature/DeliveryUnificationTest.php` (9 tests) — zone fee
+    `settings_region`, method fallback `settings_method`, disabled method → 422
+    `DELIVERY_METHOD_INVALID`, `freeAbove` zeroes the fee with `freeByThreshold`, placed
+    order fee frozen after later settings changes, conflict report lists settings-vs-config
+    disagreement without overwriting either side, customer → 403, resolver guards
+    (pickup/unknown/null method). Full suite **317 passed (2623 assertions)**; `pint` clean
+    on all touched files; migration applied to the dev database.
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (**28 rules**); `vitest run`
+    **395 passed (41 files)**.
+  - Live (dev stack, admin session): `GET /api/v1/admin/delivery/config-conflicts` → 200
+    with camelCase `checkedAt` and the single real disagreement surfaced — `regions_courier`
+    `enabled`: settings `false` vs config `true` — listed with `authoritative: settings`,
+    nothing overwritten. Checkout quote with `deliveryRegion=yerevan` charged the settings
+    zone fee (1000 AMD, `feeSource: settings_region`); cart ≥ `freeAbove` 30000 → fee 0 with
+    `freeByThreshold: true`; `regions_courier` (disabled in settings) → 422
+    `DELIVERY_METHOD_INVALID`; pickup → fee 0, `courier: false`, `feeSource: non_courier`.
+    Test product re-archived afterwards; dev baseline restored.
+- **Status:** FIXED (automated + live verified).

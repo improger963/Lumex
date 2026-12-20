@@ -26,6 +26,8 @@ final class UpdateCheckoutRequest extends FormRequest
             'contactPhone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'contactEmail' => ['sometimes', 'nullable', 'email', 'max:190'],
             'deliveryMethod' => ['sometimes', 'nullable', 'string', 'max:40'],
+            // BUG-013 — the zone selection so the quote can apply the zone tariff.
+            'deliveryRegion' => ['sometimes', 'nullable', 'string', 'max:120'],
             'paymentMethod' => ['sometimes', 'nullable', 'string', 'max:40'],
             'customerAddressId' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ];
@@ -63,6 +65,7 @@ final class UpdateCheckoutRequest extends FormRequest
 
         foreach ([
             'deliveryMethod' => 'delivery_method',
+            'deliveryRegion' => 'delivery_region',
             'paymentMethod' => 'payment_method',
             'customerAddressId' => 'customer_address_id',
         ] as $from => $to) {

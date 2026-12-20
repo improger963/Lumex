@@ -148,7 +148,6 @@ export function resolveShippingMethodConfig(
       fromSettings.transitDays,
       METHOD_TRANSIT_DEFAULTS[configId],
     ),
-    cutoffTime: fromSettings.cutoffTime ?? undefined,
   };
 }
 
@@ -477,10 +476,9 @@ function computeEstimate({
         : true;
 
   const clock = getStoreClock(now, settings.timezone);
-  const cutoffMinutes = parseTimeToMinutes(
-    methodConfig.cutoffTime ?? settings.cutoffTime,
-    17 * 60,
-  );
+  // BUG-013: the cutoff lives only in the delivery schedule block — the
+  // per-method mirror was removed as a redundant field.
+  const cutoffMinutes = parseTimeToMinutes(settings.cutoffTime, 17 * 60);
   const cutoffPassed = clock.minutes >= cutoffMinutes;
 
   if (mode === 'discontinued') {
@@ -499,7 +497,7 @@ function computeEstimate({
   }
 
   const handling: DayRange = isPickup
-    ? normalizeRange(methodConfig.pickupReadyDays, settings.pickupReadyDays)
+    ? settings.pickupReadyDays
     : {
         min: Math.max(
           0,

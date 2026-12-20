@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Cart\CartEngine;
 use App\Services\Checkout\CheckoutEngine;
+use App\Services\Delivery\DeliveryTariffResolver;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Services\Pricing\PricingContext;
@@ -85,6 +86,7 @@ final class PlaceOrder
         private readonly ReserveCoupon $reserveCoupon,
         private readonly ConsumeCoupon $consumeCoupon,
         private readonly PricingTransaction $tx,
+        private readonly DeliveryTariffResolver $tariffs,
     ) {}
 
     /**
@@ -127,6 +129,13 @@ final class PlaceOrder
         }
 
         // §14 — re-quote at the real clock; surface a material change instead of charging a new amount silently.
+        // BUG-013: if the session never recorded a zone but this placement carries
+        // one (inline address / manual order), adopt it so the re-quote charges
+        // the same zone tariff the storefront displayed.
+        $inlineRegion = (string) ($context['shipping_address']['region'] ?? '');
+        if ($inlineRegion !== '' && (string) ($session->delivery_region ?? '') === '') {
+            $session->delivery_region = $inlineRegion;
+        }
         $val = $this->checkout->finalValidation($session, $user);
         /** @var QuoteResult $quote */
         $quote = $val['quote'];
@@ -506,7 +515,9 @@ final class PlaceOrder
      */
     private function persistAddress(Order $order, CheckoutSession $session, ?User $user, array $context, int $deliveryFee): void
     {
-        $isCourier = (bool) (config('lumex.orders.delivery_methods.'.$session->delivery_method.'.courier') ?? false);
+        // BUG-013: courier-ness resolves through the unified tariff model so the
+        // address requirement always matches the quoted method.
+        $isCourier = $this->tariffs->isCourier((string) $session->delivery_method);
         $saved = $session->customer_address_id !== null
             ? CustomerAddress::query()->whereKey($session->customer_address_id)->first()
             : null;
@@ -555,7 +566,7 @@ final class PlaceOrder
 
     private function initialDeliveryStatus(CheckoutSession $session): OrderDeliveryStatus
     {
-        $courier = (bool) (config('lumex.orders.delivery_methods.'.$session->delivery_method.'.courier') ?? false);
+        $courier = $this->tariffs->isCourier((string) $session->delivery_method);
 
         return $courier ? OrderDeliveryStatus::Scheduled : OrderDeliveryStatus::None;
     }

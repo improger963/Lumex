@@ -32,7 +32,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
-import { useAdminUpdateSettings, useStoreSettings } from '../../features/admin';
+import { useAdminUpdateSettings, useDeliveryConfigConflicts, useStoreSettings } from '../../features/admin';
 import { useDeliveryNow, useDeliveryRangeLabel } from '../../hooks/useDelivery';
 import { DEFAULT_BRAND_NAME } from '../../lib/brand';
 import {
@@ -41,7 +41,8 @@ import {
   SHIPPING_METHODS,
 } from '../../lib/constants';
 import { estimateDelivery, getDefaultDeliverySettings } from '../../lib/delivery';
-import { cn, getLocalized } from '../../lib/utils';
+import { formatMinor } from '../../lib/minor';
+import { cn, formatTime, getLocalized } from '../../lib/utils';
 import {
   settingsFormSchema,
   type SettingsFormValues,
@@ -193,6 +194,95 @@ function RangeField({
         <p className="text-small text-status-danger" role="alert">
           {error}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * BUG-013 — read-only report of where the authoritative settings document and
+ * the legacy delivery sources (env catalogue, delivery-engine tables) still
+ * disagree. Informational by design: it lists conflicts, never overwrites a
+ * commercial rate. Staff without the delivery permission get nothing at all —
+ * the query stays disabled and the panel renders no shell.
+ */
+function DeliveryConfigConflictsPanel() {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const conflictsQuery = useDeliveryConfigConflicts();
+  const data = conflictsQuery.data;
+
+  if (!data) {
+    return conflictsQuery.isFetching ? (
+      <div className="rounded-card border border-border-subtle bg-surface-muted/60 p-4">
+        <Skeleton className="h-4 w-64" />
+      </div>
+    ) : null;
+  }
+
+  const formatValue = (value: boolean | number | undefined) => {
+    if (typeof value === 'boolean') {
+      return value
+        ? t('delivery.admin.configConflictsYes')
+        : t('delivery.admin.configConflictsNo');
+    }
+    return formatMinor(value);
+  };
+
+  return (
+    <div className="rounded-card border border-border-subtle bg-surface-muted/60 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-overline uppercase text-ink-muted">
+          <AlertCircle className="size-3.5" aria-hidden="true" />
+          {t('delivery.admin.configConflictsTitle')}
+        </p>
+        <p className="text-caption text-ink-muted tabular-nums">
+          {t('delivery.admin.configConflictsCheckedAt', {
+            time: formatTime(data.checkedAt, lang),
+          })}
+        </p>
+      </div>
+      {data.conflicts.length === 0 ? (
+        <p className="text-small text-ink">{t('delivery.admin.configConflictsClean')}</p>
+      ) : (
+        <>
+          <p className="mb-3 text-caption text-ink-muted">
+            {t('delivery.admin.configConflictsHint')}
+          </p>
+          <ul className="space-y-2">
+            {data.conflicts.map((conflict, index) => (
+              <li
+                key={`${conflict.scope}-${conflict.method}-${conflict.field}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control border border-border-subtle bg-surface p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-small font-semibold text-ink">
+                    {conflict.method} ·{' '}
+                    {t(`delivery.admin.configConflictsFields.${conflict.field}`)}
+                  </p>
+                  <p className="text-caption text-ink-muted">
+                    {t(`delivery.admin.configConflictsScopes.${conflict.scope}`)}
+                  </p>
+                </div>
+                <p className="text-small tabular-nums">
+                  <span className="text-ink-muted">
+                    {t('delivery.admin.configConflictsSettings')}:{' '}
+                    {formatValue(conflict.settings)}
+                  </span>
+                  <span aria-hidden="true" className="mx-2 text-ink-muted">
+                    →
+                  </span>
+                  <span className="text-ink-muted">
+                    {conflict.deliveryEngine !== undefined
+                      ? t('delivery.admin.configConflictsEngine')
+                      : t('delivery.admin.configConflictsConfig')}
+                    : {formatValue(conflict.deliveryEngine ?? conflict.config)}
+                  </span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -466,9 +556,9 @@ export function SettingsPage() {
               max: 3,
             };
           const regionsMethod = methods.find((m) => m.id === 'regions_courier');
-          const pickupWindow =
-            methods.find((m) => m.id === 'pickup')?.pickupReadyDays ??
-            deliveryDefaults.pickupReadyDays;
+          // BUG-013: the pickup-ready window lives only in the delivery block —
+          // the per-method mirror was removed as a redundant field.
+          const pickupWindow = deliveryDefaults.pickupReadyDays;
           return {
             cutoffTime: deliveryDefaults.cutoffTime,
             workingDays: deliveryDefaults.workingDays,
@@ -565,7 +655,6 @@ export function SettingsPage() {
             min: formDelivery.yerevanTransitMin,
             max: formDelivery.yerevanTransitMax,
           },
-          cutoffTime: formDelivery.cutoffTime,
         };
       }
       if (method.id === 'regions_courier') {
@@ -583,13 +672,8 @@ export function SettingsPage() {
         };
       }
       if (method.id === 'pickup') {
-        return {
-          ...method,
-          pickupReadyDays: {
-            min: formDelivery.pickupReadyMin,
-            max: formDelivery.pickupReadyMax,
-          },
-        };
+        // BUG-013: no per-method pickup-ready mirror — the delivery block owns it.
+        return method;
       }
       return method;
     });
@@ -1445,6 +1529,8 @@ export function SettingsPage() {
             </div>
           </dl>
         </div>
+
+        <DeliveryConfigConflictsPanel />
       </SettingsSection>
 
       <SettingsSection

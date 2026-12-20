@@ -12,6 +12,7 @@ import type {
   BackendReturnEligibility,
   BackendReturnRequest,
   CreateReturnInput,
+  DeliveryConfigConflicts,
   DeliveryQuoteInput,
   DeliveryQuoteResult,
   Query,
@@ -161,5 +162,9 @@ export const commerceV7Transport = {
   },
   adminListDeliveryQuotes(query: Query = {}): Promise<Paginated<BackendDeliveryQuote>> {
     return http.adminListDeliveryQuotes(query);
+  },
+  /** BUG-013 — read-only conflict report between settings and legacy sources. */
+  adminGetDeliveryConfigConflicts(): Promise<DeliveryConfigConflicts> {
+    return http.adminGetDeliveryConfigConflicts();
   },
 };

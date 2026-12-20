@@ -1,0 +1,322 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AccountStatus;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Delivery\DeliveryTariffResolver;
+use App\Services\Settings\StoreSettingsService;
+use Database\Seeders\PricingConfigSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * BUG-013 — one authoritative delivery tariff model. The settings document is
+ * the single management surface: checkout, quotes and order placement charge
+ * from it (zone override → method default → global threshold), the env
+ * catalogue is only a fallback, and the conflict report surfaces disagreements
+ * across sources without ever overwriting a commercial rate.
+ */
+final class DeliveryUnificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->seed(PricingConfigSeeder::class);
+    }
+
+    public function test_the_default_document_already_agrees_with_the_env_catalogue(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/delivery/config-conflicts')
+            ->assertOk()
+            ->assertJsonPath('conflicts', []);
+    }
+
+    public function test_checkout_charges_the_zone_tariff_from_the_settings_document(): void
+    {
+        $customer = $this->seedCartedCustomer();
+
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier',
+            'deliveryRegion' => 'syunik',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+
+        // Syunik's zone rate in the document is 3000 AMD — the env catalogue
+        // would have charged the flat 2500 regions tariff.
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")
+            ->assertOk()
+            ->assertJsonPath('delivery.available', true)
+            ->assertJsonPath('delivery.region', 'syunik')
+            ->assertJsonPath('delivery.fee', 3000)
+            ->assertJsonPath('delivery.feeSource', 'settings_region')
+            ->assertJsonPath('totals.deliveryFee', 3000);
+    }
+
+    public function test_checkout_falls_back_to_the_method_tariff_without_a_zone(): void
+    {
+        $customer = $this->seedCartedCustomer();
+
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")
+            ->assertOk()
+            ->assertJsonPath('delivery.region', null)
+            ->assertJsonPath('delivery.fee', 2500)
+            ->assertJsonPath('delivery.feeSource', 'settings_method');
+    }
+
+    public function test_a_method_disabled_in_settings_is_refused_at_checkout(): void
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->seedCartedCustomer();
+
+        $methods = app(StoreSettingsService::class)->document()['shippingMethods'];
+        foreach ($methods as &$row) {
+            if (($row['id'] ?? null) === 'regions_courier') {
+                $row['enabled'] = false;
+            }
+        }
+        app(StoreSettingsService::class)->updateStore(['shippingMethods' => $methods], $admin);
+
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertStatus(422)->assertJsonPath('code', 'DELIVERY_METHOD_INVALID');
+    }
+
+    public function test_free_shipping_threshold_from_settings_zeroes_the_fee(): void
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->seedCartedCustomer();
+
+        // Owner lowers the regions method threshold to 15 000 AMD; the 20 000
+        // AMD cart now qualifies — the fee must vanish at quote time.
+        $methods = app(StoreSettingsService::class)->document()['shippingMethods'];
+        foreach ($methods as &$row) {
+            if (($row['id'] ?? null) === 'regions_courier') {
+                $row['freeAbove'] = 15000;
+            }
+        }
+        app(StoreSettingsService::class)->updateStore(['shippingMethods' => $methods], $admin);
+
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")
+            ->assertOk()
+            ->assertJsonPath('delivery.fee', 0)
+            ->assertJsonPath('delivery.freeByThreshold', true);
+    }
+
+    public function test_historical_order_delivery_fee_is_never_rewritten_by_later_settings(): void
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->seedCartedCustomer();
+
+        $uuid = $this->beginCheckout($customer);
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'regions_courier',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")->assertOk();
+
+        $placed = $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => 'b13-fee-'.uniqid(),
+            'confirmed' => true,
+            'shippingAddress' => [
+                'recipientName' => 'Test Buyer',
+                'phone' => '+37400000000',
+                'country' => 'AM',
+                'region' => 'kotayk',
+                'city' => 'Hrazdan',
+            ],
+        ])->assertCreated();
+        $orderId = (int) $placed->json('order.id');
+        // Kotayk zone rate at placement time: 2000 AMD.
+        $this->assertEquals(2000, (float) $placed->json('order.deliveryFee'));
+
+        // The owner raises the regions tariff afterwards — the placed order must
+        // keep the fee it was actually charged.
+        $methods = app(StoreSettingsService::class)->document()['shippingMethods'];
+        foreach ($methods as &$row) {
+            if (($row['id'] ?? null) === 'regions_courier') {
+                $row['cost'] = 9999;
+            }
+        }
+        app(StoreSettingsService::class)->updateStore(['shippingMethods' => $methods], $admin);
+
+        $this->actingAs($customer)->getJson("/api/v1/account/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('order.deliveryFee', 2000);
+    }
+
+    public function test_the_conflict_report_lists_disagreement_without_overwriting(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $methods = app(StoreSettingsService::class)->document()['shippingMethods'];
+        foreach ($methods as &$row) {
+            if (($row['id'] ?? null) === 'regions_courier') {
+                $row['cost'] = 9999;
+            }
+        }
+        app(StoreSettingsService::class)->updateStore(['shippingMethods' => $methods], $admin);
+
+        $conflicts = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/delivery/config-conflicts')
+            ->assertOk()
+            ->json('conflicts');
+
+        $feeConflict = null;
+        foreach ($conflicts as $conflict) {
+            if (($conflict['method'] ?? null) === 'regions_courier' && ($conflict['field'] ?? null) === 'fee_minor') {
+                $feeConflict = $conflict;
+            }
+        }
+        $this->assertNotNull($feeConflict, 'the diverging regions tariff must be reported');
+        $this->assertSame('settings_vs_config', $feeConflict['scope']);
+        $this->assertSame(999900, $feeConflict['settings']);
+        $this->assertSame(250000, $feeConflict['config']);
+        $this->assertSame('settings', $feeConflict['authoritative']);
+
+        // Neither source was touched by the report itself.
+        $this->assertSame(250000, (int) config('lumex.orders.delivery_methods.regions_courier.cost_minor'));
+        $doc = app(StoreSettingsService::class)->document();
+        foreach ($doc['shippingMethods'] as $row) {
+            if (($row['id'] ?? null) === 'regions_courier') {
+                $this->assertSame(9999, $row['cost']);
+            }
+        }
+    }
+
+    public function test_customer_is_refused_on_the_conflict_report(): void
+    {
+        $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
+
+        $this->actingAs($customer)
+            ->getJson('/api/v1/admin/delivery/config-conflicts')
+            ->assertForbidden();
+    }
+
+    public function test_the_resolver_keeps_pickup_independent_and_never_charges_it(): void
+    {
+        $resolver = app(DeliveryTariffResolver::class);
+
+        $pickup = $resolver->forMethod('pickup');
+        $this->assertTrue($pickup['enabled']);
+        $this->assertFalse($pickup['courier']);
+        $this->assertSame(0, $pickup['fee_minor']);
+
+        $unknown = $resolver->forMethod('does_not_exist');
+        $this->assertFalse($unknown['enabled']);
+        $this->assertSame(0, $unknown['fee_minor']);
+
+        $none = $resolver->forMethod(null);
+        $this->assertFalse($none['enabled']);
+        $this->assertFalse($none['courier']);
+    }
+
+    // ── harness ──────────────────────────────────────────────────────────────
+
+    /** A customer holding 2 × 10 000 AMD in the cart (20 000 AMD goods net). */
+    private function seedCartedCustomer(): User
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
+        $warehouseId = $this->createWarehouse($admin, 'WH-B13-'.uniqid());
+        $productId = $this->publishProduct($admin, 'LX-B13-'.uniqid());
+        $this->adjust($admin, $warehouseId, $productId, 10);
+
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'quantity' => 2,
+        ])->assertCreated();
+
+        return $customer;
+    }
+
+    private function beginCheckout(User $customer): string
+    {
+        $uuid = $this->actingAs($customer)->postJson('/api/v1/checkout')->assertCreated()->json('id');
+        $this->assertNotNull($uuid);
+
+        return (string) $uuid;
+    }
+
+    private function createWarehouse(User $admin, string $code): int
+    {
+        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
+            'code' => $code,
+            'name' => $code.' Warehouse',
+            'isDefault' => true,
+        ])->assertCreated()->json('id');
+    }
+
+    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    {
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'warehouseId' => $warehouseId,
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'reason' => 'opening',
+            'quantity' => $quantity,
+        ])->assertCreated();
+    }
+
+    private function publishProduct(User $admin, string $sku): int
+    {
+        $categoryId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+            'name' => ['hy' => 'Cat', 'ru' => 'Cat'],
+            'isPublished' => true,
+        ])->assertCreated()->json('id');
+
+        $id = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => $sku,
+            'name' => ['hy' => "Product {$sku}", 'ru' => "Product {$sku}"],
+            'price' => 10000,
+            'categoryId' => $categoryId,
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
+
+        return $id;
+    }
+
+    private function makeAdmin(): User
+    {
+        return $this->makeUser('admin-'.uniqid().'@example.com', 'admin');
+    }
+
+    private function makeUser(string $email, string $roleName): User
+    {
+        $user = User::query()->create([
+            'name' => ucfirst($roleName).' User',
+            'email' => $email,
+            'password' => 'Passw0rd!xyz',
+            'status' => AccountStatus::Active,
+            'email_verified_at' => now(),
+        ])->refresh();
+        $user->roles()->attach(Role::query()->where('name', $roleName)->firstOrFail()->id);
+
+        return $user->refresh();
+    }
+}

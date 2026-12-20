@@ -256,6 +256,22 @@ export interface DeliveryQuoteResult {
   reason: string | null;
 }
 
+/** BUG-013 — one disagreement between the authoritative settings document and a legacy source. */
+export interface DeliveryConfigConflict {
+  scope: 'settings_vs_config' | 'settings_vs_delivery_engine';
+  method: string;
+  field: 'enabled' | 'fee_minor' | 'free_above_minor';
+  settings: boolean | number;
+  config?: boolean | number;
+  deliveryEngine?: boolean | number;
+  authoritative: 'settings';
+}
+
+export interface DeliveryConfigConflicts {
+  checkedAt: string;
+  conflicts: DeliveryConfigConflict[];
+}
+
 export interface CreateReturnInput {
   returnType: 'commercial' | 'defective' | 'damaged_delivery' | 'incorrect_product' | 'warranty';
   reasonCode: string;
@@ -528,4 +544,9 @@ export async function adminGetDeliveryMethod(id: string | number): Promise<{
 
 export async function adminListDeliveryQuotes(query: Query = {}): Promise<Paginated<BackendDeliveryQuote>> {
   return request('/admin/delivery/quotes', { query });
+}
+
+/** BUG-013 — settings-vs-legacy-source conflict report (read-only, never writes). */
+export async function adminGetDeliveryConfigConflicts(): Promise<DeliveryConfigConflicts> {
+  return request('/admin/delivery/config-conflicts');
 }

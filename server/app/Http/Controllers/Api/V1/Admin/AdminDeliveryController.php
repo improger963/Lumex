@@ -8,6 +8,7 @@ use App\Http\Resources\DeliveryQuoteResource;
 use App\Http\Resources\PaginatedResource;
 use App\Models\DeliveryMethod;
 use App\Models\DeliveryQuote;
+use App\Services\Delivery\DeliveryConfigAuditor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -83,5 +84,17 @@ final class AdminDeliveryController extends Controller
                 fn (DeliveryQuote $quote) => DeliveryQuoteResource::make($quote)->resolve($request),
             )
         );
+    }
+
+    /**
+     * GET /admin/delivery/config-conflicts — BUG-013 report. The settings
+     * document is the authoritative tariff model; this endpoint surfaces where
+     * the env catalogue or the delivery-engine tables still disagree with it.
+     * It never picks a winner and never writes — commercial rates are only
+     * ever changed by the owner, in the settings form.
+     */
+    public function configConflicts(DeliveryConfigAuditor $auditor): JsonResponse
+    {
+        return response()->json($auditor->audit());
     }
 }

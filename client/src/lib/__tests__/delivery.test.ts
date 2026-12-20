@@ -67,11 +67,6 @@ function methodConfig(overrides: Partial<ShippingMethodConfig> = {}): ShippingMe
 const YEREVAN = methodConfig();
 const REGIONS = methodConfig({ id: 'regions_courier', transitDays: { min: 1, max: 3 } });
 const PICKUP = methodConfig({ id: 'pickup', transitDays: { min: 0, max: 0 } });
-const PICKUP_NEXT_DAY = methodConfig({
-  id: 'pickup',
-  transitDays: { min: 0, max: 0 },
-  pickupReadyDays: { min: 1, max: 1 },
-});
 
 const IN_STOCK: DeliveryProductInput = {
   stock: 5,
@@ -266,8 +261,17 @@ describe('estimateDelivery — pickup', () => {
     expect(isPickupReadyToday(IN_STOCK, MON_10, storeSettings())).toBe(true);
   });
 
-  it('reports the pickup-ready delay configured for the method', () => {
-    const estimate = estimateDelivery(IN_STOCK, 1, PICKUP_NEXT_DAY, null, MON_10, storeSettings());
+  it('reports the pickup-ready delay configured in the delivery block', () => {
+    // BUG-013: the pickup-ready window lives only in the delivery schedule
+    // block — the per-method mirror was removed as a redundant field.
+    const estimate = estimateDelivery(
+      IN_STOCK,
+      1,
+      PICKUP,
+      null,
+      MON_10,
+      storeSettings({ pickupReadyDays: { min: 1, max: 1 } }),
+    );
 
     expect(estimate).toMatchObject({ mode: 'pickup', maxDays: 1, labelKey: 'delivery.label.tomorrow' });
     expect(isPickupReadyToday(IN_STOCK, MON_10, storeSettings({ pickupReadyDays: { min: 1, max: 1 } }))).toBe(
@@ -356,15 +360,16 @@ describe('estimateDelivery — calendar rules', () => {
     expect(estimate).toMatchObject({ minDate: '2026-10-09', maxDate: '2026-10-12', maxDays: 3 });
   });
 
-  it('honours a per-method cutoff override', () => {
-    const early = methodConfig({ cutoffTime: '12:00' });
+  it('honours the cutoff configured in the delivery block', () => {
+    // BUG-013: the cutoff lives only in the delivery schedule block — there is
+    // no per-method override to drift away from it.
     const estimate = estimateDelivery(
       IN_STOCK,
       1,
-      early,
+      YEREVAN,
       null,
       at('2026-10-05T09:00:00.000Z'), // Mon 13:00 in Yerevan
-      storeSettings(),
+      storeSettings({ cutoffTime: '12:00' }),
     );
 
     expect(estimate.cutoffPassed).toBe(true);

@@ -9,6 +9,7 @@ use App\Models\CheckoutSession;
 use App\Models\CustomerAddress;
 use App\Models\User;
 use App\Services\Cart\CartEngine;
+use App\Services\Delivery\DeliveryTariffResolver;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Pricing\QuoteResult;
 use Illuminate\Support\Str;
@@ -20,12 +21,13 @@ use Illuminate\Support\Str;
  * commercial number through PricingEngine (never trusts a browser total),
  * and frames the two integration boundaries this phase must not cross:
  *
- *   • Delivery (§12): the ESTABLISHED method catalog lives in config so the
- *     server owns the shipping line, but the promised DATE window (cutoffs,
- *     working days, holidays, lead times) has no server engine yet — it is
- *     returned as an explicit unavailable promise for Backend V7. A fee is
- *     only ever the configured tariff (0 for pickup, 0 over the free-shipping
- *     threshold, or 0 when a free-shipping benefit applies) — never invented.
+ *   • Delivery (§12/BUG-013): the authoritative tariff now comes from the
+ *     settings document through DeliveryTariffResolver — the same source the
+ *     storefront quotes from — with the config catalogue as a documented
+ *     fallback. The promised DATE window still has no server engine here and
+ *     is returned as an explicit unavailable promise. A fee is only ever the
+ *     configured tariff (0 for pickup, 0 over the free-shipping threshold, or
+ *     0 when a free-shipping benefit applies) — never invented.
  *   • Payment (§13): only operationally supported methods (cash / POS on
  *     delivery / bank transfer, settled by reconciliation) may be selected in
  *     V6. Online providers are configured but reported unavailable; no payment
@@ -40,6 +42,7 @@ final class CheckoutEngine
     public function __construct(
         private readonly CartEngine $cart,
         private readonly PricingEngine $pricing,
+        private readonly DeliveryTariffResolver $tariffs,
     ) {}
 
     /**
@@ -120,6 +123,14 @@ final class CheckoutEngine
                 throw new ApiException(422, 'DELIVERY_METHOD_INVALID', __('checkout.errors.DELIVERY_METHOD_INVALID'));
             }
             $session->delivery_method = $method;
+            $touchedSelection = true;
+        }
+
+        // BUG-013: the zone the shopper picked. Stored with the selection so the
+        // quotation can apply the same zone tariff the storefront displays.
+        if (array_key_exists('delivery_region', $input)) {
+            $region = $input['delivery_region'];
+            $session->delivery_region = $region === null || $region === '' ? null : (string) $region;
             $touchedSelection = true;
         }
 
@@ -237,7 +248,7 @@ final class CheckoutEngine
         ];
     }
 
-    /** @return array<string,mixed> the delivery line for the selected method (§12) */
+    /** @return array<string,mixed> the delivery line for the selected method (§12/BUG-013) */
     private function quoteDelivery(CheckoutSession $session, QuoteResult $quote): array
     {
         $method = $session->delivery_method;
@@ -246,26 +257,31 @@ final class CheckoutEngine
             return ['method' => $method, 'available' => false, 'reason' => 'DELIVERY_METHOD_INVALID', 'fee_minor' => 0, 'promised_mode' => 'unavailable'];
         }
 
-        $cfg = (array) config("lumex.orders.delivery_methods.$method");
+        // BUG-013: one tariff model — the settings document (zone override →
+        // method default → global threshold) with the config catalogue only as
+        // fallback. The region makes the charge zone-aware like the storefront.
+        $tariff = $this->tariffs->forMethod($method, $session->delivery_region);
         $goodsNet = $quote->subtotalMinor - $quote->discountMinor;
 
         // A configured free-shipping benefit (coupon or cart promotion) zeroes
         // the line; V5 deliberately deferred this to V6 delivery costing.
         $freeByBenefit = $this->hasFreeShippingBenefit($quote);
 
-        $fee = (int) ($cfg['cost_minor'] ?? 0);
-        $freeAbove = (int) ($cfg['free_above_minor'] ?? 0);
+        $fee = (int) $tariff['fee_minor'];
+        $freeAbove = (int) $tariff['free_above_minor'];
 
-        if (! ($cfg['courier'] ?? false) || $freeByBenefit || ($freeAbove > 0 && $goodsNet >= $freeAbove)) {
+        if (! $tariff['courier'] || $freeByBenefit || ($freeAbove > 0 && $goodsNet >= $freeAbove)) {
             $fee = 0;
         }
 
         return [
             'method' => $method,
             'available' => true,
-            'courier' => (bool) ($cfg['courier'] ?? false),
+            'courier' => (bool) $tariff['courier'],
+            'region' => $session->delivery_region,
             'fee_minor' => $fee,
-            'free_by_threshold' => $fee === 0 && ! $freeByBenefit && ($cfg['courier'] ?? false),
+            'fee_source' => (string) $tariff['fee_source'],
+            'free_by_threshold' => $fee === 0 && ! $freeByBenefit && (bool) $tariff['courier'],
             'free_by_benefit' => $freeByBenefit,
             // §12: no server date engine — the promised window is an explicit
             // unavailable state, never a fabricated date (V7 delivery boundary).
@@ -367,9 +383,9 @@ final class CheckoutEngine
 
     private function isDeliveryConfigured(string $method): bool
     {
-        $cfg = config("lumex.orders.delivery_methods.$method");
-
-        return is_array($cfg) && ($cfg['enabled'] ?? false) === true;
+        // BUG-013: availability is owner-managed in the settings document; the
+        // config catalogue is only the fallback for methods it never heard of.
+        return $this->tariffs->isEnabled($method);
     }
 
     private function isPaymentConfigured(string $method): bool

@@ -527,10 +527,6 @@ export type ShippingMethodConfig = {
   transitDays?: DayRange;
   /** Per-region transit override, keyed by `StoreSettingsRegion.id`. */
   regionTransitDays?: Record<string, DayRange>;
-  /** Overrides the global pickup-ready range for this method. */
-  pickupReadyDays?: DayRange;
-  /** Overrides the global cutoff time for this method. */
-  cutoffTime?: string;
 };
 
 export type StoreSettingsRegion = {

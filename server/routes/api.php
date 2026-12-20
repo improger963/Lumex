@@ -880,6 +880,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::get('methods', [AdminDeliveryController::class, 'methods']);
         Route::get('methods/{method}', [AdminDeliveryController::class, 'show'])->whereNumber('method');
         Route::get('quotes', [AdminDeliveryController::class, 'quotes']);
+        // BUG-013 — conflict report across the settings document, the env
+        // catalogue and the delivery-engine tables. Read-only: it lists
+        // disagreements, it never resolves or overwrites them.
+        Route::get('config-conflicts', [AdminDeliveryController::class, 'configConflicts']);
     });
 
     /* -----------------------------------------------------------------

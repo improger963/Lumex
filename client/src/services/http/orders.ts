@@ -431,6 +431,9 @@ export interface BackendCheckout {
     reason: string | null;
     courier?: boolean;
     fee: number;
+    /** BUG-013: zone the fee was resolved for + its source in the unified tariff model. */
+    region?: string | null;
+    feeSource?: string | null;
     freeByThreshold?: boolean;
     freeByBenefit?: boolean;
     promisedMode: string;

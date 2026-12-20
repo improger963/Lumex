@@ -53,3 +53,23 @@ export function useAdminUpdateSettings() {
     },
   });
 }
+
+/**
+ * BUG-013 — read-only report of where the authoritative settings document and
+ * the legacy sources (env catalogue, delivery-engine tables) still disagree.
+ * The endpoint is `can.permission:delivery`, so the query is gated on that
+ * capability: staff without it never fire the request and never see the panel.
+ * The report is informational only — it never picks a winner or writes back.
+ */
+export function useDeliveryConfigConflicts() {
+  const canRead = useAuthStore((s) => s.sessionStatus === 'authenticated'
+    && (s.role === 'admin' || s.role === 'manager')
+    && Boolean(s.permissions?.some((p) => p === 'delivery')));
+  return useQuery({
+    queryKey: queryKeys.deliveryConfigConflicts,
+    queryFn: () => api.commerceV7Api.adminGetDeliveryConfigConflicts(),
+    enabled: canRead,
+    staleTime: 30_000,
+    retry: false,
+  });
+}

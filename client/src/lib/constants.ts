@@ -208,6 +208,10 @@ export const PAYMENT_METHODS: {
 ];
 
 export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
+  // BUG-013: the cutoff time and pickup-ready window live ONLY in the delivery
+  // schedule block (delivery.cutoffTime / delivery.pickupReadyDays) — the
+  // per-method copies were redundant mirrors the admin form re-synced on every
+  // save, and two homes for one value can drift.
   {
     id: 'yerevan_courier',
     enabled: true,
@@ -215,7 +219,6 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
     freeAbove: 50000,
     eta: { hy: 'Երևանում 1–24 ժամ', ru: 'По Еревану 1–24 часа' },
     transitDays: { min: 0, max: 1 },
-    cutoffTime: '17:00',
   },
   {
     id: 'regions_courier',
@@ -225,7 +228,6 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
     eta: { hy: 'Մարզերում 1–3 աշխ․ օր', ru: 'По регионам 1–3 раб. дня' },
     transitDays: { min: 1, max: 3 },
     regionTransitDays: {},
-    cutoffTime: '17:00',
   },
   {
     id: 'pickup',
@@ -233,7 +235,6 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
     cost: 0,
     eta: { hy: 'Այսօր (Արշակունյաց 48)', ru: 'Сегодня (пр. Аршакуняц 48)' },
     transitDays: { min: 0, max: 0 },
-    pickupReadyDays: { min: 0, max: 0 },
   },
 ];
 

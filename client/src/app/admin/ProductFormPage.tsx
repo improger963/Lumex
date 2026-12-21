@@ -2006,7 +2006,7 @@ export function ProductFormPage() {
                   {receiptsQuery.data?.[0] && <p className="text-small">{t('retail.lastReceipt')}: {formatDateTime(receiptsQuery.data[0].createdAt, lang)}</p>}
                   {receiptsQuery.data?.map((receipt) => <div key={receipt.id} className="text-small">
                     <Link to={`/admin/purchases/${receipt.purchaseId}`} className="inline-flex min-h-11 items-center text-lime-700">{formatDateTime(receipt.createdAt, lang)}</Link>
-                    {receipt.lines.map((line) => <p key={line.lineId}>{line.variantId} · {line.quantity}{canSeeCost && line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>)}
+                    {receipt.lines.map((line) => <p key={line.lineId}>{line.variantId ?? line.productId} · {line.quantity}{canSeeCost && line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>)}
                   </div>)}
                 </details>}
                 <details open={deliveryOpen} onToggle={(event) => setDeliveryOpen(event.currentTarget.open)} className="space-y-3">

@@ -29,6 +29,10 @@ return [
         'closed' => 'Closed',
     ],
 
+    'period_errors' => [
+        'range_out_of_range' => 'A financial period may not end after 2038-01-31: the journal ledger stores its posting timestamp in a MySQL TIMESTAMP column.',
+    ],
+
     'source_domains' => [
         'order' => 'Order',
         'payment' => 'Payment',

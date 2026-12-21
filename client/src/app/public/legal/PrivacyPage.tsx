@@ -24,15 +24,19 @@ export function PrivacyPage() {
   const canonical = resolveCanonicalUrl('/legal/privacy', lang);
   const homeUrl = buildCanonicalUrl('/', '', lang);
   const content = lang === 'ru' ? legalRu.privacy : legalHy.privacy;
-  const cms = useCmsPageOverride('privacy');
-  const title = cms?.title || content.title;
+  const cmsRecord = useCmsPageOverride('privacy');
+  // A published record with no body is an empty authoring slot, not an
+  // override: the bundled copy must keep rendering until the CMS page is
+  // actually written.
+  const cms = cmsRecord?.hasBody ? cmsRecord : null;
+  const title = cmsRecord?.title || content.title;
   const cmsToc = cms ? extractRichTextHeadings(cms.nodes) : undefined;
 
   usePageSeo({
-    title: cms
-      ? tr(cms.page.seo?.title, '') || formatTitle(cms.title)
+    title: cmsRecord
+      ? tr(cmsRecord.page.seo?.title, '') || formatTitle(cmsRecord.title)
       : formatTitle(content.title),
-    description: tr(cms?.page.seo?.description, content.seoDescription),
+    description: tr(cmsRecord?.page.seo?.description, content.seoDescription),
     canonical,
     siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([

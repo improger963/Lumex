@@ -76,7 +76,7 @@ final class AdminSupplierPaymentController extends Controller
         $actor = $request->user();
 
         $payment = DB::transaction(fn () => SupplierPayment::query()->create([
-            'payment_number' => DocumentNumbers::next('SP', 'supplier_payments'),
+            'payment_number' => DocumentNumbers::next('SP', 'supplier_payments', 'payment_number'),
             'supplier_id' => (int) $input['supplierId'],
             'currency' => $input['currency'] ?? 'AMD',
             'amount_minor' => (int) $input['amountMinor'],

@@ -46,7 +46,14 @@ final class UpsertCoupon
     {
         $created = $coupon === null;
 
-        $code = Coupon::normalizeCode((string) ($input['code'] ?? ''));
+        // An update is a PARTIAL edit: the code is optional in the request
+        // contract, so a payload that only flips `active` must not be refused
+        // for a missing code — the stored code stays authoritative until it is
+        // explicitly changed.
+        $rawCode = array_key_exists('code', $input)
+            ? (string) $input['code']
+            : (string) ($coupon?->code ?? '');
+        $code = Coupon::normalizeCode($rawCode);
 
         if ($code === '') {
             throw new ApiException(422, 'CODE_REQUIRED', __('promotions.errors.CODE_REQUIRED'));

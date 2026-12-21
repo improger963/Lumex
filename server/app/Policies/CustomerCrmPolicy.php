@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\CustomerFollowup;
 use App\Models\CustomerNote;
+use App\Models\CustomerProfile;
 use App\Models\CustomerTag;
 use App\Models\User;
 
@@ -29,7 +30,11 @@ class CustomerCrmPolicy
         return $actor->canPermission('customers');
     }
 
-    public function update(User $actor, CustomerNote|CustomerFollowup|CustomerTag $row): bool
+    /**
+     * The row is always passed as an instance: the note-author rule and the
+     * system-tag rule below can only be decided against the row itself.
+     */
+    public function update(User $actor, CustomerNote|CustomerFollowup|CustomerTag|CustomerProfile $row): bool
     {
         if (! $actor->canPermission('customers')) {
             return false;
@@ -44,7 +49,7 @@ class CustomerCrmPolicy
         return true;
     }
 
-    public function delete(User $actor, CustomerNote|CustomerFollowup|CustomerTag $row): bool
+    public function delete(User $actor, CustomerNote|CustomerFollowup|CustomerTag|CustomerProfile $row): bool
     {
         return $this->update($actor, $row);
     }

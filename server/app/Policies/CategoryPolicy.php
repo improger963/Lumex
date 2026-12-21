@@ -27,7 +27,13 @@ final class CategoryPolicy
         return $actor->canPermission('categories');
     }
 
-    public function update(User $actor, Category $category): bool
+    /**
+     * The ability is also used at tree level (`authorize('update', Category::class)`
+     * for the whole-tree reorder). The gate drops a leading class-name argument
+     * before it calls the policy, so the row has to stay optional — otherwise
+     * the class-level call dies with an ArgumentCountError (HTTP 500).
+     */
+    public function update(User $actor, ?Category $category = null): bool
     {
         return $actor->canPermission('categories');
     }

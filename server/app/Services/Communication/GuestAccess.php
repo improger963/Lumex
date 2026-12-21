@@ -24,6 +24,11 @@ use Symfony\Component\HttpFoundation\Cookie;
  * visitor identity. An endpoint that bound on demand would let an attacker
  * claim a victim's visitorId and receive a binding of their own choosing.
  *
+ * Audit D10 closes that door for good: binding is not "the server persisted the
+ * identity", it is "the server established this identity FOR THIS BROWSER".
+ * GuestIdentity decides that and is the only caller of bind() — a browser that
+ * merely claims a visitor id gets the thread it opened, never the credential.
+ *
  * The cookie rides the same path as Laravel's own cookies (queued through the
  * factory, wrapped by Sanctum's EncryptCookies), and HttpOnly + SameSite=Lax
  * keep it out of XSS reach and off cross-site requests — exactly the posture

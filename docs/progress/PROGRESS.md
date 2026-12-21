@@ -110,7 +110,7 @@ All discount surfaces now read and are managed from one destination. The pricing
 
 - One product-level discount slot per product (campaigns group several products under shared terms); “special final price” applies to single-product creation only.
 - Coupons and wholesale/VIP tiers remain separate concepts by design; the central page links to coupons.
-- Legacy `DiscountsPage.tsx` / `PromoRulesPage.tsx` still exist in source but are redirected and unreachable from navigation.
+- Legacy `DiscountsPage.tsx` / `PromoRulesPage.tsx` were removed during the safe-project cleanup; the redirects above now point at the central promotion page directly.
 
 ---
 

@@ -49,7 +49,12 @@ svc_cmd() {
     react)   echo "npm run dev" ;;
     laravel) echo "php artisan serve --host=127.0.0.1 --port=8000" ;;
     reverb)  echo "php artisan reverb:start" ;;
-    queue)   echo "php artisan queue:work --tries=3 --sleep=1" ;;
+    # The worker MUST consume every queue the application dispatches to:
+    # `default` (expiry sweeps), `finance` (journal postings + receivable
+    # integrations), `imports` (product/price/inventory imports) and
+    # `notifications` (outbox delivery). Without the explicit list the worker
+    # only consumes `default` and every other queue piles up forever.
+    queue)   echo "php artisan queue:work --tries=3 --sleep=1 --queue=default,finance,imports,notifications" ;;
     *) echo "" ;;
   esac
 }

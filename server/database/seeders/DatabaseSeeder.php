@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
             NotificationTemplatesSeeder::class,
             TelegramTemplatesSeeder::class,
             StoreSettingsSeeder::class,
+            PaymentMethodsSeeder::class,
         ]);
     }
 }

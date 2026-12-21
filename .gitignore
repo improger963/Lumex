@@ -26,6 +26,11 @@ coverage/
 .phpunit.cache/
 .phpunit.result.cache
 
+# Python tooling cache (audit harness and helper scripts)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
 # Laravel
 /server/public/storage
 /server/public/hot

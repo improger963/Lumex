@@ -2,6 +2,8 @@
 
 namespace App\Services\Content;
 
+use App\Enums\ContentKind;
+use App\Models\ContentRecord;
 use App\Models\MediaAsset;
 use Illuminate\Support\Carbon;
 
@@ -13,6 +15,11 @@ use Illuminate\Support\Carbon;
  * declared but never emitted: `missing_alt` (a referenced asset with no alt text
  * in either language -- an accessibility hole the spec calls out in 2) and
  * `broken_link` (an internal /pages/ link whose page is not published).
+ *
+ * It also covers the pages themselves: a published page without a heading
+ * renders an empty `<h1>`, and one without any body renders nothing at all.
+ * Both used to pass this check silently, which is how eight seeded pages
+ * shipped with an empty title in both languages.
  *
  * Severities matter to the UI: `error` means a visitor sees a hole, `warning`
  * means a visitor sees something degraded. Nothing here rejects a save -- an
@@ -92,6 +99,8 @@ final class ContentCompletenessChecker
 
         $pages = (array) ($content['pages'] ?? []);
 
+        $this->checkPages($pages, $issues);
+
         foreach ((array) ($content['banners'] ?? []) as $index => $banner) {
             if (! is_array($banner)) {
                 continue;
@@ -117,6 +126,70 @@ final class ContentCompletenessChecker
         $this->checkAltText($content, $issues);
 
         return $issues;
+    }
+
+    /**
+     * A published page must carry a heading, and it should carry a body.
+     *
+     * The aggregate hands over the authored page documents but not their
+     * publication state, and the dashboard also runs over drafts. A draft
+     * without a title is work in progress -- only a page a visitor can open is
+     * a hole -- so the published set is read from the records themselves.
+     *
+     * @param  array<array-key, mixed>  $pages
+     * @param  array<string, mixed>  $issues
+     */
+    private function checkPages(array $pages, array &$issues): void
+    {
+        if ($pages === []) {
+            return;
+        }
+
+        $live = ContentRecord::query()
+            ->where('kind', ContentKind::Page->value)
+            ->get()
+            ->filter(fn (ContentRecord $record) => $record->isVisibleAt())
+            ->keyBy(fn (ContentRecord $record) => (string) ($record->data['slug'] ?? $record->slug ?? ''));
+
+        foreach ($pages as $slug => $page) {
+            if (! is_array($page) || ! $live->has((string) $slug)) {
+                continue;
+            }
+
+            $where = 'page.'.$slug;
+
+            $this->checkLocalized($page['title'] ?? null, "{$where}.title", true, $issues);
+
+            if (! $this->hasBody($page['body'] ?? null)) {
+                $issues[] = [
+                    'severity' => 'warning',
+                    'code' => 'empty_field',
+                    'where' => "{$where}.body",
+                    'detail' => 'Both hy and ru bodies are empty',
+                ];
+            }
+        }
+    }
+
+    /**
+     * A page body is a list of rich-text blocks per locale. The storefront
+     * falls back from one locale to the other, so a body that exists in
+     * either of them renders in both -- an empty pair means the page carries
+     * no copy at all.
+     */
+    private function hasBody(mixed $body): bool
+    {
+        if (! is_array($body)) {
+            return false;
+        }
+
+        foreach ($body as $blocks) {
+            if (is_array($blocks) && $blocks !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

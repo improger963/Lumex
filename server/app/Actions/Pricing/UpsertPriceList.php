@@ -35,7 +35,13 @@ final class UpsertPriceList
     {
         $created = $list === null;
 
-        $code = strtoupper(trim((string) ($input['code'] ?? '')));
+        // An update is a PARTIAL edit: the code is optional in the request
+        // contract, so a payload that only flips `active` must not be refused
+        // for a missing code — the stored code stays authoritative until it is
+        // explicitly changed.
+        $code = array_key_exists('code', $input)
+            ? strtoupper(trim((string) $input['code']))
+            : (string) ($list?->code ?? '');
 
         if ($code === '' || ! preg_match('/^[A-Z0-9][A-Z0-9_-]{1,31}$/', $code)) {
             throw new ApiException(422, 'CODE_INVALID', __('pricing.errors.CODE_INVALID'));

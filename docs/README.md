@@ -54,7 +54,9 @@ reference material.
 - [ledgers/CLEANUP_REPORT.md](ledgers/CLEANUP_REPORT.md)
 - [ledgers/SYNC_LEDGER.md](ledgers/SYNC_LEDGER.md)
 - [ledgers/SYNC_NOTES.md](ledgers/SYNC_NOTES.md)
-- [ledgers/SYNC_MATRIX.md](ledgers/SYNC_MATRIX.md) — earlier snapshot; see [../SYNC_MATRIX.md](../SYNC_MATRIX.md) for the live matrix.
+
+> Note: the earlier `ledgers/SYNC_MATRIX.md` snapshot was removed as a stale
+> duplicate — [../SYNC_MATRIX.md](../SYNC_MATRIX.md) is the live matrix.
 
 > Note: `ledgers/` and `progress/` files are historical records. Their inline
 > prose may reference older paths and the retired mock/demo layer (removed in

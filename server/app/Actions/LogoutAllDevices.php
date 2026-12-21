@@ -21,17 +21,29 @@ final class LogoutAllDevices
         private readonly AuthSessionRecorder $recorder,
     ) {}
 
-    public function handle(User $user, bool $includeCurrent = false): int
+    /**
+     * @param  User  $user  the account whose sessions are revoked
+     * @param  bool  $includeCurrent  also drop that account's own current session
+     * @param  User|null  $actor  who performed the revocation (an administrator
+     *                            revoking somebody else's sessions); defaults to
+     *                            the account itself for self-service.
+     */
+    public function handle(User $user, bool $includeCurrent = false, ?User $actor = null): int
     {
         $count = $this->recorder->revokeForUser($user, keepCurrent: ! $includeCurrent);
 
-        if ($includeCurrent) {
+        // Only the account's OWN current session can be ended here. When an
+        // administrator revokes somebody else's sessions the recorder has
+        // already destroyed them, and calling logout() would sign the
+        // ADMINISTRATOR out instead of the target (the guard acts on the
+        // authenticated caller, not on $user).
+        if ($includeCurrent && $this->request->user()?->is($user)) {
             Auth::guard('web')->logout();
         }
 
         event(new IdentityEvent(
             event: AuditEvent::LogoutAll,
-            actor: $user,
+            actor: $actor ?? $user,
             target: $user,
             requestId: (string) $this->request->attributes->get('lumex_request_id'),
             ipAddress: $this->request->ip(),

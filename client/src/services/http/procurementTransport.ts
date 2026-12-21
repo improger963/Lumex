@@ -220,12 +220,12 @@ export const procurementTransport = {
     );
   },
 
-  adminGetProductReceipts(productId: string): Promise<PurchaseReceiptView[]> {
-    // Per-product receipt history is served by `goodsReceipts.list` filtered to
-    // the PO; the legacy product-tab is superseded in the V4 admin rework.
-    return Promise.reject(
-      new ApiError(501, 'NOT_IMPLEMENTED', `Per-product receipt history is not exposed for ${productId} yet.`),
-    );
+  async adminGetProductReceipts(productId: string): Promise<PurchaseReceiptView[]> {
+    // Per-product receipt history is served by the goods-receipt feed filtered
+    // to the product (V4 §17 / §23) — the receiving dock's own list, narrowed
+    // to this product. Real receipts, never a stub.
+    const { items } = await http.listGoodsReceipts({ productId, pageSize: 100 });
+    return items.map(mapReceipt);
   },
 
   // ---------------- Rich V4 contract ----------------
@@ -283,7 +283,7 @@ function mapReceipt(r: http.BackendGoodsReceipt): PurchaseReceiptView {
     createdAt: r.createdAt ?? '',
     lines: (r.items ?? []).map((i) => ({
       lineId: i.purchaseOrderItemId,
-      productId: i.sellableId,
+      productId: i.productId ?? i.sellableId,
       variantId: i.sellableType === 'variant' ? i.sellableId : undefined,
       quantity: i.qtyAccepted,
       ...(i.unitCost !== null && i.unitCost !== undefined ? { unitCost: i.unitCost } : {}),

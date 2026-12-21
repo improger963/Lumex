@@ -1532,3 +1532,43 @@ answered without `Access-Control-Allow-Origin`.
 - **Gates**: server phpunit 250 tests / 2089 assertions, pint clean;
   client tsc clean, vitest green, guards 28 rules; live preflight verified
   204 with credentialed CORS headers, guest POST denied 403.
+
+## 2026-12-22 — Safe project cleanup: unused artifacts removed
+
+Repository-wide cleanup after the 2026-12-21 stabilization audit. Every removal
+below was reference-checked (source imports, dynamic imports, route table,
+Laravel discovery, scheduled commands, queue jobs, deploy scripts) before
+deletion; nothing was removed on appearance alone.
+
+- **Dead admin pages removed**: `DiscountsPage.tsx` and `PromoRulesPage.tsx`.
+  Both routes had already become `<Navigate>` redirects to the central
+  promotions page and no module imported either component. The redirects are
+  unchanged and were re-verified live in the browser.
+- **Stale duplicate removed**: `docs/ledgers/SYNC_MATRIX.md` — an older snapshot
+  that still described delivery facets (`deliverySpeed`, `pickupToday`,
+  `onOrder`, `freeShipping`) the catalog no longer has. `docs/SYNC_MATRIX.md`
+  is the live matrix; `docs/README.md` updated accordingly.
+- **Runtime artifacts cleared** (all gitignored): the 271 MB
+  `server/storage/logs/laravel.log` was truncated in place — the running app
+  holds the handle open, so unlinking the inode would not have reclaimed the
+  space — plus the stale `server/.run/serve.log`, four `server/.run/tmp_*`
+  debug scripts, the audit harness's 20 `.cookies-*` session caches (the
+  harness re-authenticates on every run), the Python `__pycache__` directories
+  and the 15 MB `client/dist` build output.
+- **`.gitignore`**: added `__pycache__/`, `*.py[cod]`, `.pytest_cache/` so the
+  audit harness's Python bytecode stops accumulating as untracked noise.
+- **Retained deliberately**: `server/.run/e2e.sh` and `server/.run/audit/`
+  (live regression harness), the other `docs/ledgers/*` and `docs/progress/*`
+  (historical records), `server/bootstrap/cache/*.php` (working package
+  discovery cache), `client/.evidence/` (browser evidence cited by
+  `docs/FUNCTIONAL_ACCEPTANCE.md`), the documented operator commands
+  `lumex:telegram-alert` / `lumex:telegram-webhook` (`docs/TELEGRAM.md`), and
+  `client/src/components/delivery/ProductDeliveryBlock.tsx` (see the cleanup
+  report for the open question around `npm run test:e2e:delivery`).
+- **No dependency removed**: a per-dependency reference scan of
+  `client/package.json` found every declared package in use; `@types/*` and
+  `typescript` resolve implicitly and `shadcn` loads through
+  `@import "shadcn/tailwind.css"`.
+- **Gates after cleanup**: `tsc --noEmit` clean, `check-guards` 28 rules PASS,
+  vitest 485/485 across 42 files, phpunit 347 tests / 3338 assertions, live
+  stack healthy (`:3000` 200, catalog 200) and audit stage s1 24/24 PASS.

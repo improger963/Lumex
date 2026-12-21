@@ -33,8 +33,12 @@ export function DeliveryPage() {
   const canonical = resolveCanonicalUrl('/legal/delivery', lang);
   const homeUrl = buildCanonicalUrl('/', '', lang);
   const content = lang === 'ru' ? legalRu.delivery : legalHy.delivery;
-  const cms = useCmsPageOverride('delivery');
-  const title = cms?.title || content.title;
+  const cmsRecord = useCmsPageOverride('delivery');
+  // A published record with no body is an empty authoring slot, not an
+  // override: the bundled copy must keep rendering until the CMS page is
+  // actually written.
+  const cms = cmsRecord?.hasBody ? cmsRecord : null;
+  const title = cmsRecord?.title || content.title;
   const cmsToc = cms ? extractRichTextHeadings(cms.nodes) : undefined;
   const regions = settings ? settings.regions.filter((zone) => zone.enabled !== false) : REGIONS;
   const pickupEnabled = settings?.shippingMethods?.find((method) => method.id === 'pickup')?.enabled ?? true;
@@ -66,10 +70,10 @@ export function DeliveryPage() {
   };
 
   usePageSeo({
-    title: cms
-      ? tr(cms.page.seo?.title, '') || formatTitle(cms.title)
+    title: cmsRecord
+      ? tr(cmsRecord.page.seo?.title, '') || formatTitle(cmsRecord.title)
       : formatTitle(content.title),
-    description: tr(cms?.page.seo?.description, content.seoDescription),
+    description: tr(cmsRecord?.page.seo?.description, content.seoDescription),
     canonical,
     siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([

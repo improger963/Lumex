@@ -104,7 +104,7 @@ final class PostGoodsReceipt
             }
 
             $receipt = GoodsReceipt::query()->create([
-                'receipt_number' => DocumentNumbers::next('GR', 'goods_receipts'),
+                'receipt_number' => DocumentNumbers::next('GR', 'goods_receipts', 'receipt_number'),
                 'purchase_order_id' => $fresh->id,
                 'warehouse_id' => $warehouse->id,
                 'status' => GoodsReceiptStatus::Posted,

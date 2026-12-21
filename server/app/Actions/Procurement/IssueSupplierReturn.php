@@ -71,7 +71,7 @@ final class IssueSupplierReturn
                 : null;
 
             $return = SupplierReturn::query()->create([
-                'return_number' => DocumentNumbers::next('SR', 'supplier_returns'),
+                'return_number' => DocumentNumbers::next('SR', 'supplier_returns', 'return_number'),
                 'supplier_id' => $supplier->id,
                 'warehouse_id' => $warehouse->id,
                 'goods_receipt_id' => $receipt?->id,

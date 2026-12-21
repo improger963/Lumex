@@ -41,6 +41,11 @@ final class GoodsReceiptResource extends JsonResource
                 'purchaseOrderItemId' => (string) $i->purchase_order_item_id,
                 'sellableType' => $i->sellable_type,
                 'sellableId' => (string) $i->sellable_id,
+                // the purchase-order line carries the product, so a variant line
+                // still reports the product it was received for.
+                'productId' => $i->purchaseOrderItem?->product_id !== null
+                    ? (string) $i->purchaseOrderItem->product_id
+                    : null,
                 'sku' => $i->purchaseOrderItem?->variant?->sku ?? $i->purchaseOrderItem?->product?->sku,
                 'qtyReceived' => $this->qty($i->qty_received),
                 'qtyAccepted' => $this->qty($i->qty_accepted),

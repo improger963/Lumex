@@ -101,6 +101,8 @@ export interface BackendInventoryBalance {
   productName: LocalizedString | null;
   warehouseId: string;
   warehouseName: string | null;
+  /** §21 — a deactivated warehouse holds archived (non-sellable) stock. */
+  warehouseIsActive?: boolean;
   onHand: number;
   reserved: number;
   incoming: number;
@@ -122,7 +124,7 @@ export interface BackendInventoryPicture {
   sku: string | null;
   name: LocalizedString | null;
   unit: string | null;
-  totals: { onHand: number; reserved: number; available: number; incoming: number };
+  totals: { onHand: number; reserved: number; available: number; incoming: number; strandedOnHand?: number };
   inTransit: number;
   balances: BackendInventoryBalance[];
 }

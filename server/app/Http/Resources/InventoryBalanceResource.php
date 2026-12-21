@@ -37,6 +37,9 @@ final class InventoryBalanceResource extends JsonResource
             'productName' => $b->product?->localized('name'),
             'warehouseId' => (string) $b->warehouse_id,
             'warehouseName' => $b->warehouse?->name,
+            // §21 — a deactivated warehouse holds archived stock: it is on hand
+            // but it is not sellable, and the row has to say so.
+            'warehouseIsActive' => (bool) ($b->warehouse?->is_active ?? true),
             'onHand' => $this->qty($b->on_hand_qty),
             'reserved' => $this->qty($b->reserved_qty),
             'incoming' => $this->qty($b->incoming_qty),

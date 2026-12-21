@@ -21,7 +21,7 @@ use Illuminate\Http\Request;
 final class AdminGoodsReceiptController extends Controller
 {
     private const RELATIONS = [
-        'warehouse:id,name', 'receiver:id,name', 'purchaseOrder:id,order_number,supplier_id',
+        'warehouse:id,name', 'receiver:id,name', 'purchaseOrder:id,po_number,supplier_id',
         'purchaseOrder.supplier:id,name',
         'items.purchaseOrderItem.product.translations', 'items.purchaseOrderItem.variant:id,product_id,sku',
     ];
@@ -39,6 +39,13 @@ final class AdminGoodsReceiptController extends Controller
         }
         if (($purchaseOrderId = $request->input('purchaseOrderId')) !== null && $purchaseOrderId !== '') {
             $query->where('purchase_order_id', (int) $purchaseOrderId);
+        }
+        if (($productId = $request->input('productId')) !== null && $productId !== '') {
+            // Per-product receipt history: a receipt counts when one of its lines
+            // belongs to the product — the purchase-order line carries the
+            // product, so variant lines of that product match as well.
+            $query->whereHas('items.purchaseOrderItem',
+                fn ($q) => $q->where('product_id', (int) $productId));
         }
         match ((string) $request->input('sort', 'newest')) {
             'oldest' => $query->orderBy('received_at')->orderBy('id'),

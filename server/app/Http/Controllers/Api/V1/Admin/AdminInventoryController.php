@@ -46,7 +46,7 @@ final class AdminInventoryController extends Controller
         $this->authorize('viewAny', InventoryBalance::class);
 
         $query = InventoryBalance::query()
-            ->with(['warehouse:id,name', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku']);
+            ->with(['warehouse:id,name,is_active', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku']);
 
         $this->applyBalanceFilters($query, $request);
 
@@ -69,7 +69,7 @@ final class AdminInventoryController extends Controller
         $this->authorize('viewAny', InventoryBalance::class);
 
         $query = InventoryBalance::query()
-            ->with(['warehouse:id,name', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku'])
+            ->with(['warehouse:id,name,is_active', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku'])
             ->whereRaw('(on_hand_qty - reserved_qty) <= COALESCE(reorder_qty, min_stock_qty)')
             ->where(fn ($w) => $w->whereNotNull('reorder_qty')->orWhereNotNull('min_stock_qty'));
 
@@ -131,7 +131,7 @@ final class AdminInventoryController extends Controller
         $sellable = $this->resolveIdentifier($identifier);
 
         $balances = InventoryBalance::query()
-            ->with(['warehouse:id,name', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku'])
+            ->with(['warehouse:id,name,is_active', 'product:id,sku,unit', 'product.translations', 'variant:id,product_id,sku'])
             ->forSellable($sellable['type'], $sellable['id'])
             ->orderBy('warehouse_id')
             ->get();
@@ -146,6 +146,14 @@ final class AdminInventoryController extends Controller
             ->selectRaw('COALESCE(SUM(dispatched_qty - received_qty), 0) AS agg')
             ->value('agg');
 
+        // §21 — the storefront's sellable number counts ACTIVE warehouses only
+        // (AvailabilityService). The console must answer the same question the
+        // same way, so `available` is the sellable total; the on-hand sitting in
+        // deactivated warehouses is reported separately as `strandedOnHand`
+        // instead of being silently presented as sellable stock.
+        $active = $balances->filter(fn (InventoryBalance $b): bool => (bool) ($b->warehouse?->is_active ?? true));
+        $stranded = $balances->reject(fn (InventoryBalance $b): bool => (bool) ($b->warehouse?->is_active ?? true));
+
         return response()->json([
             'sellableType' => $sellable['type'],
             'sellableId' => (string) $sellable['id'],
@@ -155,8 +163,9 @@ final class AdminInventoryController extends Controller
             'totals' => [
                 'onHand' => (float) $balances->sum(fn (InventoryBalance $b) => (float) $b->on_hand_qty),
                 'reserved' => (float) $balances->sum(fn (InventoryBalance $b) => (float) $b->reserved_qty),
-                'available' => (float) $balances->sum(fn (InventoryBalance $b) => $b->availableQty()),
+                'available' => (float) $active->sum(fn (InventoryBalance $b) => $b->availableQty()),
                 'incoming' => (float) $balances->sum(fn (InventoryBalance $b) => (float) $b->incoming_qty),
+                'strandedOnHand' => (float) $stranded->sum(fn (InventoryBalance $b) => (float) $b->on_hand_qty),
             ],
             'inTransit' => $inTransit,
             'balances' => $balances->map(fn (InventoryBalance $b) => InventoryBalanceResource::make($b)->resolve($request))->all(),

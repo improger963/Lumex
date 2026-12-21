@@ -10,6 +10,7 @@ use App\Models\CustomerAddress;
 use App\Models\User;
 use App\Services\Cart\CartEngine;
 use App\Services\Delivery\DeliveryTariffResolver;
+use App\Services\Payments\PaymentMethodResolver;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Pricing\QuoteResult;
 use Illuminate\Support\Str;
@@ -43,6 +44,7 @@ final class CheckoutEngine
         private readonly CartEngine $cart,
         private readonly PricingEngine $pricing,
         private readonly DeliveryTariffResolver $tariffs,
+        private readonly PaymentMethodResolver $paymentMethods,
     ) {}
 
     /**
@@ -393,9 +395,12 @@ final class CheckoutEngine
 
     private function isPaymentConfigured(string $method): bool
     {
-        $cfg = config("lumex.orders.payment_methods.$method");
-
-        return is_array($cfg) && ($cfg['enabled'] ?? false) === true;
+        // The owner-managed settings document decides which methods are
+        // OFFERED (the storefront renders exactly that list); the env catalogue
+        // is only the fallback for a document that does not manage payment
+        // methods at all — the delivery twin of this rule is
+        // DeliveryTariffResolver::isEnabled().
+        return $this->paymentMethods->isEnabled($method);
     }
 
     private function assertLive(CheckoutSession $session): void

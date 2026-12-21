@@ -39,7 +39,13 @@ final class ProductPolicy
         return $actor->canPermission('products');
     }
 
-    public function publish(User $actor, Product $product): bool
+    /**
+     * The ability is also used at class level (`authorize('publish', Product::class)`
+     * for the bulk lifecycle). The gate drops a leading class-name argument before
+     * it calls the policy, so the row has to stay optional — otherwise the
+     * class-level call dies with an ArgumentCountError (HTTP 500).
+     */
+    public function publish(User $actor, ?Product $product = null): bool
     {
         return $actor->canPermission('products');
     }

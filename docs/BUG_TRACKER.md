@@ -4,6 +4,15 @@ Bugs are registered here as reported by the operator, numbered sequentially, and
 closed only after the root cause is identified and the fix is verified by automated
 gates. Final manual acceptance stays with the operator.
 
+> **Two registers live in this file.**
+> `BUG-001 … BUG-017` are the operator-reported defects.
+> `AUDIT-01 … AUDIT-20` (see the section *FINAL STABILIZATION AUDIT* at the end of
+> this file) are the defects found by the 2026-12-21 end-to-end system-stabilization
+> audit: each one was reproduced against the running application, the Laravel API and
+> the live MySQL database before it was fixed. They are numbered separately so the
+> operator register stays stable. As above, only the operator can mark an issue
+> VERIFIED.
+
 ---
 
 ## BUG-001 — Brand creation conflict (HTTP 409 on `/admin/brands`)
@@ -1358,3 +1367,393 @@ gates. Final manual acceptance stays with the operator.
 - **Status:** FIX IMPLEMENTED — automated and live API/MySQL verification complete; final
   operator acceptance (creating a discount in `/admin/promotions`, watching the Discounts
   worklist, the storefront card, cart and checkout) remains with the operator.
+
+---
+
+# FINAL STABILIZATION AUDIT — 2026-12-21
+
+Findings of the end-to-end system-stabilization audit. Every entry below was
+reproduced against the running application, the Laravel API and the live MySQL
+database **before** it was fixed, and re-verified afterwards. Each entry names the
+root cause, the smallest complete fix, and the gate that proves it.
+
+Shared verification gates for this section (all re-run after the last fix):
+
+| Gate | Result |
+| --- | --- |
+| Audit harness `s1 … s9` (live API + live MySQL) | **899 / 899 checks pass** |
+| Server PHPUnit (`--testsuite=Feature`) | **344 passed / 3,332 assertions** |
+| Client Vitest | **485 passed / 42 files** |
+| `npx tsc --noEmit` | **clean (exit 0)** |
+| Laravel Pint (changed PHP files) | **PASS** |
+| Browser (Chromium, real session) | admin + storefront re-checked, see `docs/FUNCTIONAL_ACCEPTANCE.md` |
+
+---
+
+## AUDIT-01 — Role creation answered 201 with **no permissions** (false success)
+
+- **Severity:** P1 — a role created from `/admin/roles` produced accounts with no
+  capability at all.
+- **Affected modules:** Server `App\Actions\UpsertRole`.
+- **Root cause:** `handle()` applied the `permissions` grant list only on the
+  **update** branch. The **create** branch returned the freshly inserted role
+  before the grant list was synced, so `POST /admin/roles` answered **201** with a
+  role carrying **zero** permissions. The grantability rule
+  (`assertGrantable`) and the `422 UNKNOWN_PERMISSION` guard were never reached on
+  create.
+- **Fix:** the grant list is applied by one shared `applyPermissions()` helper that
+  both branches call; the create branch returns `$role->refresh()` so the answer
+  carries what was actually stored. The permission cache invalidation and the
+  `PermissionChanged` audit event are unchanged and now also fire on create.
+- **Verification:** live `POST /admin/roles` → 201 with the requested permissions
+  present on the returned role; the role's users see the new capabilities after the
+  cache invalidation.
+
+## AUDIT-02 — CRM customer-tag assignment died with HTTP 500
+
+- **Severity:** P2 — the "assign tag" control in the customer card was dead.
+- **Affected modules:** Server `App\Models\CustomerTag::customers()`.
+- **Root cause:** the relation declared `withTimestamps()` on the `customer_tag_user`
+  pivot. That pivot carries only `assigned_by` / `assigned_at` — it has no
+  `created_at` / `updated_at` columns (verified in the live schema:
+  `id, customer_tag_id, user_id, assigned_by, assigned_at`). Every assign and every
+  detach therefore wrote two columns that do not exist → MySQL 1054 → HTTP 500.
+- **Fix:** `withTimestamps()` removed; the pivot keeps its own domain audit columns
+  (`assigned_by`, `assigned_at`), which are still written on assign.
+
+## AUDIT-03 — CRM customer-profile read died with HTTP 500
+
+- **Severity:** P2 — the customer profile card could not be opened.
+- **Affected modules:** Server `App\Models\CustomerProfile`.
+- **Root cause:** `last_contacted_at` had no `datetime` cast, so it stayed a raw
+  string; the CRM profile projection calls `toIso8601String()` on it → `Error` on a
+  string → HTTP 500.
+- **Fix:** the cast was added to `casts()`.
+
+## AUDIT-04 — Administrative abilities were authorised with a **class string**
+
+- **Severity:** P1 — two admin controls returned HTTP 500, and one permission rule
+  was never evaluated at all.
+- **Affected modules:** Server `App\Policies\CategoryPolicy`, `App\Policies\ProductPolicy`,
+  `App\Policies\CustomerCrmPolicy`, `App\Http\Controllers\Api\V1\Admin\AdminCustomerCrmController`,
+  `App\Providers\AppServiceProvider`.
+- **Root cause:**
+  1. The category tree reorder (`authorize('update', Category::class)`) and the bulk
+     product lifecycle (`authorize('publish', Product::class)`) pass a **class name**.
+     The gate drops a leading class-name argument before it calls the policy, so
+     `CategoryPolicy::update(User, Category)` and `ProductPolicy::publish(User, Product)`
+     received no row and died with `ArgumentCountError` → HTTP 500.
+  2. The CRM controller authorised `CustomerTag::class`, `CustomerNote::class` and
+     `CustomerProfile::class` the same way. For a tag the rule is row-dependent (a
+     *system* tag needs `customers.manage`), so the class-level call never saw the
+     row: the rule was skipped, not merely mis-reported.
+  3. `CustomerProfile` had **no registered policy** at all.
+- **Fix:**
+  1. `CategoryPolicy::update(?Category $category = null)` and
+     `ProductPolicy::publish(?Product $product = null)` — the row argument stays
+     optional because the same ability is used at tree / bulk level.
+  2. The CRM controller now authorises the **instance**
+     (`$this->authorize('update', $tagModel)`, `$this->authorize('update', $profile)`),
+     so the row-dependent rules are actually evaluated.
+  3. `CustomerCrmPolicy` accepts `CustomerProfile` and
+     `Gate::policy(CustomerProfile::class, CustomerCrmPolicy::class)` was registered.
+
+## AUDIT-05 — CRM profile update dropped explicit nulls (a cleared field never cleared)
+
+- **Severity:** P2 — "clear this field" reported success and kept the old value.
+- **Affected modules:** Server `AdminCustomerCrmController::updateProfile()`.
+- **Root cause:** the validated payload was filtered with
+  `array_filter($data, fn ($v) => $v !== null, ...)`, so an explicitly sent `null` was
+  dropped before the fill. The classification card clears a field by sending `null`;
+  the endpoint answered 200 and the old value stayed in the database.
+- **Fix:** `$profile->fill($data)` — every key the caller sent is written, including
+  an explicit null.
+
+## AUDIT-06 — Filing an undated CRM follow-up died with HTTP 500
+
+- **Severity:** P2 — the follow-up card files reminders without a due date.
+- **Affected modules:** Server `customer_followups.due_at`, migration
+  `2026_12_21_200000_make_customer_followups_due_at_nullable`.
+- **Root cause:** the column was created `NOT NULL` although the request rules say
+  `nullable` and the browser transport types it `due_at?: string | null`. Storing an
+  undated follow-up raised an integrity violation → HTTP 500 instead of a stored row.
+- **Fix:** the column is nullable (migration applied to the live database).
+
+## AUDIT-07 — A financial period could be created past the journal's own timestamp range
+
+- **Severity:** P2 — a period that can never accept a posting.
+- **Affected modules:** Server `App\Http\Requests\FinancialPeriodRequest`,
+  `lang/{en,hy,ru}/finance.php`.
+- **Root cause:** `financial_journal_entries.posted_at` is a MySQL `TIMESTAMP`, whose
+  range ends at 2038-01-19. `FinancialPeriodRequest` accepted any `endsAt`, so a
+  period reaching past 2038 could be created and then **never** accept a posting —
+  every attempt inside it died with a raw SQL error.
+- **Fix:** `endsAt` is bounded by `before_or_equal:2038-01-31` and the refusal is
+  explained in `finance.period_errors.range_out_of_range` (en / hy / ru).
+
+## AUDIT-08 — Deleting a settlement account died with HTTP 500 instead of deactivating
+
+- **Severity:** P2 — the finance console could not retire an account with history.
+- **Affected modules:** Server `App\Http\Controllers\Api\V1\Admin\AdminFinancialAccountController`,
+  `App\Models\FinancialAccount`.
+- **Root cause:** `destroy()` consulted **only** `journalLines()`. An account holding
+  treasury movements, an internal transfer (either leg) or a supplier settlement
+  passed the guard, reached MySQL and died on the restrict FK → HTTP 500. The
+  contract is to *deactivate* such an account, not to delete it.
+- **Fix:** `FinancialAccount` gained `movements()`, `outgoingTransfers()`,
+  `incomingTransfers()` and `supplierPayments()`; the guard consults all of them and
+  deactivates (`{"deactivated": true, "reason": "has_posted_history"}`). A residual
+  restrict FK that the guard does not model yet is mapped to
+  `409 ACCOUNT_IN_USE` instead of surfacing a 500. No posted row was touched.
+
+## AUDIT-09 — Supplier payment / supplier return / goods receipt died with HTTP 500
+
+- **Severity:** P1 — three procurement write paths were unusable.
+- **Affected modules:** Server `App\Support\DocumentNumbers`,
+  `App\Actions\Procurement\{ConfirmSupplierPayment,IssueSupplierReturn,PostGoodsReceipt}`,
+  `AdminSupplierPaymentController`.
+- **Root cause:** `DocumentNumbers::next()` defaults to the `reference_number`
+  column, but the real columns are `supplier_payments.payment_number`,
+  `supplier_returns.return_number` and `goods_receipts.receipt_number` (verified in
+  the live schema). The sequence probe therefore selected a column that does not
+  exist → MySQL 1054 → HTTP 500 on every supplier payment, supplier return and goods
+  receipt.
+- **Fix:** the three call sites pass their own column name. The number format, the
+  transaction boundary and the uniqueness re-check are untouched.
+
+## AUDIT-10 — Editing a coupon or a price list was refused for a missing code
+
+- **Severity:** P2 — "just switch this price list off" did not work.
+- **Affected modules:** Server `App\Actions\Pricing\UpsertCoupon`,
+  `App\Actions\Pricing\UpsertPriceList`.
+- **Root cause:** both actions read `code` unconditionally
+  (`$input['code'] ?? ''`), although the request contract makes `code` optional on an
+  update. A partial edit that only flips `active` was refused with
+  `422 CODE_REQUIRED` / `CODE_INVALID`.
+- **Fix:** the stored code stays authoritative until it is explicitly changed
+  (`array_key_exists('code', $input) ? … : $coupon?->code`); everything else in the
+  validation is unchanged.
+
+## AUDIT-11 — A price-list clash was reported in coupon language
+
+- **Severity:** P3 — a wrong message, in all three languages.
+- **Affected modules:** Server `lang/{en,hy,ru}/pricing.php`.
+- **Root cause:** `pricing.errors.CODE_INVALID` / `CODE_TAKEN` are used by the price
+  list only (coupons use `promotions.errors.*`), but the copy said "coupon".
+- **Fix:** the strings now describe the price list (en / hy / ru). The coupon strings
+  are a separate key and were not touched.
+
+## AUDIT-12 — Payment-method availability had **three** sources of truth
+
+- **Severity:** P1 — the admin Settings toggle did not decide what the checkout
+  accepted (a disconnected administrative control).
+- **Affected modules:** Server `App\Services\Payments\PaymentMethodResolver` (new),
+  `App\Services\Checkout\CheckoutEngine::isPaymentConfigured()`,
+  `App\Services\Payments\PaymentEngine::eligibleMethods()`.
+- **Root cause:** the same question — "may this shopper pay with this method?" — was
+  answered from (1) the settings document `enabledPaymentMethods`, which is what the
+  storefront renders and what the admin toggles; (2) the env catalogue
+  `config('lumex.orders.payment_methods')`, which is what the checkout accepted; and
+  (3) the `payment_methods` table, which is what the payment consoles listed. They
+  could disagree, and an administrator toggling a method in Settings could not change
+  what the checkout accepted.
+- **Fix:** one authoritative resolver — the payment twin of
+  `DeliveryTariffResolver::isEnabled()`. Precedence: the owner-managed settings
+  document is the only truth **when it carries entries**; the env catalogue is the
+  fallback **only** when the document does not manage payment methods at all (so an
+  incomplete document can never take the checkout down). The `payment_methods` table
+  stays the *catalogue* (currency, limits, compatible delivery methods, eligibility,
+  provider) and never decides whether a method is offered. The checkout and the
+  eligible-methods list both go through the resolver.
+
+## AUDIT-13 — The payment-method catalogue was empty
+
+- **Severity:** P2 — the admin payments console and the customer payment
+  self-service listed nothing.
+- **Affected modules:** Server `Database\Seeders\PaymentMethodsSeeder` (new),
+  `Database\Seeders\DatabaseSeeder`.
+- **Root cause:** the `payment_methods` table was never seeded and has no write
+  path, so no method existed for the catalogue to describe.
+- **Fix:** a seeder provisions the catalogue with the same hy/ru names the storefront
+  renders (`client/src/lib/constants.ts` → `PAYMENT_METHODS`), so the admin console
+  and the checkout show identical names. The live table now holds 6 rows. The
+  seeder describes methods only — availability stays with the settings document
+  (AUDIT-12).
+
+## AUDIT-14 — The CMS blanked the legal pages (empty `<h1>`, empty body)
+
+- **Severity:** P1 — `/legal/delivery`, `/legal/privacy`, `/legal/returns` and
+  `/legal/terms` rendered an empty page instead of the bundled copy.
+- **Affected modules:** Client `hooks/useContent.ts`,
+  `app/public/legal/{DeliveryPage,PrivacyPage,ReturnsPage,TermsPage}.tsx`;
+  Server `App\Services\Content\ContentCompletenessChecker`,
+  `database/seeders/data/content_defaults.json`.
+- **Root cause:** two defects stacked.
+  1. `useCmsPageOverride()` returned a published CMS record **even when it had no
+     body** — an empty authoring slot was presented as an override and the bundled
+     legal copy was dropped.
+  2. The seeded page documents shipped with **empty hy/ru titles** (eight pages), so
+     a published page rendered an empty `<h1>`; the content-completeness checker
+     looked at banners and blocks but never at the pages themselves, so it passed
+     silently.
+- **Fix:**
+  1. The hook resolves to `null` when a record carries neither a title nor a body,
+     and exposes `hasBody`; the legal pages keep rendering the bundled copy until
+     the CMS page is actually written (the SEO title still uses the CMS title when
+     one exists).
+  2. `ContentCompletenessChecker` now checks the **published** pages: a page
+     without a heading is an `error`, a page without any body is a `warning`.
+  3. The seeded titles are filled in (hy + ru) for the affected pages.
+
+## AUDIT-15 — A claimed visitor id minted the guest bell credential (security)
+
+- **Severity:** P1 — the guest notification bucket could be read by a browser that
+  merely knew a visitor id.
+- **Affected modules:** Server `App\Services\Communication\GuestIdentity` (new),
+  `ChatEngine`, `CheckoutController`, `App\Services\Communication\GuestAccess`;
+  migration `2026_12_21_210000_add_visitor_id_index_to_orders_table`.
+- **Root cause:** the bell's guest credential (`GuestAccess`) was issued whenever the
+  server *persisted* a visitor identity — including an identity the request itself
+  had just claimed. Knowing a visitor id is knowing an identifier, not holding a
+  credential, so any caller could open a thread under somebody else's visitor id and
+  receive a server-issued binding for that id's notification bucket. The same
+  pattern put the claimed id onto the guest **order**.
+- **Fix:** `GuestIdentity` decides and is the only caller of `GuestAccess::bind()`.
+  The binding is issued only when the server establishes the identity **for this
+  browser**: (1) the browser already holds the binding, (2) the identity is unknown
+  to the server yet (first use), or (3) the browser holds the `ChatAccess` binding
+  of that identity's **first** support thread. A refused claim is logged, never
+  hidden behind a fake success, and the claimed id is not written onto the order —
+  the order carries only the identity the server vouches for. The identity check
+  reads three tables (chat conversations, in-app notifications, guest orders); the
+  missing index on `orders.visitor_id` was added so the check is not a full table
+  scan on every guest checkout.
+
+## AUDIT-16 — Revoking another user's sessions signed **the administrator** out
+
+- **Severity:** P1 — the admin could not revoke somebody else's sessions.
+- **Affected modules:** Server `App\Actions\LogoutAllDevices`,
+  `Admin\UserController::revokeSessions()`.
+- **Root cause:** `handle()` called `Auth::guard('web')->logout()` whenever
+  `includeCurrent` was true, and the guard acts on the **authenticated caller**, not
+  on the target user. `UserController` passes `includeCurrent: ! $keepCurrent`, i.e.
+  exactly `true` when the target is *somebody else* — so the administrator's own
+  session was destroyed instead of the target's. The audit event also recorded the
+  target as the actor.
+- **Fix:** the current session is only ended when the account's own session is the
+  one being closed (`$this->request->user()?->is($user)`); the actor is passed
+  explicitly, so the audit trail records who performed the revocation.
+
+## AUDIT-17 — An RMA restock rolled back completely (UUID written into an integer column)
+
+- **Severity:** P1 — the returned units never went back into stock and the COGS
+  reversal was never posted.
+- **Affected modules:** Server `return_dispositions.restocked_movement_id`, migration
+  `2026_12_21_190000_fix_return_disposition_restocked_movement_id_type`.
+- **Root cause:** the column was created `unsignedBigInteger` (migration 004800),
+  but the value it holds is a reference to `inventory_movements.id` — an
+  application-generated UUID (§08). MySQL rejected the write with 1366, and because
+  the restock runs in one transaction, **the whole restock rolled back**: no stock
+  movement, no COGS reversal, and a failure reported to the operator.
+- **Fix:** the column is widened to `string(36)` (applied to the live database; the
+  column was empty in practice because the write never succeeded, so the change is
+  data-safe). No return record, order or financial row was modified.
+
+## AUDIT-18 — Stock could be received into a **deactivated** warehouse (false success)
+
+- **Severity:** P1 — the admin console and the storefront disagreed about the same
+  product, and a restock reported success for stock nobody could buy.
+- **Affected modules:** Server `App\Actions\Inventory\AdjustStock`,
+  `AdminInventoryController::show()`, `App\Http\Resources\InventoryBalanceResource`;
+  Client `services/http/inventoryTransport.ts::resolveDefaultWarehouse()`,
+  `services/http/inventory.ts`.
+- **Root cause:** three separate leaks of the same rule ("only **active**
+  warehouses hold sellable stock"):
+  1. `AdjustStock` was the only stock write path that did not check
+     `warehouse.is_active` — goods receipt, transfer in/out, opening-balance import
+     and supplier return all resolve the warehouse through
+     `Warehouse::query()->active()->findOrFail(...)`. The adjustment therefore
+     answered **201 "received"** for stock written into an archived warehouse, which
+     is invisible to the storefront and to the order allocation.
+  2. `AdminInventoryController::show()` aggregated `available` over **all**
+     warehouses, so the console advertised units the storefront could not sell —
+     the live proof was admin `available 20` against storefront `available_qty 0`
+     for the same product, with the balance sitting in warehouse 19
+     (`is_active = 0`).
+  3. The client `resolveDefaultWarehouse()` preferred a warehouse flagged
+     `isDefault` **even when it was deactivated**, so an operator restock from the
+     product screen landed in the archived warehouse.
+- **Fix:**
+  1. `AdjustStock` refuses an inactive warehouse with
+     `409 WAREHOUSE_INACTIVE` (the code and the en/hy/ru message already existed for
+     the other write paths) — nothing is written.
+  2. The console's `available` counts only balances in active warehouses; the
+     archived stock is reported **separately** as `strandedOnHand` instead of being
+     hidden or counted as sellable. `InventoryBalanceResource` exposes
+     `warehouseIsActive` per row.
+  3. The client resolves the default warehouse among the **active** ones only and
+     says so when none exists (`409 WAREHOUSE_NOT_FOUND`).
+- **Note on data:** the stranded rows that the audit found belong to audit-fixture
+  products (`STABILIZE-SKU-001`, `S9-*`) in audit-fixture warehouses
+  (`STB7*`, `STB7F*`, `S9-*-GUARD`). No real business product and no real warehouse
+  is affected; **no existing record was deleted or rewritten**.
+
+## AUDIT-19 — The per-product receipt history always failed (`NOT_IMPLEMENTED`)
+
+- **Severity:** P2 — every admin product page showed a sticky red error banner and
+  a "Retry" button that could never succeed.
+- **Affected modules:** Client `services/http/procurementTransport.ts::adminGetProductReceipts()`,
+  `services/http/procurement.ts`, `app/admin/ProductFormPage.tsx`;
+  Server `AdminGoodsReceiptController::index()`, `App\Http\Resources\GoodsReceiptResource`.
+- **Root cause:** the client transport was a hard-coded
+  `Promise.reject(new ApiError(501, 'NOT_IMPLEMENTED', …))` — a stub standing in for
+  a control that had no server counterpart, so the failure banner was permanent.
+  The receiving dock's own goods-receipt feed *was* the real source, but it had no
+  per-product filter and the resource did not expose the product of a line.
+- **Fix:** the control is wired to the real endpoint — `GET /admin/goods-receipts`
+  with a `productId` filter that matches a receipt when one of its lines belongs to
+  the product (the purchase-order line carries the product, so a variant line of
+  that product matches too), and `GoodsReceiptResource` now exposes `productId` per
+  item. The client maps the real receipts. No stub and no fake success remains.
+
+## AUDIT-20 — The queue worker consumed only the `default` queue
+
+- **Severity:** P1 — imports, financial postings and notification delivery never ran.
+- **Affected modules:** Server `compose.prod.yaml` (the `queue` service),
+  `scripts/_common.sh` (`svc_cmd queue`).
+- **Root cause:** the application dispatches to **four** queues —
+  `default` (expiry sweeps), `finance` (`ProcessFinancialPostingJob`,
+  `ProcessReceivableIntegrationJob`), `imports` (`ProcessProductImport`,
+  `ProcessPriceImport`, `ProcessInventoryImport`) and `notifications`
+  (`DeliverOutboxMessage`). Both worker commands were started without `--queue`, so
+  the worker subscribed to `default` only: every job pushed to `finance`, `imports`
+  or `notifications` **sat in Redis without ever being picked up** — the product,
+  price and inventory imports never ran, the journal postings and receivable
+  integrations never ran, and the notification outbox was never delivered.
+- **Fix:** both worker commands now consume the four queues explicitly
+  (`--queue=default,finance,imports,notifications`). The retry, backoff, sleep,
+  memory and max-time settings are unchanged.
+- **Note:** this is a worker-configuration defect, not a data defect — nothing that
+  was already posted was altered.
+
+---
+
+### Verification summary for this register
+
+- **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was
+  executed against the running application (`artisan serve` :8000, Reverb :8080,
+  Vite :3000) and the real MySQL database, and re-read from the database after the
+  write.
+- **Audit harness:** `server/.run/audit/s1 … s9` — **899 / 899 checks pass**
+  (24 + 52 + 56 + 38 + 55 + 103 + 97 + 265 + 101 + 108).
+- **Server:** PHPUnit **344 passed / 3,332 assertions**; Pint **PASS** on every
+  changed file.
+- **Client:** Vitest **485 passed / 42 files**; `tsc --noEmit` **clean**.
+- **Browser:** the admin product screen (stock picture, restock, receipt history),
+  the storefront product page and the legal pages were re-checked in a real browser
+  session in Armenian and in Russian.
+- **Not changed:** operator credentials, existing business records, financial
+  history and the existing architecture. No mock, fixture or fake success response
+  was introduced.
+- **Status:** all entries above are **FIX IMPLEMENTED** and machine-verified; final
+  manual acceptance stays with the operator, who alone can mark an issue VERIFIED.

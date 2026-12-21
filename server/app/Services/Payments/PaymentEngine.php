@@ -47,6 +47,7 @@ class PaymentEngine
      */
     public function __construct(
         protected ?FinancialPostingCoordinator $postings = null,
+        protected ?PaymentMethodResolver $paymentMethods = null,
     ) {}
 
     protected function postings(): ?FinancialPostingCoordinator
@@ -56,6 +57,20 @@ class PaymentEngine
         }
 
         return $this->postings;
+    }
+
+    /**
+     * The owner-managed payment-method availability model (settings first, env
+     * catalogue as fallback). Lazily resolved so the existing
+     * `new PaymentEngine` binding stays undisturbed.
+     */
+    protected function paymentMethods(): ?PaymentMethodResolver
+    {
+        if ($this->paymentMethods === null && function_exists('app')) {
+            $this->paymentMethods = app(PaymentMethodResolver::class);
+        }
+
+        return $this->paymentMethods;
     }
 
     public function registerProvider(PaymentProviderAdapter $provider): void
@@ -87,6 +102,13 @@ class PaymentEngine
             ->orderBy('display_order')
             ->get()
             ->filter(function (PaymentMethod $method) use ($order, $customer) {
+                // The owner-managed availability model decides whether a method is
+                // OFFERED at all; the catalogue row only carries its rules.
+                $resolver = $this->paymentMethods();
+                if ($resolver !== null && ! $resolver->isEnabled((string) $method->code)) {
+                    return false;
+                }
+
                 $currencies = $method->currencies ?? [];
                 if ($currencies !== [] && ! in_array($order->currency, $currencies, true)) {
                     return false;

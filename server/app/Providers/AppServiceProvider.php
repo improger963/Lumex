@@ -34,6 +34,7 @@ use App\Models\CustomerAddress;
 use App\Models\CustomerFollowup;
 use App\Models\CustomerNote;
 use App\Models\CustomerPricingAssignment;
+use App\Models\CustomerProfile;
 use App\Models\CustomerReceivable;
 use App\Models\CustomerTag;
 use App\Models\FinancialAccount;
@@ -384,6 +385,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(CustomerNote::class, CustomerCrmPolicy::class);
         Gate::policy(CustomerTag::class, CustomerCrmPolicy::class);
         Gate::policy(CustomerFollowup::class, CustomerCrmPolicy::class);
+        Gate::policy(CustomerProfile::class, CustomerCrmPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

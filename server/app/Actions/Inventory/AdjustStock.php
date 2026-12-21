@@ -55,6 +55,17 @@ final class AdjustStock
             throw new ApiException(422, 'NOTE_REQUIRED', __('inventory.errors.ADJUSTMENT_NOTE_REQUIRED'));
         }
 
+        // §21 / §22 — only ACTIVE warehouses hold sellable stock. A deactivated
+        // warehouse is the archive off-ramp: stock written there is invisible to
+        // the storefront and to the order allocation, so accepting the write
+        // would answer a false success ("received" for stock nobody can buy).
+        // Every other stock write path already refuses an inactive warehouse
+        // (goods receipt, transfer in/out, opening-balance import, supplier
+        // return) — the manual adjustment path now matches them.
+        if (! $warehouse->is_active) {
+            throw new ApiException(409, 'WAREHOUSE_INACTIVE', __('inventory.errors.WAREHOUSE_INACTIVE'));
+        }
+
         // §11 / §19 — costs only attach where the actor may see costs at all.
         $unitCost = $input['unitCost'] ?? null;
         if ($unitCost !== null && ! $actor->canPermission('products.costPrice')) {

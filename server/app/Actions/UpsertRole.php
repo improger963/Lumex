@@ -42,7 +42,13 @@ final class UpsertRole
                 ]);
                 event($this->audit(AuditEvent::RoleCreated, $actor, $role));
 
-                return $role;
+                // The grant list belongs to the role from the moment it is
+                // created: dropping it here made a create call answer 201 with
+                // a role that carries NO permission — a false success that
+                // silently produced an account with no capabilities.
+                $this->applyPermissions($actor, $role, $input);
+
+                return $role->refresh();
             }
 
             $role->forceFill(array_filter([
@@ -51,28 +57,42 @@ final class UpsertRole
                 'is_active' => array_key_exists('is_active', $input) ? (bool) $input['is_active'] : null,
             ], fn ($v) => $v !== null))->save();
 
-            if (array_key_exists('permissions', $input) && is_array($input['permissions'])) {
-                /** @var list<string> $names */
-                $names = $input['permissions'];
-                $this->assertGrantable($actor, $names);
-
-                $ids = Permission::query()->whereIn('name', $names)->pluck('id')->all();
-                if (count($ids) !== count($names)) {
-                    throw new ApiException(422, 'UNKNOWN_PERMISSION', __('auth.unknown_permission'));
-                }
-                $role->permissions()->sync($ids);
-
-                // Invalidate cached permissions of every user holding this role.
-                $affected = $role->users()->pluck('users.id')->all();
-                $this->rbac->forget($affected);
-
-                event($this->audit(AuditEvent::PermissionChanged, $actor, $role, ['count' => count($ids)]));
-            }
+            $this->applyPermissions($actor, $role, $input);
 
             event($this->audit(AuditEvent::RoleUpdated, $actor, $role));
 
             return $role->refresh();
         });
+    }
+
+    /**
+     * Attach the requested permissions to the role (no-op when the payload
+     * carries none). Shared by create and update so both paths behave the
+     * same way.
+     *
+     * @param  array{name?: string, label?: string, description?: string|null, is_active?: bool, permissions?: list<string>}  $input
+     */
+    private function applyPermissions(User $actor, Role $role, array $input): void
+    {
+        if (! array_key_exists('permissions', $input) || ! is_array($input['permissions'])) {
+            return;
+        }
+
+        /** @var list<string> $names */
+        $names = $input['permissions'];
+        $this->assertGrantable($actor, $names);
+
+        $ids = Permission::query()->whereIn('name', $names)->pluck('id')->all();
+        if (count($ids) !== count($names)) {
+            throw new ApiException(422, 'UNKNOWN_PERMISSION', __('auth.unknown_permission'));
+        }
+        $role->permissions()->sync($ids);
+
+        // Invalidate cached permissions of every user holding this role.
+        $affected = $role->users()->pluck('users.id')->all();
+        $this->rbac->forget($affected);
+
+        event($this->audit(AuditEvent::PermissionChanged, $actor, $role, ['count' => count($ids)]));
     }
 
     /**

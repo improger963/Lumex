@@ -346,8 +346,14 @@ export function useSiteBrand() {
  * Legal/informational page override.
  *
  * Returns the published CMS title + resolved rich-text body when a page record
- * exists, including an explicitly empty body. Only a missing published record
- * permits the caller's bundled legal fallback.
+ * carries content. Only a missing published record — or a record that was never
+ * authored — permits the caller's bundled legal fallback.
+ *
+ * A published record can still be an empty authoring slot (a seeded page with
+ * no title and no body yet). Such a record must not blank out the content the
+ * page would otherwise render: `hasBody` tells the caller whether the CMS copy
+ * is actually there, and a completely empty record resolves to `null` so it
+ * cannot present itself as a page either.
  */
 export function useCmsPageOverride(slug: string) {
   const { page, isLoading } = usePage(slug);
@@ -357,7 +363,11 @@ export function useCmsPageOverride(slug: string) {
     if (!page) return null;
     const nodes = resolveLocalizedRichText(page.body, lang);
     const title = tr(page.title, '');
-    return { title, nodes, lang, page };
+    const hasBody = nodes.length > 0;
+
+    if (!hasBody && !title.trim()) return null;
+
+    return { title, nodes, lang, page, hasBody };
   }, [page, lang, tr, isLoading]);
 }
 

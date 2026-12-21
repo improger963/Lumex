@@ -168,7 +168,7 @@ final class UserController extends Controller
 
         // Admin revoking someone else's sessions never kicks the caller.
         $keepCurrent = $actor->is($target);
-        $count = $this->logoutAll->handle($target, includeCurrent: ! $keepCurrent);
+        $count = $this->logoutAll->handle($target, includeCurrent: ! $keepCurrent, actor: $actor);
 
         return response()->json(['revoked' => $count]);
     }

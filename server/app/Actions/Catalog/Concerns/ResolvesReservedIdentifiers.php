@@ -114,17 +114,25 @@ trait ResolvesReservedIdentifiers
      * "restore it or pick another identifier" — the operator must be able to
      * tell those apart, and both keep the machine code stable.
      *
+     * The raw attribute map is read instead of `getAttribute()`: not every
+     * catalog model soft-deletes (AttributeDefinition has no `deleted_at`
+     * column at all), and asking a plain model for a missing attribute raises
+     * MissingAttributeException, which turned a duplicate attribute code into
+     * an HTTP 500 instead of the 409 the contract promises.
+     *
      * @return array<string, mixed>
      */
     private function conflictPayload(Model $clash, array $labels): array
     {
+        $attributes = $clash->getAttributes();
+
         $payload = [
             'id' => (string) $clash->getKey(),
-            'archived' => $clash->getAttribute('deleted_at') !== null,
+            'archived' => array_key_exists('deleted_at', $attributes) && $attributes['deleted_at'] !== null,
         ];
 
         foreach ($labels as $column => $label) {
-            $value = $clash->getAttribute($column);
+            $value = $attributes[$column] ?? null;
             $payload[$label] = is_scalar($value) ? (string) $value : null;
         }
 

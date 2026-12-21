@@ -38,8 +38,11 @@ class CustomerTag extends Model
     /** @return BelongsToMany<User> */
     public function customers(): BelongsToMany
     {
+        // The pivot carries the domain's own audit columns (`assigned_by`,
+        // `assigned_at`) and has no created_at/updated_at, so it must not
+        // declare withTimestamps(): the extra columns made every assignment
+        // die with "Unknown column 'created_at'".
         return $this->belongsToMany(User::class, 'customer_tag_user', 'customer_tag_id', 'user_id')
-            ->withPivot(['assigned_by', 'assigned_at'])
-            ->withTimestamps();
+            ->withPivot(['assigned_by', 'assigned_at']);
     }
 }

@@ -63,6 +63,37 @@ class FinancialAccount extends Model
         return $this->hasMany(FinancialJournalLine::class, 'financial_account_id');
     }
 
+    /**
+     * Every relation that keeps the account alive once it carries history.
+     * Treasury movements, internal transfers and supplier settlements all point
+     * at the account with a restrict FK — the delete guard has to see every one
+     * of them, otherwise the row reaches MySQL and fails with a 500.
+     *
+     * @return HasMany<FinancialMovement, $this>
+     */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(FinancialMovement::class, 'financial_account_id');
+    }
+
+    /** @return HasMany<FinancialTransfer, $this> */
+    public function outgoingTransfers(): HasMany
+    {
+        return $this->hasMany(FinancialTransfer::class, 'from_account_id');
+    }
+
+    /** @return HasMany<FinancialTransfer, $this> */
+    public function incomingTransfers(): HasMany
+    {
+        return $this->hasMany(FinancialTransfer::class, 'to_account_id');
+    }
+
+    /** @return HasMany<SupplierPayment, $this> */
+    public function supplierPayments(): HasMany
+    {
+        return $this->hasMany(SupplierPayment::class, 'settlement_account_id');
+    }
+
     public function isCash(): bool
     {
         return $this->kind === 'cash';

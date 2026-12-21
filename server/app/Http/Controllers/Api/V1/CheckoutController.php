@@ -18,7 +18,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Cart\CartEngine;
 use App\Services\Checkout\CheckoutEngine;
-use App\Services\Communication\GuestAccess;
+use App\Services\Communication\GuestIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -40,7 +40,7 @@ final class CheckoutController extends Controller
         private readonly CheckoutEngine $checkout,
         private readonly CartEngine $cart,
         private readonly PlaceOrder $placeOrder,
-        private readonly GuestAccess $guestAccess,
+        private readonly GuestIdentity $guestIdentity,
     ) {}
 
     /** POST /checkout — open (or resume) a session for the caller's cart. */
@@ -90,12 +90,28 @@ final class CheckoutController extends Controller
     {
         [$user, $guest, $model] = $this->resolveSession($request, $session);
 
+        // Audit D10 — the visitor identity on a guest order is the identity this
+        // browser may be bound to: the one it is already bound to, or a brand new
+        // one the server establishes here. A visitor id that belongs to another
+        // browser is neither written onto the order nor turned into the bell
+        // credential that would let its owner read this guest's notifications.
+        $visitorId = $user === null
+            ? $this->guestIdentity->effectiveVisitorId($request, $request->input('visitorId'))
+            : null;
+
+        $context = $request->placementContext();
+
+        // The order carries the identity the server vouches for — and only that
+        // one. A refused claim is written as "no guest identity", never as the
+        // name the caller typed.
+        $context['visitor_id'] = $visitorId;
+
         $out = $this->placeOrder->handle(
             $model,
             $user,
             $guest,
             (string) $request->input('idempotencyKey'),
-            $request->placementContext(),
+            $context,
         );
 
         /** @var Order $order */
@@ -117,8 +133,8 @@ final class CheckoutController extends Controller
         // so this is where the bell's server-bound guest cookie is issued. The bound
         // value is the visitor identity the server just persisted on the order, not
         // a string echoed back from the request.
-        if ($order->user_id === null && is_string($order->visitor_id) && $order->visitor_id !== '') {
-            $this->guestAccess->bind($order->visitor_id);
+        if ($user === null && $visitorId !== null) {
+            $this->guestIdentity->apply($request, $visitorId, true);
         }
 
         return response()->json($body, $out['replayed'] ? 200 : 201);

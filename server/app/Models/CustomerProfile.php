@@ -44,6 +44,10 @@ class CustomerProfile extends Model
             'marketing_consent' => 'boolean',
             'notification_preferences' => 'array',
             'preferences' => 'array',
+            // `last_contacted_at` is read as a Carbon instance (the CRM profile
+            // projection calls toIso8601String() on it); without the cast it
+            // stayed a raw string and every profile read died with an Error.
+            'last_contacted_at' => 'datetime',
         ];
     }
 

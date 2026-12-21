@@ -10,6 +10,7 @@ use App\Http\Requests\FinancialAccountRequest;
 use App\Http\Resources\FinancialAccountResource;
 use App\Models\FinancialAccount;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -140,14 +141,28 @@ final class AdminFinancialAccountController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if ($financialAccount->journalLines()->exists()) {
+        // Every relation that holds a restrict FK has to be consulted: journal
+        // lines, treasury movements, internal transfers (both legs) and supplier
+        // settlements. Checking only the journal lines let a movement-only
+        // account reach MySQL and fail with a 500 instead of deactivating.
+        if ($financialAccount->journalLines()->exists()
+            || $financialAccount->movements()->exists()
+            || $financialAccount->outgoingTransfers()->exists()
+            || $financialAccount->incomingTransfers()->exists()
+            || $financialAccount->supplierPayments()->exists()) {
             $financialAccount->update(['is_active' => false, 'updated_by' => $actor->id, 'version' => (int) $financialAccount->version + 1]);
             $this->audit(AuditEvent::FinancialAccountDeactivated, $financialAccount, $actor);
 
             return response()->json(['deactivated' => true, 'reason' => 'has_posted_history']);
         }
 
-        $financialAccount->delete();
+        try {
+            $financialAccount->delete();
+        } catch (QueryException) {
+            // A restrict FK appeared that the guard above does not model yet:
+            // refuse with a conflict instead of surfacing a 500 to the operator.
+            throw new ApiException(409, 'ACCOUNT_IN_USE', 'This settlement account has history and cannot be deleted.');
+        }
 
         return response()->json(null, 204);
     }

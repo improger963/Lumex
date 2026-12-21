@@ -48,7 +48,7 @@ final class ChatEngine
 {
     public function __construct(
         private readonly ChatAccess $access,
-        private readonly GuestAccess $guestAccess,
+        private readonly GuestIdentity $guestIdentity,
         private readonly WorkingHours $workingHours,
         private readonly NotificationCenter $notifications,
     ) {}
@@ -91,6 +91,12 @@ final class ChatEngine
         $visitorId = $this->assertVisitorId($data);
         $locale = $this->locale($data);
 
+        // Audit D10 — whether this browser may be given the bell's guest binding
+        // is decided BEFORE the thread is opened: a record this request creates
+        // must not vouch for itself, or claiming a visitor id would be enough to
+        // mint a credential for somebody else's notification bucket.
+        $mayBind = $this->guestIdentity->mayBind($request, $visitorId);
+
         [$conversation, $isNew] = $this->resolveThread($request, $visitorId, $data, $user, requireProfile: true);
 
         $conversation->forceFill([
@@ -119,7 +125,11 @@ final class ChatEngine
         // established, so the bell's server-bound cookie is issued here too:
         // staff chat replies push bell entries keyed by this visitor identity,
         // and only the cookie proves this browser owns it.
-        $this->guestAccess->bind((string) $conversation->visitor_id);
+        //
+        // Audit D10 — and only for a browser the server established that identity
+        // for: claiming somebody else's visitor id opens a thread here but must
+        // not mint the bell credential that goes with it.
+        $this->guestIdentity->apply($request, (string) $conversation->visitor_id, $mayBind);
 
         return $this->visitorPayload($conversation);
     }
@@ -137,6 +147,10 @@ final class ChatEngine
         $text = $this->assertMessageText($data['text'] ?? null);
 
         $this->hitRateLimiter($visitorId);
+
+        // Audit D10 — decided before the thread is resolved, so a thread this
+        // request opens cannot vouch for the browser that opened it.
+        $mayBind = $this->guestIdentity->mayBind($request, $visitorId);
 
         $conversation = $this->resolveThread(
             $request,
@@ -196,7 +210,9 @@ final class ChatEngine
 
         // Audit F08 — same binding slide as startOrUpdate: every visitor-side
         // mutation re-issues the guest cookie for the thread's visitor identity.
-        $this->guestAccess->bind((string) $conversation->visitor_id);
+        //
+        // Audit D10 — a claimed visitor id does not mint that cookie.
+        $this->guestIdentity->apply($request, $visitorId, $mayBind);
 
         $this->broadcast($conversation, $message, $user, [
             'unreadByAdmin' => $unreadByAdmin,

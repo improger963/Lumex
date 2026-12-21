@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Order\ExpireDueCartsAndCheckouts;
 use App\Enums\AccountStatus;
 use App\Enums\CheckoutStatus;
+use App\Models\ChatConversation;
 use App\Models\CheckoutSession;
 use App\Models\Order;
 use App\Models\Role;
@@ -337,6 +338,82 @@ final class OrderContractTest extends TestCase
         $this->assertSame(0, app(ExpireDueCartsAndCheckouts::class)->handle()['checkouts']);
 
         $this->travelBack();
+    }
+
+    public function test_a_guest_order_does_not_carry_a_visitor_id_claimed_by_another_browser(): void
+    {
+        $admin = $this->makeAdmin();
+        $warehouseId = $this->createWarehouse($admin, 'WH-D10');
+        $productId = $this->publishProduct($admin, 'LX-ORD-D10');
+        $this->adjust($admin, $warehouseId, $productId, 5);
+
+        // Drop the fixture principals so the flow below is a true guest (§05).
+        $this->app['auth']->forgetGuards();
+
+        // Another browser already established this visitor identity (audit D10):
+        // the server knows the id, so it is not a free name to pick.
+        ChatConversation::query()->create([
+            'uuid' => 'a0000000-0000-4000-8000-00000000d010',
+            'visitor_id' => 'vis-claimed-d10',
+            'visitor_name' => 'Օրիգինալ Անուն',
+            'visitor_contact' => 'owner@example.com',
+            'visitor_contact_lower' => 'owner@example.com',
+            'status' => 'open',
+            'locale' => 'hy',
+            'unread_by_admin' => 0,
+            'unread_by_visitor' => 0,
+            'last_message_at' => now(),
+        ]);
+
+        $orderId = $this->guestOrder('LX-ORD-D10', 'vis-claimed-d10', 'ord-d10-claimed');
+
+        // The claimed id belongs to another browser: it is not written onto the
+        // order, so it cannot become this guest's bell bucket either.
+        $this->assertNull(Order::query()->where('id', $orderId)->value('visitor_id'));
+
+        // A visitor id the server has never seen IS written on — that is the
+        // moment the server establishes the identity for this browser.
+        $freshId = $this->guestOrder('LX-ORD-D10', 'vis-fresh-d10', 'ord-d10-fresh');
+
+        $this->assertSame('vis-fresh-d10', (string) Order::query()->where('id', $freshId)->value('visitor_id'));
+    }
+
+    /**
+     * Place one guest order and return its id.
+     */
+    private function guestOrder(string $sku, string $visitorId, string $idempotencyKey): int
+    {
+        $added = $this->postJson('/api/v1/cart/items', [
+            'sellableType' => 'product',
+            'sellableId' => $this->productId($sku),
+            'quantity' => 1,
+        ])->assertCreated();
+        $token = (string) $added->headers->get('X-Cart-Token');
+        $guest = ['X-Cart-Token' => $token];
+
+        $uuid = $this->withHeaders($guest)->postJson('/api/v1/checkout')->assertCreated()->json('id');
+
+        $this->withHeaders($guest)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'pickup',
+            'paymentMethod' => 'cash_on_delivery',
+            'contactName' => 'Guest Shopper',
+            'contactPhone' => '+374 10 000000',
+        ])->assertOk();
+
+        $this->withHeaders($guest)->postJson("/api/v1/checkout/{$uuid}/quote")->assertOk();
+
+        $placed = $this->withHeaders($guest)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => $idempotencyKey,
+            'confirmed' => true,
+            'visitorId' => $visitorId,
+        ])->assertCreated();
+
+        return (int) $placed->json('order.id');
+    }
+
+    private function productId(string $sku): int
+    {
+        return (int) \App\Models\Product::query()->where('sku', $sku)->value('id');
     }
 
     private function createWarehouse(User $admin, string $code): int

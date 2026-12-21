@@ -18,9 +18,12 @@ let defaultWarehouseId: string | null = null;
 async function resolveDefaultWarehouse(): Promise<string> {
   if (defaultWarehouseId) return defaultWarehouseId;
   const { items } = await http.listWarehouses({ pageSize: 100 });
-  const fallback = items.find((w) => w.isDefault) ?? items.find((w) => w.isActive) ?? items[0];
+  // Only an ACTIVE warehouse can hold sellable stock (§21): the backend refuses
+  // adjustments into a deactivated warehouse, so targeting one would only
+  // produce a rejected write instead of a restock.
+  const fallback = items.find((w) => w.isDefault && w.isActive) ?? items.find((w) => w.isActive);
   if (!fallback) {
-    throw new ApiError(409, 'WAREHOUSE_NOT_FOUND', 'Create a warehouse before adjusting stock.');
+    throw new ApiError(409, 'WAREHOUSE_NOT_FOUND', 'Create an active warehouse before adjusting stock.');
   }
   defaultWarehouseId = fallback.id;
   return defaultWarehouseId;

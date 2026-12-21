@@ -149,7 +149,12 @@ services:
     # One worker is the tuned default for 4 vCPU; for sustained job volume
     # scale with `docker compose ... up -d --scale queue=2` (second worker fits
     # the 6 GB budget — each is capped at 512M above).
-    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--backoff=30", "--sleep=1", "--memory=256", "--max-time=3600"]
+    # --queue lists EVERY queue the application dispatches to: `default`
+    # (expiry sweeps), `finance` (journal postings + receivable integrations),
+    # `imports` (product/price/inventory imports) and `notifications` (outbox
+    # delivery). Without it the worker consumes `default` only and the other
+    # queues grow without bound — imports would never run.
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--backoff=30", "--sleep=1", "--memory=256", "--max-time=3600", "--queue=default,finance,imports,notifications"]
     env_file:
       - ./deploy/server.prod.env
     environment: *laravel-env

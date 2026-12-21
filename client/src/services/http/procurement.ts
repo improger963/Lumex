@@ -316,6 +316,8 @@ export interface BackendGoodsReceiptItem {
   purchaseOrderItemId: string;
   sellableType: 'product' | 'variant';
   sellableId: string;
+  /** the product the purchase-order line belongs to (variant lines included) */
+  productId?: string | null;
   sku: string | null;
   qtyReceived: number;
   qtyAccepted: number;

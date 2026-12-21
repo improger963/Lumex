@@ -185,11 +185,14 @@ class AdminCustomerCrmController extends Controller
 
     public function assignTag(Request $request, int $customer, int $tag): JsonResponse
     {
-        $this->authorize('update', CustomerTag::class);
         $this->assertCustomer($customer);
 
         /** @var CustomerTag $tagModel */
         $tagModel = CustomerTag::query()->findOrFail($tag);
+        // The row decides the ability (a system tag needs `customers.manage`),
+        // so the tag instance is what gets authorised — a class name would be
+        // dropped by the gate and the policy would never see the row.
+        $this->authorize('update', $tagModel);
 
         $tagModel->customers()->syncWithoutDetaching([
             $customer => ['assigned_by' => $request->user()->id, 'assigned_at' => now()],
@@ -200,10 +203,13 @@ class AdminCustomerCrmController extends Controller
 
     public function detachTag(Request $request, int $customer, int $tag): JsonResponse
     {
-        $this->authorize('update', CustomerTag::class);
         $this->assertCustomer($customer);
 
-        CustomerTag::query()->findOrFail($tag)->customers()->detach($customer);
+        /** @var CustomerTag $tagModel */
+        $tagModel = CustomerTag::query()->findOrFail($tag);
+        $this->authorize('update', $tagModel);
+
+        $tagModel->customers()->detach($customer);
 
         return response()->json(null, 204);
     }
@@ -335,7 +341,6 @@ class AdminCustomerCrmController extends Controller
 
     public function updateProfile(Request $request, int $customer): JsonResponse
     {
-        $this->authorize('update', CustomerNote::class);
         $this->assertCustomer($customer);
 
         $data = $request->validate([
@@ -348,7 +353,12 @@ class AdminCustomerCrmController extends Controller
 
         /** @var CustomerProfile $profile */
         $profile = CustomerProfile::query()->firstOrNew(['user_id' => $customer]);
-        $profile->fill(array_filter($data, fn ($v) => $v !== null, ARRAY_FILTER_USE_BOTH));
+        $this->authorize('update', $profile);
+
+        // Every key the caller sent is written, including an explicit null: the
+        // classification card clears a field by sending null, and dropping it
+        // here reported success while the old value stayed in the database.
+        $profile->fill($data);
         if (! $profile->exists) {
             $profile->preferences = [];
         }

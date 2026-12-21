@@ -14,6 +14,8 @@ import type {
   ProductOperationRequest,
   ProductOperationResult,
   ProductPayload,
+  ProductVariant,
+  ProductVariantPayload,
   PublicProduct,
   SearchSuggestions,
 } from '../types';
@@ -162,6 +164,40 @@ export const catalogTransport = {
     preview = true,
   ): Promise<ProductOperationResult[]> {
     return catalog.adminRunProductOperation(request, preview);
+  },
+
+  // ---- Variants (§11) ------------------------------------------------------
+  // The existing ProductVariant architecture: one sellable identity per
+  // attribute combination, priced as a delta off the product's base price.
+
+  adminGetVariants(productId: string): Promise<ProductVariant[]> {
+    return catalog.adminFetchVariants(productId);
+  },
+
+  adminCreateVariant(
+    productId: string,
+    payload: ProductVariantPayload,
+    basePrice: number,
+  ): Promise<ProductVariant> {
+    return catalog.adminCreateVariant(productId, payload, basePrice);
+  },
+
+  adminUpdateVariant(
+    productId: string,
+    variantId: string,
+    payload: ProductVariantPayload,
+    basePrice: number,
+  ): Promise<ProductVariant> {
+    return catalog.adminUpdateVariant(productId, variantId, payload, basePrice);
+  },
+
+  async adminDeleteVariant(productId: string, variantId: string): Promise<void> {
+    await catalog.adminDeleteVariant(productId, variantId);
+  },
+
+  /** Persist one variant's image selection as tagged media records. */
+  adminSaveVariantImages(productId: string, variantId: string, desired: string[]): Promise<string[]> {
+    return catalog.syncVariantImages(productId, variantId, desired);
   },
 
   /**

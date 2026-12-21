@@ -17,11 +17,10 @@ import {
   ArrowLeft,
   Calculator,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   ExternalLink,
   Lock,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -50,6 +49,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import {
   Dialog,
   DialogBody,
@@ -87,9 +87,11 @@ import { cn, formatAmd, formatDateTime, getLocalized, slugify } from '../../lib/
 import {
   productEditorSchema,
   productDraftSchema,
+  productVariantSchema,
   stockAdjustmentSchema,
   type ProductFormValues,
   type StockAdjustmentFormValues,
+  type ProductVariantFormValues,
 } from '../../lib/validation';
 import { api } from '../../services/apiClient';
 import type { BackendInventoryPicture } from '../../services/http/inventory';
@@ -98,6 +100,8 @@ import {
   type Locale,
   type ProductPayload,
   type ProductOperationRequest,
+  type ProductVariant,
+  type ProductVariantPayload,
 } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -117,6 +121,48 @@ function optionalIntInput(value: unknown): number | undefined {
 }
 
 type SaveIntent = 'save' | 'draft' | 'publish' | 'another' | 'preview';
+
+/** The editor's seven sections; exactly one is mounted at a time. */
+type EditorTab = 'general' | 'images' | 'specs' | 'variants' | 'pricing' | 'stock' | 'seo';
+
+const EDITOR_TABS: ReadonlyArray<{ value: EditorTab; labelKey: string }> = [
+  { value: 'general', labelKey: 'admin.products.form.mainInfo' },
+  { value: 'images', labelKey: 'admin.products.form.imagesTitle' },
+  { value: 'specs', labelKey: 'admin.products.form.specsTitle' },
+  { value: 'variants', labelKey: 'adminExtra.variantsTitle' },
+  { value: 'pricing', labelKey: 'admin.products.form.pricingTitle' },
+  { value: 'stock', labelKey: 'admin.products.form.stockTitle' },
+  { value: 'seo', labelKey: 'admin.products.form.seoTitle' },
+];
+
+/** Which tab owns a form field path — validation failures focus the field's tab. */
+const FIELD_TABS: ReadonlyArray<[pattern: RegExp, tab: EditorTab]> = [
+  [/^attributes\./, 'specs'],
+  [/^seo\./, 'seo'],
+  [/^images$/, 'images'],
+  [/^(cost|markupPercent|originalPrice)$/, 'pricing'],
+];
+
+function tabForFieldPath(path: string): EditorTab {
+  return FIELD_TABS.find(([pattern]) => pattern.test(path))?.[1] ?? 'general';
+}
+
+/**
+ * Server-validation keys that map to a form field. Fields on other tabs are
+ * unmounted, so this set gates error projection without DOM queries.
+ */
+const KNOWN_PRODUCT_FIELDS = new Set([
+  'slug', 'name', 'description', 'cost', 'markupPercent', 'originalPrice',
+  'categoryId', 'brandId', 'images', 'sku', 'barcode', 'availabilityType',
+  'pickupReady', 'leadTimeDays', 'handlingDays', 'seo',
+]);
+
+/** An empty variant cost input clears the recorded acquisition cost (the server reads null as "clear"). */
+function variantCostInput(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
 
 function adjustmentReasonKey(reason: StockAdjustmentFormValues['reason']): string {
   switch (reason) {
@@ -271,7 +317,7 @@ export function ProductFormPage() {
   const deleteMutation = useAdminDeleteProduct();
 
   const [slugManual, setSlugManual] = useState(isEdit);
-  const [seoOpen, setSeoOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<EditorTab>('general');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [forceReload, setForceReload] = useState(false);
@@ -305,6 +351,35 @@ export function ProductFormPage() {
     resolver: zodResolver(stockAdjustmentSchema),
     defaultValues: { delta: 1, reason: 'restock', note: '', variantId: '' },
   });
+
+  const [variantDialogOpen, setVariantDialogOpen] = useState(false);
+  const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null);
+  const [variantDeleteTarget, setVariantDeleteTarget] = useState<ProductVariant | null>(null);
+  const [variantSaving, setVariantSaving] = useState(false);
+  const [variantDeleting, setVariantDeleting] = useState(false);
+  const variantForm = useForm<ProductVariantFormValues>({
+    resolver: zodResolver(productVariantSchema),
+    defaultValues: { sku: '', color: '', finish: '', size: '', price: 0, cost: null, isActive: true, images: [] },
+  });
+  const variantActive = variantForm.watch('isActive');
+  const variantImages = variantForm.watch('images');
+  // The variant endpoint owns the full admin identity (SKU, combination,
+  // active state, cost, images); stock still comes from the availability
+  // engine on the product projection, so the list merges the two by id.
+  const baseVariantPrice = productData?.price ?? 0;
+  const variantsQuery = useQuery({
+    queryKey: queryKeys.admin.variants(id ?? ''),
+    queryFn: () => api.adminGetVariants(id!),
+    enabled: Boolean(id) && activeTab === 'variants',
+    staleTime: 15_000,
+  });
+  const variantStockMap = useMemo(() => {
+    const map = new Map<string, number>();
+    productVariants.forEach((variant) => {
+      if (typeof variant.stock === 'number') map.set(variant.id, variant.stock);
+    });
+    return map;
+  }, [productVariants]);
 
   const form = useForm<ProductFormValues>({
     resolver: (values, context, options) => {
@@ -356,6 +431,28 @@ export function ProductFormPage() {
     setAttributeErrors({});
     form.clearErrors('categoryId');
   }, [categoryId, form]);
+
+  // A category change retires the attribute values the new category does not
+  // define while keeping every compatible one. The flag is armed only by an
+  // explicit user change (the select or the quick-create dialog), never by
+  // hydrating an existing product, so legacy values survive until a change.
+  const specPrunePending = useRef(false);
+  useEffect(() => {
+    if (!specPrunePending.current) return;
+    if (!categoryId || !categoryAttributesQuery.isSuccess || categoryAttributesQuery.isFetching) return;
+    const validCodes = new Set(definitions.map((definition) => definition.code));
+    const current = form.getValues('attributes') ?? {};
+    const kept = Object.fromEntries(
+      Object.entries(current).filter(([code]) => validCodes.has(code)),
+    );
+    const removedCount = Object.keys(current).length - Object.keys(kept).length;
+    specPrunePending.current = false;
+    if (removedCount > 0) {
+      setValue('attributes', kept, { shouldDirty: true });
+      setAttributeErrors({});
+      toast.info(t('productEditor.specsPruned', { count: removedCount }));
+    }
+  }, [categoryId, categoryAttributesQuery.isSuccess, categoryAttributesQuery.isFetching, definitions, form, setValue, t]);
 
   // Live SEO lengths drive the guidance warnings below; the runtime engine
   // truncates at the same limits, so an over-long field is a preview of the
@@ -472,12 +569,17 @@ export function ProductFormPage() {
     if (!focusDiscount || discountScrolledRef.current) return;
     if (isEdit && !productQuery.data) return;
     const timer = window.setTimeout(() => {
-      const el = discountSectionRef.current;
-      if (!el) return;
+      // The promotion summary lives on the pricing tab; activate it first so
+      // the section exists before the scroll targets it.
+      setActiveTab('pricing');
       discountScrolledRef.current = true;
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const targetInput = el.querySelector<HTMLElement>('a, button');
-      targetInput?.focus({ preventScroll: true });
+      window.setTimeout(() => {
+        const el = discountSectionRef.current;
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const targetInput = el.querySelector<HTMLElement>('a, button');
+        targetInput?.focus({ preventScroll: true });
+      }, 0);
     }, 150);
     return () => window.clearTimeout(timer);
   }, [focusDiscount, isEdit, productQuery.data]);
@@ -627,8 +729,11 @@ export function ProductFormPage() {
   };
 
   const focusInvalidFields = (paths: string[]) => {
+    // Fields live on different tabs and only the active tab is mounted, so
+    // reveal the first offending field's tab before querying the DOM.
+    const nextTab = paths.map(tabForFieldPath).find((tab) => tab !== 'general') ?? 'general';
+    setActiveTab(nextTab);
     setAdvancedOpen(true);
-    setSeoOpen(true);
     setDeliveryOpen(true);
     window.setTimeout(() => {
       const fields = Array.from(document.querySelectorAll<HTMLElement>('#product-form input, #product-form select, #product-form textarea, #sec-images button'));
@@ -769,8 +874,10 @@ export function ProductFormPage() {
         reset(canSeeCost ? EMPTY_DEFAULTS : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 });
         setSlugManual(false);
         setAdvancedOpen(false);
-        setSavedBypass(false);
+        // Keep the save bypass armed through the navigation so the freshly
+        // reset form is not flagged as "unsaved changes" by the blocker.
         navigate('/admin/products/new');
+        setSavedBypass(false);
         void suggestSku();
       } else if (intent === 'preview') {
         navigate(`/product/${saved.slug}?preview=1`);
@@ -811,13 +918,12 @@ export function ProductFormPage() {
         }
         if (err.code === 'VALIDATION_ERROR' && err.details?.errors && typeof err.details.errors === 'object') {
           const paths: string[] = [];
-          const fields = Array.from(document.querySelectorAll<HTMLElement>('#product-form [name]'));
           for (const key of Object.keys(err.details.errors)) {
             const field = key === 'price' ? 'originalPrice' : key === 'costPrice' ? 'cost' : key;
             if (field.startsWith('attributes.')) {
               setAttributeErrors((previous) => ({ ...previous, [field.slice('attributes.'.length)]: 'productEditor.invalidValue' }));
               paths.push(field);
-            } else if (fields.some((element) => element.getAttribute('name') === field)) {
+            } else if (KNOWN_PRODUCT_FIELDS.has(field.split('.')[0])) {
               setError(field as keyof ProductFormValues, { message: 'productEditor.invalidValue' });
               paths.push(field);
             }
@@ -969,6 +1075,92 @@ export function ProductFormPage() {
     }
   };
 
+  // --- Variant management (the existing ProductVariant architecture) --------
+
+  const openVariantCreate = () => {
+    setEditingVariant(null);
+    variantForm.reset({
+      sku: '',
+      color: '',
+      finish: '',
+      size: '',
+      price: baseVariantPrice,
+      cost: null,
+      isActive: true,
+      images: [],
+    });
+    setVariantDialogOpen(true);
+  };
+
+  const openVariantEdit = (variant: ProductVariant) => {
+    setEditingVariant(variant);
+    const combination = variant.combination ?? {};
+    variantForm.reset({
+      sku: variant.sku ?? '',
+      color: typeof combination.color === 'string' ? combination.color : '',
+      finish: typeof combination.finish === 'string' ? combination.finish : '',
+      size: typeof combination.size === 'string' ? combination.size : '',
+      price: baseVariantPrice + (variant.priceDelta ?? 0),
+      cost: typeof variant.cost === 'number' ? variant.cost : null,
+      isActive: variant.isActive !== false,
+      images: variant.images ?? [],
+    });
+    setVariantDialogOpen(true);
+  };
+
+  const saveVariantDialog = async (values: ProductVariantFormValues) => {
+    if (!id) return;
+    setVariantSaving(true);
+    try {
+      const combination: Record<string, string> = {};
+      if (values.color) combination.color = values.color;
+      if (values.finish) combination.finish = values.finish;
+      if (values.size) combination.size = values.size;
+      const payload: ProductVariantPayload = {
+        sku: values.sku.trim(),
+        combination,
+        price: values.price,
+        cost: values.cost,
+        isActive: values.isActive,
+      };
+      const variantId = editingVariant
+        ? editingVariant.id
+        : (await api.adminCreateVariant(id, payload, baseVariantPrice)).id;
+      if (editingVariant) await api.adminUpdateVariant(id, editingVariant.id, payload, baseVariantPrice);
+      // Variant media sync only ever touches rows tagged with this variant.
+      await api.adminSaveVariantImages(id, variantId, values.images);
+      toast.success(t('adminExtra.variantSavedToast'));
+      setVariantDialogOpen(false);
+      setEditingVariant(null);
+      await Promise.allSettled([variantsQuery.refetch(), productQuery.refetch()]);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'SKU_TAKEN') {
+        variantForm.setError('sku', { message: 'admin.products.errors.skuTaken' });
+      } else if (err instanceof ApiError && err.code === 'DUPLICATE_VARIANT') {
+        toast.error(t('adminExtra.duplicateVariant'));
+      } else {
+        toast.error(t('common.error'));
+      }
+    } finally {
+      setVariantSaving(false);
+    }
+  };
+
+  const handleVariantDelete = async () => {
+    if (!id || !variantDeleteTarget) return;
+    setVariantDeleting(true);
+    try {
+      await api.adminDeleteVariant(id, variantDeleteTarget.id);
+      toast.success(t('adminExtra.variantDeletedToast'));
+      setVariantDeleteTarget(null);
+      await Promise.allSettled([variantsQuery.refetch(), productQuery.refetch()]);
+    } catch {
+      toast.error(t('common.error'));
+    } finally {
+      setVariantDeleting(false);
+    }
+  };
+
   if (isEdit && productQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -1076,32 +1268,18 @@ export function ProductFormPage() {
             </PresenceFade>
           </div>
         </PresenceFade>
-        <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
-          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.mainInfo')}
-          </a>
-          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.imagesTitle')}
-          </a>
-          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.identityTitle')}
-          </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.specsTitle')}
-          </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('adminExtra.variantsTitle')}
-          </a>
-          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.pricingTitle')}
-          </a>
-          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
-            {t('admin.products.form.stockTitle')}
-          </a>
-        </nav>
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as EditorTab)}>
+          <TabsList aria-label={t('adminWorkspace.editorSections')} className="w-full max-w-full overflow-x-auto sm:w-fit">
+            {EDITOR_TABS.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="min-h-11">
+                {t(tab.labelKey)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-5">
+        <div className="space-y-5 pt-5">
+          {activeTab === 'general' && (
             <Card id="sec-main" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1199,7 +1377,9 @@ export function ProductFormPage() {
                 </p>
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'images' && (
             <Card id="sec-images" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1218,12 +1398,44 @@ export function ProductFormPage() {
                 />
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'general' && (
             <Card id="sec-identity" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>{t('admin.products.form.identityTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
+                <FieldWrapper
+                  htmlFor="product-category"
+                  label={t('admin.products.form.category')}
+                  error={
+                    errors.categoryId?.message ? t(errors.categoryId.message) : undefined
+                  }
+                  required
+                >
+                  <select
+                    id="product-category"
+                    {...register('categoryId', {
+                      // An explicit category change retires attribute values the
+                      // new category does not define (see the prune effect).
+                      onChange: () => {
+                        specPrunePending.current = true;
+                      },
+                    })}
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+                  >
+                    <option value="">{t('admin.products.filters.category')}</option>
+                    {orderedCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </FieldWrapper>
+
+                <Button type="button" variant="secondary" size="sm" onClick={() => setCategoryOpen(true)}>{t('adminV7.addCategory')}</Button>
+
                 <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined}>
                   <select id="product-brand" {...register('brandId')} className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink">
                     <option value="">{t('admin.products.filters.brand')}</option>
@@ -1257,7 +1469,9 @@ export function ProductFormPage() {
                 </FieldWrapper>
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'specs' && (
             <Card id="sec-specs" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1308,32 +1522,91 @@ export function ProductFormPage() {
                 )}
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'variants' && (
             <Card id="sec-variants" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle>
-                  {t('adminExtra.variantsTitle')}
-                </CardTitle>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>{t('adminExtra.variantsTitle')}</CardTitle>
+                  {isEdit && (
+                    <Button type="button" variant="secondary" size="sm" onClick={openVariantCreate}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>{t('adminExtra.addVariant')}</span>
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="space-y-3 pt-5">
-                <p className="text-caption text-ink-muted">{t('adminExtra.variantsReadOnlyHint')}</p>
-                {productVariants.length === 0 ? (
+                {!isEdit ? (
+                  <p className="text-caption text-ink-muted">{t('adminExtra.variantsSaveFirstHint')}</p>
+                ) : variantsQuery.isLoading ? (
+                  <Skeleton className="h-24 w-full" />
+                ) : variantsQuery.isError ? (
+                  <div role="alert" className="space-y-3">
+                    <p className="text-small text-ink-muted">{t('common.error')}</p>
+                    <Button type="button" variant="secondary" onClick={() => void variantsQuery.refetch()}>
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                ) : (variantsQuery.data ?? []).length === 0 ? (
                   <p className="text-small text-ink-muted">{t('adminExtra.noVariants')}</p>
                 ) : (
                   <ul className="space-y-2">
-                    {productVariants.map((variant) => {
-                      const variantAvailable = variantPictureMap.get(variant.id)?.totals.available;
+                    {(variantsQuery.data ?? []).map((variant) => {
+                      const variantPrice = baseVariantPrice + (variant.priceDelta ?? 0);
+                      const variantAvailable = variantStockMap.get(variant.id);
                       return (
                         <li
                           key={variant.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted/50 px-3 py-2 text-small"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/50 px-3 py-2 text-small"
                         >
-                          <span className="min-w-0 break-words font-medium text-ink">
-                            {getLocalized(variant.label, lang) || variant.id}
-                          </span>
-                          <span className="font-sans text-caption text-ink-muted tabular-nums">
-                            {t('adminExtra.inventoryAvailable')}: {typeof variantAvailable === 'number' ? variantAvailable : '—'}
-                          </span>
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-2 break-words font-medium text-ink">
+                              <span>{getLocalized(variant.label, lang) || variant.sku || variant.id}</span>
+                              {variant.isActive === false && (
+                                <Badge variant="secondary" className="text-micro">{t('adminExtra.variantInactiveBadge')}</Badge>
+                              )}
+                            </p>
+                            <p className="font-mono text-caption text-ink-muted">{variant.sku ?? '—'}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-muted">
+                            <span className="font-sans tabular-nums">{formatAmd(variantPrice)}</span>
+                            {canSeeCost && (
+                              <span className="tabular-nums">
+                                {t('admin.products.pricing.cost')}: {typeof variant.cost === 'number' ? formatAmd(variant.cost) : '—'}
+                              </span>
+                            )}
+                            <span>
+                              {t('adminExtra.inventoryAvailable')}: {typeof variantAvailable === 'number' ? variantAvailable : '—'}
+                            </span>
+                            <span>
+                              {t('adminExtra.variantImages')}: {variant.images?.length ?? 0}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t('admin.common.edit')}
+                              title={t('admin.common.edit')}
+                              onClick={() => openVariantEdit(variant)}
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t('admin.common.delete')}
+                              title={t('admin.common.delete')}
+                              className="text-lumex-error-text hover:bg-status-danger/10"
+                              onClick={() => setVariantDeleteTarget(variant)}
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
                         </li>
                       );
                     })}
@@ -1341,28 +1614,16 @@ export function ProductFormPage() {
                 )}
               </CardContent>
             </Card>
+          )}
 
-            <Card className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
-              <CardHeader>
-                <button
-                  type="button"
-                  onClick={() => setSeoOpen((v) => !v)}
-                  aria-expanded={seoOpen}
-                  aria-controls="product-seo-fields"
-                  className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
-                >
-                  <CardTitle>
-                    {t('admin.products.form.seoTitle')}
-                  </CardTitle>
-                  {seoOpen ? (
-                    <ChevronUp className="size-4 text-ink-muted" />
-                  ) : (
-                    <ChevronDown className="size-4 text-ink-muted" />
-                  )}
-                </button>
+          {activeTab === 'seo' && (
+            <Card id="sec-seo" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle>
+                  {t('admin.products.form.seoTitle')}
+                </CardTitle>
               </CardHeader>
-              <CollapseRegion id="product-seo-fields" open={seoOpen} keepMounted>
-                <CardContent className="space-y-4 border-t border-border-subtle pt-5">
+              <CardContent className="space-y-4 pt-5">
                   <BilingualInput
                     idPrefix="seo-title"
                     labelHy={t('admin.products.form.metaTitleHy')}
@@ -1409,12 +1670,11 @@ export function ProductFormPage() {
                       </span>
                     </p>
                   )}
-                </CardContent>
-              </CollapseRegion>
+              </CardContent>
             </Card>
-          </div>
+          )}
 
-          <div className="min-w-0 space-y-5">
+          {activeTab === 'pricing' && (
             <Card id="sec-pricing" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1462,30 +1722,6 @@ export function ProductFormPage() {
                     </Button>
                   )}
                 </div>
-
-                <FieldWrapper
-                  htmlFor="product-category"
-                  label={t('admin.products.form.category')}
-                  error={
-                    errors.categoryId?.message ? t(errors.categoryId.message) : undefined
-                  }
-                  required
-                >
-                  <select
-                    id="product-category"
-                    {...register('categoryId')}
-                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
-                  >
-                    <option value="">{t('admin.products.filters.category')}</option>
-                    {orderedCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </FieldWrapper>
-
-                <Button type="button" variant="secondary" size="sm" onClick={() => setCategoryOpen(true)}>{t('adminV7.addCategory')}</Button>
 
                 <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-4">
                   <p className="text-small font-semibold text-ink">
@@ -1905,7 +2141,9 @@ export function ProductFormPage() {
                 </div>
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'stock' && (
             <Card id="sec-stock" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1983,7 +2221,9 @@ export function ProductFormPage() {
                 </div>
               </CardContent>
             </Card>
+          )}
 
+          {activeTab === 'general' && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -2109,7 +2349,7 @@ export function ProductFormPage() {
                 </details>
               </CardContent>
             </Card>
-          </div>
+          )}
         </div>
 
         <StickySaveBar
@@ -2189,7 +2429,16 @@ export function ProductFormPage() {
           }}
         />
       </form>
-      {categoryOpen && <QuickCategoryDialog onClose={() => setCategoryOpen(false)} onCreated={(categoryId) => setValue('categoryId', categoryId, { shouldDirty: true, shouldValidate: true })} />}
+      {categoryOpen && (
+        <QuickCategoryDialog
+          onClose={() => setCategoryOpen(false)}
+          onCreated={(categoryId) => {
+            // A user-driven category change may retire stale spec values.
+            specPrunePending.current = true;
+            setValue('categoryId', categoryId, { shouldDirty: true, shouldValidate: true });
+          }}
+        />
+      )}
       {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => setOperationRequest(null)} />}
       {adjustOpen && !discardAdjust && (
         <Dialog
@@ -2400,6 +2649,160 @@ export function ProductFormPage() {
           setAdjustOpen(false);
           adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
         }}
+      />
+      {variantDialogOpen && (
+        <Dialog
+          open={variantDialogOpen}
+          onOpenChange={(open) => {
+            if (!open && !variantSaving) {
+              setVariantDialogOpen(false);
+              setEditingVariant(null);
+            }
+          }}
+        >
+          <DialogContent width="3xl" className="lumex-admin-surface" showCloseButton={!variantSaving}>
+            <form
+              noValidate
+              onSubmit={variantForm.handleSubmit(saveVariantDialog)}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {editingVariant
+                    ? t('adminExtra.variantEditTitle')
+                    : t('adminExtra.variantCreateTitle')}
+                </DialogTitle>
+              </DialogHeader>
+              <DialogBody className="flex flex-col gap-4 pt-0">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FieldWrapper
+                    htmlFor="variant-sku"
+                    label={t('admin.products.form.sku')}
+                    required
+                    error={
+                      variantForm.formState.errors.sku?.message
+                        ? t(variantForm.formState.errors.sku.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="variant-sku"
+                      type="text"
+                      autoComplete="off"
+                      maxLength={90}
+                      className="font-mono"
+                      aria-invalid={Boolean(variantForm.formState.errors.sku)}
+                      {...variantForm.register('sku')}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper
+                    htmlFor="variant-price"
+                    label={t('adminExtra.variantPrice')}
+                    required
+                    hint={`${t('adminExtra.variantBasePrice')}: ${formatAmd(baseVariantPrice)}`}
+                    error={
+                      variantForm.formState.errors.price?.message
+                        ? t(variantForm.formState.errors.price.message)
+                        : undefined
+                    }
+                  >
+                    <div className="relative">
+                      <Input
+                        id="variant-price"
+                        type="number"
+                        min={0}
+                        step={10}
+                        inputMode="numeric"
+                        className="pe-9"
+                        aria-invalid={Boolean(variantForm.formState.errors.price)}
+                        {...variantForm.register('price', { valueAsNumber: true })}
+                      />
+                      <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-caption text-ink-muted">֏</span>
+                    </div>
+                  </FieldWrapper>
+                  <FieldWrapper htmlFor="variant-color" label={t('adminExtra.variantColor')}>
+                    <Input id="variant-color" type="text" maxLength={80} {...variantForm.register('color')} />
+                  </FieldWrapper>
+                  <FieldWrapper htmlFor="variant-finish" label={t('adminExtra.variantFinish')}>
+                    <Input id="variant-finish" type="text" maxLength={80} {...variantForm.register('finish')} />
+                  </FieldWrapper>
+                  <FieldWrapper htmlFor="variant-size" label={t('adminExtra.variantSize')}>
+                    <Input id="variant-size" type="text" maxLength={80} {...variantForm.register('size')} />
+                  </FieldWrapper>
+                  {canSeeCost && (
+                    <FieldWrapper
+                      htmlFor="variant-cost"
+                      label={t('admin.products.pricing.cost')}
+                      hint={t('adminExtra.variantCostHint')}
+                      error={
+                        variantForm.formState.errors.cost?.message
+                          ? t(variantForm.formState.errors.cost.message)
+                          : undefined
+                      }
+                    >
+                      <Input
+                        id="variant-cost"
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        aria-invalid={Boolean(variantForm.formState.errors.cost)}
+                        {...variantForm.register('cost', { setValueAs: variantCostInput })}
+                      />
+                    </FieldWrapper>
+                  )}
+                </div>
+                <div className="flex items-start justify-between gap-4 rounded-control border border-border-subtle bg-surface-muted/50 p-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="variant-active" className="text-small font-medium text-ink">
+                      {t('admin.products.form.statusLabel')}
+                    </Label>
+                    <p className="text-caption text-ink-muted">{t('admin.products.form.statusHint')}</p>
+                  </div>
+                  <Switch
+                    id="variant-active"
+                    checked={Boolean(variantActive)}
+                    onCheckedChange={(checked) => variantForm.setValue('isActive', Boolean(checked))}
+                  />
+                </div>
+                <FieldWrapper htmlFor="variant-images" label={t('adminExtra.variantImages')}>
+                  <ImageUploader
+                    images={variantImages ?? []}
+                    onChange={(next) => variantForm.setValue('images', next)}
+                    maxImages={6}
+                  />
+                </FieldWrapper>
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={variantSaving}
+                  onClick={() => {
+                    setVariantDialogOpen(false);
+                    setEditingVariant(null);
+                  }}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button type="submit" loading={variantSaving} disabled={variantSaving}>
+                  <span>{t('admin.common.save')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+      <ConfirmDialog
+        open={Boolean(variantDeleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !variantDeleting) setVariantDeleteTarget(null);
+        }}
+        title={t('adminExtra.variantDeleteTitle')}
+        description={t('adminExtra.variantDeleteDesc')}
+        variant="destructive"
+        loading={variantDeleting}
+        onConfirm={() => void handleVariantDelete()}
       />
     </AdminPage>
   );

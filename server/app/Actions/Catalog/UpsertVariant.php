@@ -47,6 +47,16 @@ final class UpsertVariant
             }
 
             $combination = $this->combination($input);
+            // A partial update that omits every combination axis must preserve
+            // the recorded combination instead of resetting it to the bare
+            // 'default' key, which would silently disable duplicate refusal.
+            if ($combination === [] && $variant !== null
+                && ! array_key_exists('combination', $input)
+                && ! array_key_exists('color', $input)
+                && ! array_key_exists('finish', $input)
+                && ! array_key_exists('size', $input)) {
+                $combination = (array) ($variant->combination ?? []);
+            }
             $comboKey = $this->comboKey($combination);
 
             $clash = ProductVariant::query()
@@ -65,10 +75,17 @@ final class UpsertVariant
                 'combination' => $combination,
                 'finish' => $input['finish'] ?? $combination['finish'] ?? $variant?->finish,
                 'size' => $input['size'] ?? $combination['size'] ?? $variant?->size,
-                'price_delta_minor' => $this->toMinor($input['priceDelta'] ?? 0) ?? 0,
                 'is_active' => (bool) ($input['isActive'] ?? $variant?->is_active ?? true),
                 'sort_order' => (int) ($input['order'] ?? $variant?->sort_order ?? 0),
             ];
+            // A partial update that omits the price delta preserves the recorded
+            // one; a create without a delta starts at zero.
+            $deltaMinor = $this->toMinor($input['priceDelta'] ?? null);
+            if ($isCreate) {
+                $attrs['price_delta_minor'] = $deltaMinor ?? 0;
+            } elseif ($deltaMinor !== null) {
+                $attrs['price_delta_minor'] = $deltaMinor;
+            }
             if (array_key_exists('colorHex', $input)) {
                 $attrs['color_hex'] = $input['colorHex'] !== null && $input['colorHex'] !== ''
                     ? ltrim((string) $input['colorHex'], '#')
@@ -76,6 +93,11 @@ final class UpsertVariant
             }
             if (array_key_exists('dimensions', $input)) {
                 $attrs['dimensions'] = $input['dimensions'];
+            }
+            // Per-variant purchase cost (acquisition data, admin-only): an
+            // explicit null clears the recorded cost, an absent key preserves it.
+            if (array_key_exists('cost', $input)) {
+                $attrs['cost_minor'] = $this->toMinor($input['cost']);
             }
 
             if ($isCreate) {

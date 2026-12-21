@@ -6,7 +6,7 @@
 // every method now delegates to its HTTP transport, which accepts the same
 // shapes.
 
-import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OperationInput, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, PromoRulePayload, StockMovementReason, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
+import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OperationInput, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StockMovementReason, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
 
 export type AdminAdjustOrderPromiseArgs = [
   id: string,
@@ -90,6 +90,34 @@ export type AdminCreateCouponArgs = [
 
 export type AdminCreateProductArgs = [
   payload: ProductPayload,
+];
+
+export type AdminGetVariantsArgs = [
+  productId: string,
+];
+
+export type AdminCreateVariantArgs = [
+  productId: string,
+  payload: ProductVariantPayload,
+  basePrice: number,
+];
+
+export type AdminUpdateVariantArgs = [
+  productId: string,
+  variantId: string,
+  payload: ProductVariantPayload,
+  basePrice: number,
+];
+
+export type AdminDeleteVariantArgs = [
+  productId: string,
+  variantId: string,
+];
+
+export type AdminSaveVariantImagesArgs = [
+  productId: string,
+  variantId: string,
+  images: string[],
 ];
 
 export type AdminCreatePromoRuleArgs = [

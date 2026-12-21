@@ -34,9 +34,12 @@ final class AdminProductVariantController extends Controller
         $this->authorize('view', $product);
 
         $variants = $product->variants()->orderBy('sort_order')->orderBy('id')->get();
+        // Same gating as the product projection: the per-variant purchase cost
+        // appears only for actors holding products.costPrice.
+        $admin = $request->user()->canPermission('products.costPrice');
 
         return response()->json([
-            'items' => $variants->map(fn (ProductVariant $v) => ProductVariantResource::make($v)->resolve($request))->all(),
+            'items' => $variants->map(fn (ProductVariant $v) => ProductVariantResource::make($v, $admin)->resolve($request))->all(),
         ]);
     }
 
@@ -48,7 +51,10 @@ final class AdminProductVariantController extends Controller
 
         $variant = $this->upsert->handle($actor, $product, null, $request->validated());
 
-        return response()->json(ProductVariantResource::make($variant)->resolve($request), 201);
+        return response()->json(
+            ProductVariantResource::make($variant, $actor->canPermission('products.costPrice'))->resolve($request),
+            201,
+        );
     }
 
     public function update(ProductVariantRequest $request, Product $product, ProductVariant $variant): JsonResponse
@@ -59,7 +65,9 @@ final class AdminProductVariantController extends Controller
 
         $updated = $this->upsert->handle($actor, $product, $variant, $request->validated());
 
-        return response()->json(ProductVariantResource::make($updated)->resolve($request));
+        return response()->json(
+            ProductVariantResource::make($updated, $actor->canPermission('products.costPrice'))->resolve($request),
+        );
     }
 
     public function destroy(Request $request, Product $product, ProductVariant $variant): JsonResponse

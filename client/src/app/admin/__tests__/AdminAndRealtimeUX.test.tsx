@@ -260,11 +260,20 @@ function changeEditorField(id: string, value: string) {
   fireEvent.change(field, { target: { value } });
 }
 
+/** The editor mounts exactly one section at a time; tabs carry the same labels. */
+async function openEditorTab(labelKey: string) {
+  const tab = await screen.findByRole('tab', { name: i18n.t(labelKey) });
+  fireEvent.click(tab);
+}
+
 async function fillNewProduct() {
   await waitFor(() => expect((document.getElementById('product-sku') as HTMLInputElement)?.value).toBe('LX-015'));
   changeEditorField('product-name-hy', 'BUG-015 product');
+  await openEditorTab('admin.products.form.pricingTitle');
   changeEditorField('product-original-price', '1200');
+  await openEditorTab('admin.products.form.mainInfo');
   changeEditorField('product-category', 'cat-1');
+  await openEditorTab('admin.products.form.specsTitle');
   await screen.findByLabelText(/Հզորություն|Мощность/);
 }
 
@@ -308,6 +317,7 @@ describe('BUG-015 product editor regressions', () => {
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText(i18n.t('productEditor.requiredAttribute'))).toBeTruthy();
+    await openEditorTab('admin.products.form.mainInfo');
     expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('BUG-015 product');
     expect(create).not.toHaveBeenCalled();
     view.unmount(); view.queryClient.clear();
@@ -323,7 +333,10 @@ describe('BUG-015 product editor regressions', () => {
     else fireEvent.click(screen.getByRole('button', { name: i18n.t(labels[intent]) }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create.mock.calls[0][0]).toMatchObject({ price: 1200, active: intent === 'publish', attributes: intent === 'publish' ? { power: '450' } : {} });
-    if (intent === 'another') await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    if (intent === 'another') {
+      await openEditorTab('admin.products.form.mainInfo');
+      await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    }
     else expect(await screen.findByTestId(intent === 'preview' ? 'saved-preview' : 'saved-products')).toBeTruthy();
     view.unmount(); view.queryClient.clear();
   });
@@ -333,8 +346,10 @@ describe('BUG-015 product editor regressions', () => {
     const create = vi.spyOn(api, 'adminCreateProduct');
     const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, version: 2 });
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    await waitFor(() => expect(document.getElementById('product-name-hy')).toBeTruthy());
     changeEditorField('product-name-hy', 'Changed product');
+    await openEditorTab('admin.products.form.specsTitle');
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
     const labels = { draft: 'adminV7.saveDraft', publish: 'adminV7.savePublish', another: 'adminV7.saveAnother' };
     if (intent === 'save') fireEvent.submit(document.getElementById('product-form')!);
     else fireEvent.click(screen.getByRole('button', { name: i18n.t(labels[intent]) }));
@@ -343,7 +358,10 @@ describe('BUG-015 product editor regressions', () => {
       attributes: { power: 450 }, active: intent !== 'draft', expectedVersion: 1,
     })]);
     expect(create).not.toHaveBeenCalled();
-    if (intent === 'another') await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    if (intent === 'another') {
+      await openEditorTab('admin.products.form.mainInfo');
+      await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    }
     else expect(await screen.findByTestId('saved-products')).toBeTruthy();
     view.unmount(); view.queryClient.clear();
   });
@@ -352,19 +370,23 @@ describe('BUG-015 product editor regressions', () => {
     vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, images: ['/storage/products/kept.webp'], version: 1 });
     const update = vi.spyOn(api, 'adminUpdateProduct').mockRejectedValue(new ApiError(422, 'MISSING_REQUIRED_ATTRIBUTE', 'Server error', { attributeCode: 'power' }));
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    await waitFor(() => expect(document.getElementById('product-name-hy')).toBeTruthy());
     changeEditorField('product-name-hy', 'Preserved product');
+    await openEditorTab('admin.products.form.specsTitle');
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
     await screen.findByText(i18n.t('productEditor.requiredAttribute'));
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('product-attribute-power')));
+    await openEditorTab('admin.products.form.mainInfo');
     expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('Preserved product');
     expect(update.mock.calls[0][1].images).toEqual(['/storage/products/kept.webp']);
+    await openEditorTab('admin.products.form.imagesTitle');
     expect(document.querySelector('img[src="/storage/products/kept.webp"]')).toBeTruthy();
     view.unmount(); view.queryClient.clear();
   });
 
-  it('keeps typed edit values and marks stale attributes incompatible on category changes', async () => {
-    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 1 });
+  it('prunes stale attribute values on category change while preserving compatible ones', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450, voltage: 220 }, version: 1 });
     const voltageDef: CategoryProductAttribute = {
       id: 'attribute-2',
       code: 'voltage',
@@ -378,19 +400,22 @@ describe('BUG-015 product editor regressions', () => {
     vi.mocked(api.adminGetCategoryAttributes).mockImplementation(async (categoryId) => categoryId === 'cat-1' ? [REQUIRED_ATTRIBUTE] : [voltageDef]);
     const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue(ADMIN_PRODUCT);
     const view = renderProductEditor(true);
+    await openEditorTab('admin.products.form.specsTitle');
     await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    await openEditorTab('admin.products.form.mainInfo');
     changeEditorField('product-category', 'cat-2');
+    await openEditorTab('admin.products.form.specsTitle');
     await waitFor(() => expect(document.getElementById('product-attribute-voltage')).toBeTruthy());
-    expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450');
-    expect(screen.getByText(i18n.t('productEditor.incompatibleAttribute'))).toBeTruthy();
+    await waitFor(() => expect(document.getElementById('product-attribute-power')).toBeNull());
+    expect((document.getElementById('product-attribute-voltage') as HTMLInputElement).value).toBe('220');
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.saveDraft') }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { power: 450 }, active: false, categoryId: 'cat-2', expectedVersion: 1 })]);
+    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { voltage: 220 }, active: false, categoryId: 'cat-2', expectedVersion: 1 })]);
     view.unmount(); view.queryClient.clear();
   });
 
   it('removes an incompatible attribute only when explicitly requested', async () => {
-    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 1 });
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { voltage: 220 }, version: 1 });
     const voltageDef: CategoryProductAttribute = {
       id: 'attribute-2',
       code: 'voltage',
@@ -404,14 +429,13 @@ describe('BUG-015 product editor regressions', () => {
     vi.mocked(api.adminGetCategoryAttributes).mockImplementation(async (categoryId) => categoryId === 'cat-1' ? [REQUIRED_ATTRIBUTE] : [voltageDef]);
     const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue(ADMIN_PRODUCT);
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
-    changeEditorField('product-category', 'cat-2');
-    await waitFor(() => expect(document.getElementById('product-attribute-voltage')).toBeTruthy());
+    await openEditorTab('admin.products.form.specsTitle');
+    await screen.findByText(i18n.t('productEditor.incompatibleAttribute'));
     fireEvent.click(screen.getByRole('button', { name: new RegExp(i18n.t('productEditor.removeAttribute'), 'i') }));
-    await waitFor(() => expect(document.getElementById('product-attribute-power')).toBeNull());
+    await waitFor(() => expect(document.getElementById('product-attribute-voltage')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.saveDraft') }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { power: null }, active: false, categoryId: 'cat-2', expectedVersion: 1 })]);
+    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { voltage: null }, active: false, categoryId: 'cat-1', expectedVersion: 1 })]);
     view.unmount(); view.queryClient.clear();
   });
 
@@ -430,9 +454,7 @@ describe('BUG-015 product editor regressions', () => {
       version: 2,
     });
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
-    const availability = document.getElementById('product-availability') as HTMLSelectElement;
-    await waitFor(() => expect(availability.value).toBe('on_order'));
+    await waitFor(() => expect((document.getElementById('product-availability') as HTMLSelectElement)?.value).toBe('on_order'));
     changeEditorField('product-availability', 'in_stock');
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
@@ -452,9 +474,7 @@ describe('BUG-015 product editor regressions', () => {
     });
     const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 2 });
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
-    const availability = document.getElementById('product-availability') as HTMLSelectElement;
-    await waitFor(() => expect(availability.value).toBe('in_stock'));
+    await waitFor(() => expect((document.getElementById('product-availability') as HTMLSelectElement)?.value).toBe('in_stock'));
     changeEditorField('product-availability', '');
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
@@ -475,7 +495,7 @@ describe('BUG-015 product editor regressions', () => {
       productIds: [ADMIN_PRODUCT.id],
     });
     const view = renderProductEditor(true);
-    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    await openEditorTab('admin.products.form.stockTitle');
     await waitFor(() => expect(screen.getByTestId('product-inventory-on-hand').textContent).toBe('12'));
     expect(screen.getByTestId('product-inventory-reserved').textContent).toBe('2');
     expect(screen.getByTestId('product-inventory-available').textContent).toBe('10');
@@ -508,6 +528,7 @@ describe('BUG-015 product editor regressions', () => {
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
     await screen.findByText(i18n.t('productEditor.partialSave'));
     expect(create).toHaveBeenCalledTimes(1);
+    await openEditorTab('admin.products.form.mainInfo');
     expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('BUG-015 product');
     await waitFor(() => expect(draftButton.hasAttribute('disabled')).toBe(false));
     fireEvent.click(draftButton);

@@ -52,7 +52,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
-      <DialogContent width="lg" className="lumex-admin-surface" showCloseButton={!loading}>
+      <DialogContent width="md" className="lumex-admin-surface" showCloseButton={!loading}>
         <DialogHeader>
           <div className="flex items-start gap-3">
             <span

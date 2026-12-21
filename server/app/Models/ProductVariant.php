@@ -20,7 +20,7 @@ class ProductVariant extends Model
 
     protected $fillable = [
         'product_id', 'sku', 'combo_key', 'combination', 'color_hex', 'finish',
-        'size', 'dimensions', 'price_delta_minor', 'is_active', 'sort_order',
+        'size', 'dimensions', 'price_delta_minor', 'cost_minor', 'is_active', 'sort_order',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class ProductVariant extends Model
             'combination' => 'array',
             'dimensions' => 'array',
             'price_delta_minor' => 'integer',
+            'cost_minor' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];

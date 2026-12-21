@@ -26,6 +26,7 @@ import type {
   ProductOperationResult,
   ProductPayload,
   ProductVariant,
+  ProductVariantPayload,
   PublicProduct,
   SearchSuggestions,
 } from '../types';
@@ -61,10 +62,13 @@ import { buildApiUrl, request, requestAllPages } from './client';
 
 export interface BackendAvailability {
   status: 'available' | 'out_of_stock' | 'unknown';
-  /** variant id → status. Statuses only; the server never invents a per-variant quantity. */
+  /** variant id → status. */
   variants: Record<string, string>;
   /** Sellable units across active warehouses (on_hand − reserved, floored at 0). */
   available_qty?: number;
+  /** variant id → sellable units on that variant's balances. Absent on rows
+   * cached before the field existed; callers must tolerate its absence. */
+  variant_qty?: Record<string, number>;
 }
 
 export interface BackendImage {
@@ -91,6 +95,8 @@ export interface BackendVariant {
   priceDelta: number;
   isActive: boolean;
   order: number;
+  /** Admin projection only — present solely when the actor holds products.costPrice. */
+  cost?: number | null;
 }
 
 export interface BackendProduct {
@@ -162,10 +168,26 @@ function hasLocalized(value: unknown): boolean {
  * Public image URLs in gallery order. Private-disk assets carry `url: null` and
  * are dropped rather than substituted with a placeholder: a missing image is
  * honest, a fabricated one is not.
+ *
+ * Variant images are kept out of the parent gallery by default — the selected
+ * storefront variant owns its own images, and a parent must not present a
+ * variant-specific picture as the product's own.
  */
-function imageUrls(images: BackendImage[] | undefined): string[] {
+function imageUrls(images: BackendImage[] | undefined, includeVariants = false): string[] {
   return (images ?? [])
     .filter((image): image is BackendImage => typeof image.url === 'string' && image.url.length > 0)
+    .filter((image) => includeVariants || image.variantId == null)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
+    .map((image) => image.url as string);
+}
+
+/** Image URLs attached to one specific variant, in gallery order. */
+function variantImageUrls(images: BackendImage[] | undefined, variantId: string): string[] {
+  return (images ?? [])
+    .filter(
+      (image): image is BackendImage =>
+        image.variantId === variantId && typeof image.url === 'string' && image.url.length > 0,
+    )
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
     .map((image) => image.url as string);
 }
@@ -180,9 +202,10 @@ function skuSuffix(variantSku: string | null, productSku: string): string | unde
   return suffix === '' ? undefined : suffix;
 }
 
-function mapVariants(row: BackendProduct): ProductVariant[] {
+function mapVariants(row: BackendProduct, admin = false): ProductVariant[] {
+  const variantQty = row.availability?.variant_qty;
   return (row.variants ?? [])
-    .filter((variant) => variant.isActive !== false)
+    .filter((variant) => admin || variant.isActive !== false)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
     .map((variant) => {
       const mapped: ProductVariant = { id: variant.id, label: localized(variant.label) };
@@ -191,6 +214,20 @@ function mapVariants(row: BackendProduct): ProductVariant[] {
       }
       const suffix = skuSuffix(variant.sku, row.sku);
       if (suffix) mapped.skuSuffix = suffix;
+      // Sellable units on this variant's own balances; absent when the engine
+      // has no variant-specific row, so the storefront falls back honestly.
+      const qty = variantQty?.[variant.id];
+      if (typeof qty === 'number' && Number.isFinite(qty)) mapped.stock = qty;
+      const variantImages = variantImageUrls(row.images, variant.id);
+      if (variantImages.length > 0) mapped.images = variantImages;
+      // The admin projection carries the full identity: SKU, combination,
+      // active state and (when the actor holds products.costPrice) cost.
+      if (admin) {
+        mapped.sku = variant.sku ?? undefined;
+        mapped.combination = variant.combination ?? {};
+        mapped.isActive = variant.isActive !== false;
+        if (typeof variant.cost === 'number' || variant.cost === null) mapped.cost = variant.cost;
+      }
       return mapped;
     });
 }
@@ -238,8 +275,11 @@ function mapSeo(row: BackendProduct): Product['seo'] {
 }
 
 /** The fields every projection shares, before view-specific commercial ones. */
-function baseProduct(row: BackendProduct): Omit<Product, 'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'> {
-  const variants = mapVariants(row);
+function baseProduct(
+  row: BackendProduct,
+  admin = false,
+): Omit<Product, 'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'> {
+  const variants = mapVariants(row, admin);
   return {
     id: row.id,
     slug: row.slug,
@@ -289,7 +329,7 @@ export function toPublicProduct(row: BackendProduct): PublicProduct {
  * so a reader can never mistake 1.5 for 150% or feed it back through a /100 path.
  */
 export function toAdminProduct(row: BackendProduct): AdminProduct {
-  const base = baseProduct(row);
+  const base = baseProduct(row, true);
   const costMinor = typeof row.costPriceMinor === 'number' ? row.costPriceMinor : null;
   const cost = typeof row.costPrice === 'number' ? row.costPrice : null;
 
@@ -973,6 +1013,146 @@ export function adminBulkProductStatus(
 }
 
 // -----------------------------------------------------------------------------
+// Variant administration (V3 §11) — the existing ProductVariant architecture
+// -----------------------------------------------------------------------------
+
+/** AMD carries two decimal places; money deltas are rounded to the same precision. */
+const MONEY_SCALE = 100;
+
+/** An absolute variant selling price becomes a signed delta off the product's base price — the engine's own pricing model (§ "no competing price source"). */
+function priceToDelta(price: number, basePrice: number): number {
+  return Math.round((price - basePrice) * MONEY_SCALE) / MONEY_SCALE;
+}
+
+/** The server body the variant endpoints accept (ProductVariantRequest). */
+interface VariantWriteBody {
+  sku?: string;
+  combination?: Record<string, string>;
+  colorHex?: string | null;
+  finish?: string | null;
+  size?: string | null;
+  priceDelta?: number;
+  cost?: number | null;
+  isActive?: boolean;
+  order?: number;
+}
+
+/**
+ * Client payload → server body. An absolute `price` is converted to the
+ * delta off `basePrice` the server already stores; every other key is passed
+ * through only when present so a partial edit never clears a stored value.
+ */
+function toVariantBody(payload: ProductVariantPayload, basePrice: number): VariantWriteBody {
+  const body: VariantWriteBody = {};
+  if (payload.sku !== undefined) body.sku = payload.sku.trim();
+  if (payload.combination !== undefined) body.combination = payload.combination;
+  if (payload.colorHex !== undefined) body.colorHex = payload.colorHex;
+  if (payload.finish !== undefined) body.finish = payload.finish;
+  if (payload.size !== undefined) body.size = payload.size;
+  if (typeof payload.price === 'number' && Number.isFinite(payload.price)) {
+    body.priceDelta = priceToDelta(payload.price, basePrice);
+  }
+  if (payload.cost !== undefined) body.cost = payload.cost;
+  if (payload.isActive !== undefined) body.isActive = payload.isActive;
+  if (typeof payload.order === 'number' && Number.isFinite(payload.order)) body.order = payload.order;
+  return body;
+}
+
+function mapAdminVariant(variant: BackendVariant, productImages: BackendImage[]): ProductVariant {
+  const mapped: ProductVariant = { id: variant.id, label: localized(variant.label) };
+  if (typeof variant.priceDelta === 'number') mapped.priceDelta = variant.priceDelta;
+  mapped.sku = variant.sku ?? undefined;
+  mapped.combination = variant.combination ?? {};
+  mapped.isActive = variant.isActive;
+  // `cost` is projected by the server only for actors holding products.costPrice;
+  // absence means "not privileged", never "zero cost".
+  if (typeof variant.cost === 'number' || variant.cost === null) mapped.cost = variant.cost;
+  const images = variantImageUrls(productImages, variant.id);
+  if (images.length > 0) mapped.images = images;
+  return mapped;
+}
+
+/** GET /admin/catalog/products/{id}/variants — full identity, cost when the actor is cost-privileged. */
+export async function adminFetchVariants(productId: string): Promise<ProductVariant[]> {
+  const [variantsRow, images] = await Promise.all([
+    request<{ items: BackendVariant[] }>(`/admin/catalog/products/${encodeURIComponent(productId)}/variants`),
+    adminFetchProductImages(productId),
+  ]);
+  return (variantsRow.items ?? []).map((variant) => mapAdminVariant(variant, images));
+}
+
+/** POST /admin/catalog/products/{id}/variants — duplicates (SKU or combination) are refused server-side with 409. */
+export function adminCreateVariant(
+  productId: string,
+  payload: ProductVariantPayload,
+  basePrice: number,
+): Promise<ProductVariant> {
+  return request<BackendVariant>(`/admin/catalog/products/${encodeURIComponent(productId)}/variants`, {
+    method: 'POST',
+    body: toVariantBody(payload, basePrice),
+  }).then((created) => mapAdminVariant(created, []));
+}
+
+/** PATCH /admin/catalog/products/{id}/variants/{variant} — sparse; omitted keys preserve stored values. */
+export function adminUpdateVariant(
+  productId: string,
+  variantId: string,
+  payload: ProductVariantPayload,
+  basePrice: number,
+): Promise<ProductVariant> {
+  return request<BackendVariant>(
+    `/admin/catalog/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
+    { method: 'PATCH', body: toVariantBody(payload, basePrice) },
+  ).then((updated) => mapAdminVariant(updated, []));
+}
+
+/** DELETE /admin/catalog/products/{id}/variants/{variant} — the audited retirement. */
+export function adminDeleteVariant(productId: string, variantId: string): Promise<void> {
+  return request<void>(
+    `/admin/catalog/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/**
+ * Make one variant's image list match the operator's selection. Variant media
+ * travels on the product's images endpoint tagged with `variantId`, and this
+ * sync only ever touches rows carrying that exact tag.
+ */
+export async function syncVariantImages(productId: string, variantId: string, desired: string[]): Promise<string[]> {
+  const wanted = Array.from(new Set(desired.filter((url) => typeof url === 'string' && url !== '')));
+  const existing = await adminFetchProductImages(productId);
+  const variantImages = existing.filter((image) => image.variantId === variantId);
+  const existingUrls = new Set(variantImages.map((image) => image.url).filter((url): url is string => Boolean(url)));
+
+  const toAdd = wanted.filter((url) => !existingUrls.has(url));
+  const toRemove = variantImages.filter(
+    (image) => typeof image.url === 'string' && image.url !== '' && !wanted.includes(image.url),
+  );
+
+  try {
+    for (const [index, url] of toAdd.entries()) {
+      const uploaded = await attachProductImage(productId, url, existingUrls.size + index, variantId);
+      if (uploaded.url) wanted[wanted.indexOf(url)] = uploaded.url;
+    }
+    for (const image of toRemove) {
+      await request<void>(
+        `/admin/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(image.id)}`,
+        { method: 'DELETE' },
+      );
+    }
+  } catch (error) {
+    throw new ApiError(
+      error instanceof ApiError ? error.status : 0,
+      'VARIANT_IMAGES_FAILED',
+      error instanceof Error ? error.message : 'Variant images could not be saved',
+      { images: wanted },
+    );
+  }
+  return wanted;
+}
+
+// -----------------------------------------------------------------------------
 // Lifecycle affordances the directory exposes
 // -----------------------------------------------------------------------------
 
@@ -1253,11 +1433,17 @@ function storagePathFromUrl(url: string): string | null {
   return parsed.pathname.slice(index + marker.length);
 }
 
-/** Attach one desired image to a product through the real media endpoint. */
-async function attachProductImage(productId: string, url: string, order: number): Promise<BackendImage> {
+/** Attach one desired image to a product (or one of its variants) through the real media endpoint. */
+async function attachProductImage(
+  productId: string,
+  url: string,
+  order: number,
+  variantId?: string,
+): Promise<BackendImage> {
   const form = new FormData();
   form.append('type', 'gallery');
   form.append('order', String(order));
+  if (variantId) form.append('variantId', variantId);
 
   if (url.startsWith('data:')) {
     form.append('file', dataUrlToBlob(url), `product-${productId}-${order}.jpg`);
@@ -1290,10 +1476,14 @@ async function attachProductImage(productId: string, url: string, order: number)
 export async function syncProductImages(productId: string, desired: string[]): Promise<string[]> {
   const wanted = Array.from(new Set(desired.filter((url) => typeof url === 'string' && url !== '')));
   const existing = await adminFetchProductImages(productId);
-  const existingUrls = new Set(existing.map((image) => image.url).filter((url): url is string => Boolean(url)));
+  // Variant images share the product's media endpoint but belong to the
+  // variants tab: a product-gallery save must never delete them. An absent
+  // tag is treated as product-level, the historic shape.
+  const productImages = existing.filter((image) => image.variantId == null);
+  const existingUrls = new Set(productImages.map((image) => image.url).filter((url): url is string => Boolean(url)));
 
   const toAdd = wanted.filter((url) => !existingUrls.has(url));
-  const toRemove = existing.filter(
+  const toRemove = productImages.filter(
     (image) => typeof image.url === 'string' && image.url !== '' && !wanted.includes(image.url),
   );
 

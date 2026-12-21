@@ -37,6 +37,9 @@ final class ProductVariantRequest extends FormRequest
             'size' => ['nullable', 'string', 'max:80'],
             'dimensions' => ['nullable', 'array'],
             'priceDelta' => ['nullable', 'numeric'],
+            // Per-variant purchase cost (AMD major units). Acquisition data:
+            // accepted for the admin surface, never projected publicly.
+            'cost' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999'],
             'isActive' => ['sometimes', 'boolean'],
             'order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ];

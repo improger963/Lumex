@@ -16,12 +16,14 @@ import type {
   AdminCreateCouponArgs,
   AdminCreateProductArgs,
   AdminCreatePromoRuleArgs,
+  AdminCreateVariantArgs,
   AdminDeleteBrandArgs,
   AdminDeleteCategoryArgs,
   AdminDeleteCouponArgs,
   AdminDeleteProductArgs,
   AdminDeletePromoRuleArgs,
   AdminDeleteUserArgs,
+  AdminDeleteVariantArgs,
   AdminDuplicateProductArgs,
   AdminExportOutboxArgs,
   AdminGetAuditLogsArgs,
@@ -35,6 +37,7 @@ import type {
   AdminGetStaffUsersArgs,
   AdminGetStatsArgs,
   AdminGetUsersArgs,
+  AdminGetVariantsArgs,
   AdminGlobalSearchArgs,
   AdminHandleCallbackArgs,
   AdminImportProductsCsvArgs,
@@ -46,6 +49,7 @@ import type {
   AdminRestoreProductsArgs,
   AdminRestoreBrandArgs,
   AdminRestoreCategoryArgs,
+  AdminSaveVariantImagesArgs,
   AdminBrandLifecycleArgs,
   AdminPurgeBrandArgs,
   AdminCategoryLifecycleArgs,
@@ -68,6 +72,7 @@ import type {
   AdminUpdateSettingsArgs,
   AdminUpdateUserNoteArgs,
   AdminUpdateUserRoleArgs,
+  AdminUpdateVariantArgs,
   AdminValidateProductsCsvArgs,
   CancelMyOrderArgs,
   CreateAddressArgs,
@@ -481,6 +486,28 @@ export const api = {
     // The server announces catalog changes over Reverb after commit, so the
     // facade never echoes a local event for a committed write (§6).
     return catalogTransport.adminRunProductOperation(...args);
+  },
+
+  // ---- Variants (§11) — the existing ProductVariant architecture -----------
+
+  async adminGetVariants(...args: AdminGetVariantsArgs) {
+    return catalogTransport.adminGetVariants(...args);
+  },
+
+  async adminCreateVariant(...args: AdminCreateVariantArgs) {
+    return catalogTransport.adminCreateVariant(...args);
+  },
+
+  async adminUpdateVariant(...args: AdminUpdateVariantArgs) {
+    return catalogTransport.adminUpdateVariant(...args);
+  },
+
+  async adminDeleteVariant(...args: AdminDeleteVariantArgs) {
+    await catalogTransport.adminDeleteVariant(...args);
+  },
+
+  async adminSaveVariantImages(...args: AdminSaveVariantImagesArgs) {
+    return catalogTransport.adminSaveVariantImages(...args);
   },
 
   async adminDuplicateProduct(

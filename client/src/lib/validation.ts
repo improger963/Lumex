@@ -602,6 +602,28 @@ export const stockAdjustmentSchema = z.object({
 }).refine((value) => value.reason === 'correction' || (value.reason === 'restock' ? value.delta > 0 : value.delta < 0),
   { message: 'retail.errors.INVALID_STOCK', path: ['delta'] });
 
+/**
+ * Variant editor dialog (admin). The selling price is absolute AMD and the
+ * service layer converts it to the engine's signed delta off the base price;
+ * an empty cost input yields `null`, which the server reads as "clear".
+ */
+export const productVariantSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .min(1, { message: 'validation.required' })
+    .max(90)
+    .regex(/^[A-Za-z0-9._\-/]+$/, { message: 'productEditor.invalidValue' }),
+  color: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
+  finish: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
+  size: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
+  price: z.number({ message: 'validation.required' }).min(0, { message: 'validation.pricePositive' }),
+  cost: z.number().min(0, { message: 'validation.required' }).nullable(),
+  isActive: z.boolean(),
+  images: z.array(z.string()).max(6),
+});
+export type ProductVariantFormValues = z.infer<typeof productVariantSchema>;
+
 export const chatVisitorStartSchema = z.object({
   name: z.string().trim().min(2, { message: 'validation.required' }),
   contact: z

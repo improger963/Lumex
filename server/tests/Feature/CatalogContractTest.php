@@ -652,6 +652,102 @@ final class CatalogContractTest extends TestCase
 
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Phase 01 — a variant carries its own purchase cost (acquisition data).
+     * The cost round-trips through the admin surface only: the public catalog
+     * projection never exposes it, an explicit null clears it and duplicates
+     * of a variant SKU or combination stay refused.
+     */
+    public function test_variant_cost_round_trips_admin_only_and_duplicates_are_refused(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Variant Cost');
+        $id = $this->publishProduct($admin, $category, 'LX-VC-1', 100);
+
+        $created = $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-VC-1-RED',
+            'combination' => ['color' => 'Red'],
+            'cost' => 40,
+            'priceDelta' => 10,
+        ])->assertCreated()->assertJsonPath('cost', 40);
+        $variantId = (int) $created->json('id');
+
+        $items = $this->actingAs($admin)
+            ->getJson("/api/v1/admin/catalog/products/{$id}/variants")
+            ->assertOk()->json('items');
+        $this->assertSame(40.0, (float) $items[0]['cost']);
+
+        // An explicit null clears the recorded cost; an omitted key preserves it.
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/catalog/products/{$id}/variants/{$variantId}", ['cost' => null])
+            ->assertOk()->assertJsonPath('cost', null);
+        $patched = $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/catalog/products/{$id}/variants/{$variantId}", ['priceDelta' => 20])
+            ->assertOk()->assertJsonPath('priceDelta', 20);
+        // A partial update without combination axes preserves the recorded combination.
+        $this->assertSame(['color' => 'Red'], $patched->json('combination'));
+
+        // The public projection never carries acquisition cost.
+        $body = (string) $this->getJson('/api/v1/catalog/products/LX-VC-1')->assertOk()->getContent();
+        $this->assertStringNotContainsString('"cost"', $body);
+        $public = json_decode($body, true);
+        $this->assertNotEmpty($public['variants']);
+        $this->assertArrayNotHasKey('cost', $public['variants'][0]);
+
+        // Duplicate SKU and duplicate combination stay refused.
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-VC-1-RED',
+            'combination' => ['color' => 'Blue'],
+        ])->assertStatus(409)->assertJsonPath('code', 'SKU_TAKEN');
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-VC-1-BLUE',
+            'combination' => ['color' => 'Red'],
+        ])->assertStatus(409)->assertJsonPath('code', 'DUPLICATE_VARIANT');
+    }
+
+    /**
+     * Phase 01 — the availability row exposes each variant's OWN sellable
+     * quantity, so the storefront judges a selected variant by its own stock
+     * and a parent never borrows an unrelated variant's balance.
+     */
+    public function test_availability_exposes_per_variant_sellable_quantity(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Variant Stock');
+        $id = $this->publishProduct($admin, $category, 'LX-VS-1', 100);
+
+        $variantId = (int) $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-VS-1-A',
+            'combination' => ['color' => 'Red'],
+        ])->assertCreated()->json('id');
+        $otherId = (int) $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-VS-1-B',
+            'combination' => ['color' => 'Blue'],
+        ])->assertCreated()->json('id');
+
+        $warehouseId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
+            'code' => 'VARIANT-WH',
+            'name' => 'Variant Warehouse',
+            'isDefault' => true,
+        ])->assertCreated()->json('id');
+
+        foreach ([[$variantId, 7], [$otherId, 3]] as [$sellableId, $quantity]) {
+            $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+                'warehouseId' => $warehouseId,
+                'sellableType' => 'variant',
+                'sellableId' => $sellableId,
+                'reason' => 'opening',
+                'quantity' => $quantity,
+            ])->assertCreated();
+        }
+
+        $row = $this->getJson('/api/v1/catalog/products/LX-VS-1')->assertOk()->json('availability');
+        $this->assertSame(7, $row['variant_qty'][(string) $variantId]);
+        $this->assertSame(3, $row['variant_qty'][(string) $otherId]);
+        $this->assertSame(10, $row['available_qty'], 'the parent total aggregates both variants');
+        $this->assertSame('available', $row['status']);
+    }
+
     /** @return array{id: int, slug: string} */
     private function createCategory(User $admin, string $name): array
     {

@@ -69,6 +69,13 @@ export interface ProductChangedEvent extends RealtimeEventBase<'product.changed'
   hint?: EntityHintMeta;
 }
 
+/** A variant write (identity, price delta, cost, active state) — V3 §11. */
+export interface VariantChangedEvent extends RealtimeEventBase<'variant.changed'> {
+  entityIds: string[];
+  changedFields?: string[];
+  hint?: EntityHintMeta;
+}
+
 export interface PriceChangedEvent extends RealtimeEventBase<'price.changed'> {
   entityIds: string[];
   changedFields?: string[];
@@ -242,6 +249,7 @@ export type RetailChangedEvent = {
 export type RealtimeEvent =
   | RetailChangedEvent
   | ProductChangedEvent
+  | VariantChangedEvent
   | PriceChangedEvent
   | StockChangedEvent
   | DiscountChangedEvent

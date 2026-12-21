@@ -51,6 +51,7 @@ final class CatalogController extends Controller
         return $map[(string) $productId] ?? [
             'status' => AvailabilityService::Unknown,
             'variants' => [],
+            'variant_qty' => [],
             'available_qty' => 0,
         ];
     }

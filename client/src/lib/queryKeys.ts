@@ -215,6 +215,10 @@ export const queryKeys = {
       id !== undefined
         ? (['admin', 'product', id] as const)
         : (['admin', 'product'] as const),
+    // Variant rows of one product; the ['admin', 'product'] prefix invalidation
+    // covers this family, so product/variant changes bust it automatically.
+    variants: (productId: string) =>
+      (['admin', 'product', productId, 'variants'] as const),
     orderProductIds: ['admin', 'order-product-ids'] as const,
     discounts: ['admin', 'discounts'] as const,
     discountsList: (params: AdminDiscountsParams = {}) =>

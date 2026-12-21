@@ -103,6 +103,32 @@ export type ProductVariant = {
   priceDelta?: number; // signed AMD delta from base price
   stock?: number;
   skuSuffix?: string;
+  /** Full variant SKU — admin projection only; the public shape exposes just the suffix. */
+  sku?: string;
+  /** Structured attribute combination that produced this variant. */
+  combination?: Record<string, unknown>;
+  /** Active/inactive state — admin projection only. */
+  isActive?: boolean;
+  /** Acquisition cost in AMD major units — present solely for cost-privileged actors. */
+  cost?: number | null;
+  /** Variant-specific image URLs in gallery order. */
+  images?: string[];
+};
+
+/** Client → server variant write body (admin CRUD). */
+export type ProductVariantPayload = {
+  sku?: string;
+  label?: LocalizedString;
+  combination?: Record<string, string>;
+  colorHex?: string | null;
+  finish?: string | null;
+  size?: string | null;
+  /** Absolute selling price in AMD major units; converted to a delta off the base price. */
+  price?: number;
+  /** Per-variant purchase cost in AMD major units; null clears it. */
+  cost?: number | null;
+  isActive?: boolean;
+  order?: number;
 };
 
 export type PromoRule = {

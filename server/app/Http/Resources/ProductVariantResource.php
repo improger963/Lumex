@@ -13,11 +13,21 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * finish / size for the product page swatches (§11). No stock field — inventory
  * is Backend V4 (§23).
  *
+ * The per-variant purchase cost is acquisition data: it is projected ONLY when
+ * the variant admin controller constructs the resource for an actor holding
+ * `products.costPrice` (the same gate as the product cost projection) and never
+ * in a public catalog response.
+ *
  * @mixin ProductVariant
  */
 final class ProductVariantResource extends JsonResource
 {
     use FormatsMoney;
+
+    public function __construct(mixed $resource, private readonly bool $admin = false)
+    {
+        parent::__construct($resource);
+    }
 
     /**
      * @return array<string, mixed>
@@ -33,7 +43,7 @@ final class ProductVariantResource extends JsonResource
             $combination,
         )));
 
-        return [
+        $payload = [
             'id' => (string) $v->id,
             'sku' => $v->sku,
             'label' => ['hy' => implode(' / ', $label), 'ru' => implode(' / ', $label)],
@@ -46,5 +56,11 @@ final class ProductVariantResource extends JsonResource
             'isActive' => $v->is_active,
             'order' => $v->sort_order,
         ];
+
+        if ($this->admin) {
+            $payload['cost'] = $v->cost_minor === null ? null : $this->major($v->cost_minor);
+        }
+
+        return $payload;
     }
 }

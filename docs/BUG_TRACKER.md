@@ -1854,6 +1854,76 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## Phase 01 simplification — tabbed product editor, dynamic specs, completed variants
+
+- **Scope:** operator-approved simplification (not a defect): the product editor was
+  reorganised, specifications became fully category-driven with stale-value pruning,
+  and the existing `ProductVariant` architecture was completed (cost, per-variant
+  stock visibility, images, active state). Global markup stayed retired (see the V1
+  entry above); no competing systems were introduced.
+- **Editor (`ProductFormPage`):** seven tabs — General, Images, Specifications,
+  Variants, Pricing and discounts, Stock, SEO — built on the shared `Tabs` primitive;
+  exactly one section mounts at a time, react-hook-form keeps unsaved values across
+  tab switches, and the sticky save bar stays outside the tabs. Validation focus now
+  activates the tab owning the invalid field (`FIELD_TABS` map) and the
+  `VALIDATION_ERROR` handler gates on a known-root-key set instead of the mounted DOM,
+  since other tabs are unmounted. The SEO section is no longer collapsed; category
+  selection moved into the General identity card. Dialog sizing standardised:
+  confirmations `md` (~448px), the complex variant dialog `3xl` (~1024px, closest
+  token to the ~960px target).
+- **Dynamic specifications:** specs render from the selected category's attribute
+  definitions (text/number/boolean/select/multi-select, units, required flags). On an
+  explicit category change (select or quick-create) values whose codes the new
+  category does not define are pruned once the new definitions load, compatible values
+  are preserved, and a toast reports the pruned count; hydration of legacy products
+  never prunes — stale values stay flagged incompatible with the explicit remove
+  action. hy/ru `specsPruned` key added (parity).
+- **Variants (additive, no redesign):** server migration
+  `2026_12_22_000100_add_cost_minor_to_product_variants` (applied to live MySQL) adds
+  `product_variants.cost_minor`; `ProductVariantRequest` accepts `cost` (nullable,
+  absent = preserve, explicit null = clear); `ProductVariantResource` exposes cost only
+  to actors with `products.costPrice`. `AvailabilityService` publishes a `variant_qty`
+  map, appended to admin product payloads so the editor shows per-variant sellable
+  stock without touching the inventory engine (Phase 02 stock contracts untouched).
+  `UpsertVariant` now preserves a recorded `price_delta_minor`, `combination`, finish
+  and size on partial updates (a delta-omitting PATCH previously reset it to zero).
+  Client: typed variant CRUD (`adminCreateVariant`/`adminUpdateVariant`/
+  `adminDeleteVariant`/`adminSaveVariantImages` + variant image sync), absolute-price
+  ⇄ signed-delta conversion at scale 100, `queryKeys.admin.variants`, typed
+  `variant.changed` realtime event (productChanged domain), and a full Variants tab
+  (create/edit dialog with SKU, combination, price, cost, active switch, images;
+  delete confirmation; duplicate SKU/combination surface as field error/toast).
+- **Removed:** the read-only variants list on the pricing section; the SEO collapse
+  state (`seoOpen`) and its anchor nav; hy/ru `variantsReadOnlyHint`,
+  `variantLabelHy/Ru`, `variantPriceDelta`, `variantStock`, `variantSkuSuffix` keys
+  (verified unused). No feature flags, no hidden fallbacks.
+- **Defect fixed on the way (pre-existing, surfaced by the new tab tests):** the
+  "save and continue" intent cleared the save bypass *before* navigating, so the
+  unsaved-changes blocker evaluated a stale dirty form and opened a bogus
+  confirmation dialog over the freshly reset editor. The bypass is now kept armed
+  through the navigation.
+- **Verification:**
+  - Gates: client `tsc --noEmit` clean, `check-guards` 28 rules PASS, Vitest
+    **485/485** (the 18 editor regression tests re-targeted at tabs, incl. new
+    pruning/explicit-removal cases); server PHPUnit **349 passed / 3 371 assertions**,
+    Pint PASS on every changed file (pre-existing unrelated pint debt untouched).
+  - Live MySQL (`server/.run/verify-variants-live.php`, real Actions/Resources,
+    product #4): **17/17 PASS** — create persists delta/cost/combo key, admin
+    projection exposes cost while the public projection hides it, duplicate
+    combination and duplicate SKU refused (409), partial update preserves
+    delta/cost/combination and flips active, explicit null cost clears, availability
+    carries `variant_qty`, delete removes only the variant, and the product business
+    row is byte-identical before/after (selling prices untouched). Test rows removed.
+  - Live API: `GET /api/v1/settings` returns no markup key; catalog reads healthy;
+    Vite HMR compiles the new editor without errors.
+  - Rendered admin login check not executed: no documented admin password exists and
+    resetting credentials is prohibited (same boundary as BUG-018); the editor's data
+    path was verified through the real controllers, actions and live endpoints, and
+    its UI through the component-level suite.
+- **Status:** IMPLEMENTED, machine-verified. Awaiting operator VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

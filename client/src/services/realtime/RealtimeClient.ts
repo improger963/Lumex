@@ -591,6 +591,12 @@ export class RealtimeClient {
           this.addQueryKey(queryKeys.product(event.hint.slug));
         }
         break;
+      case 'variant.changed':
+        // A variant write (identity, price delta, cost, active state) changes
+        // the product projection the editor and storefront read, so it busts
+        // the same families as product.changed.
+        this.queuedDomains.add('productChanged');
+        break;
       case 'price.changed':
         this.queuedDomains.add('priceChanged');
         if (event.hint?.slug) {

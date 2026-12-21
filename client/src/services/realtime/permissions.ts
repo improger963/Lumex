@@ -214,6 +214,7 @@ export function canPublishEvent(
 
   if (
     event.type === 'product.changed' ||
+    event.type === 'variant.changed' ||
     event.type === 'price.changed' ||
     event.type === 'discount.changed' ||
     event.type === 'coupon.changed' ||

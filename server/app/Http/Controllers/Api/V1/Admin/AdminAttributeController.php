@@ -38,8 +38,13 @@ final class AdminAttributeController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $data = $request->validate(['categoryId' => ['sometimes', 'required', 'integer', 'exists:categories,id']]);
+        $categoryId = $data['categoryId'] ?? null;
         $items = AttributeDefinition::query()
-            ->with('options.translations')
+            ->when($categoryId !== null, fn ($query) => $query
+                ->whereHas('categories', fn ($categories) => $categories->where('categories.id', $categoryId))
+                ->with(['categories' => fn ($categories) => $categories->where('categories.id', $categoryId)]))
+            ->with(['translations', 'options.translations'])
             ->withCount('categories')
             ->orderBy('sort_order')->orderBy('code')
             ->get();

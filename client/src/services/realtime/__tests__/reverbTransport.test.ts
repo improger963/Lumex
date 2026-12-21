@@ -604,6 +604,66 @@ describe('ReverbTransport event conversion', () => {
   });
 });
 
+describe('ReverbTransport BUG-015 lifecycle regressions', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('deduplicates simultaneous connects while the cross-tab startup is pending', async () => {
+    const crossTab = new MemoryCrossTab();
+    let finish!: () => void;
+    vi.spyOn(crossTab, 'connect').mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const createSocket = vi.fn(() => new FakeSocket());
+    const transport = new ReverbTransport({ appKey: APP_KEY, host: 'localhost:8080', crossTab, createSocket });
+    const first = transport.connect();
+    const second = transport.connect();
+    expect(first).toBe(second);
+    finish();
+    await Promise.all([first, second]);
+    expect(createSocket).toHaveBeenCalledTimes(1);
+    transport.disconnect();
+  });
+
+  it('cancels a pending socket startup after disconnect', async () => {
+    const crossTab = new MemoryCrossTab();
+    let finish!: () => void;
+    vi.spyOn(crossTab, 'connect').mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const createSocket = vi.fn(() => new FakeSocket());
+    const transport = new ReverbTransport({ appKey: APP_KEY, host: 'localhost:8080', crossTab, createSocket });
+    const pending = transport.connect();
+    transport.disconnect();
+    finish();
+    await pending;
+    expect(createSocket).not.toHaveBeenCalled();
+    expect(transport.status$.get()).toBe('offline');
+  });
+
+  it('keeps acknowledged topics live and blocks unacknowledged private topics after anonymous refusal', async () => {
+    const h = createHarness();
+    await handshake(h);
+    h.transport.subscribe('public', () => undefined);
+    h.transport.subscribe('admin', () => undefined);
+    await settle();
+    h.socket.triggerFrame({ event: 'pusher_internal:subscription_succeeded', channel: 'public', data: '{}' });
+    h.socket.triggerFrame({ event: 'pusher:error', data: JSON.stringify({ code: 4009, message: 'Unauthorized' }) });
+    expect(h.transport.isTopicLive('public')).toBe(true);
+    expect(h.transport.isTopicLive('admin')).toBe(false);
+    h.socket.triggerFrame({ event: 'pusher_internal:subscription_succeeded', channel: 'private-admin', data: '{}' });
+    expect(h.transport.isTopicLive('admin')).toBe(false);
+    h.transport.disconnect();
+  });
+
+  it('ignores authorization completion after the topic has been released', async () => {
+    let finish!: (value: ReverbAuthResponse) => void;
+    const h = createHarness({ authorize: () => new Promise((resolve) => { finish = resolve; }) });
+    await handshake(h);
+    const release = h.transport.subscribe('admin', () => undefined);
+    release();
+    finish({ auth: 'signed' });
+    await settle();
+    expect(h.socket.sent).not.toContainEqual({ event: 'pusher:subscribe', data: { channel: 'private-admin', auth: 'signed' } });
+    h.transport.disconnect();
+  });
+});
+
 describe('ReverbTransport topic liveness (BUG-009 bounded fallback)', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -622,7 +682,10 @@ describe('ReverbTransport topic liveness (BUG-009 bounded fallback)', () => {
 
     h.transport.subscribe('admin', () => undefined);
     await settle();
+    expect(h.transport.isTopicLive('admin')).toBe(false);
+    h.socket.triggerFrame({ event: 'pusher_internal:subscription_succeeded', channel: 'private-admin', data: '{}' });
     expect(h.transport.isTopicLive('admin')).toBe(true);
+    h.transport.disconnect();
   });
 
   it('goes dark on a refusal or a dropped socket and comes back on the fresh one', async () => {
@@ -678,6 +741,8 @@ describe('ReverbTransport topic liveness (BUG-009 bounded fallback)', () => {
       data: JSON.stringify({ socket_id: '2222.2', activity_timeout: 120 }),
     });
     await vi.advanceTimersByTimeAsync(0);
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+    sockets[1].triggerFrame({ event: 'pusher_internal:subscription_succeeded', channel: 'private-chat.conv-1', data: '{}' });
     expect(transport.isTopicLive('chat:conv-1')).toBe(true);
 
     transport.disconnect();
@@ -723,6 +788,8 @@ describe('ReverbTransport topic liveness (BUG-009 bounded fallback)', () => {
     transport.refreshAuthorization(['chat:conv-1']);
     await settle();
     expect(authCalls).toEqual(['private-chat.conv-1', 'private-chat.conv-1']);
+    expect(transport.isTopicLive('chat:conv-1')).toBe(false);
+    socket.triggerFrame({ event: 'pusher_internal:subscription_succeeded', channel: 'private-chat.conv-1', data: '{}' });
     expect(transport.isTopicLive('chat:conv-1')).toBe(true);
 
     transport.disconnect();

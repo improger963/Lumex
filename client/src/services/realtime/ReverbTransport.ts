@@ -210,8 +210,11 @@ export class ReverbTransport implements RealtimeTransport {
   private readonly crossTabUnsubs = new Map<RealtimeTopic, () => void>();
   private readonly serverSeqByChannel = new Map<string, number>();
 
-  /** Channels whose subscribe frame has been sent and not answered with an error. */
+  /** Only acknowledged subscriptions can deliver server changes. */
   private readonly subscribedChannels = new Set<string>();
+  private readonly pendingChannels = new Set<string>();
+  private connectionGeneration = 0;
+  private connectPromise: Promise<void> | null = null;
   /** Channels whose authorization was refused on the current socket (BUG-009). */
   private readonly failedChannels = new Set<string>();
   /** Channels whose authorization request is in flight (one per socket id). */
@@ -248,22 +251,30 @@ export class ReverbTransport implements RealtimeTransport {
     },
   };
 
-  async connect(): Promise<void> {
-    if (this.shouldStayConnected && this.socket?.readyState === WS_OPEN) return;
-
-    if (this.crossTab) {
-      await this.crossTab.connect().catch(() => undefined);
-    }
-
+  connect(): Promise<void> {
+    if (this.connectPromise) return this.connectPromise;
+    if (this.shouldStayConnected && this.socket && this.socket.readyState <= WS_OPEN) return Promise.resolve();
     this.shouldStayConnected = true;
-    await this.openSocket();
+    const generation = ++this.connectionGeneration;
+    const pending = (async () => {
+      if (this.crossTab) await this.crossTab.connect().catch(() => undefined);
+      if (generation !== this.connectionGeneration || !this.shouldStayConnected) return;
+      await this.openSocket();
+    })();
+    this.connectPromise = pending;
+    const clearPending = () => { if (this.connectPromise === pending) this.connectPromise = null; };
+    void pending.then(clearPending, clearPending);
+    return pending;
   }
 
   disconnect(): void {
     this.shouldStayConnected = false;
+    this.connectionGeneration += 1;
+    this.connectPromise = null;
     this.clearReconnectTimer();
     this.socketId = null;
     this.subscribedChannels.clear();
+    this.pendingChannels.clear();
     this.failedChannels.clear();
     this.authorizingChannels.clear();
 
@@ -342,8 +353,7 @@ export class ReverbTransport implements RealtimeTransport {
    * refused channel stays refused until the socket is replaced, and a dropped
    * socket delivers nothing — all three answer `false`, which is exactly when
    * the screens are allowed to run their bounded HTTP fallback. Optimistic
-   * marking in `sendSubscribe` is safe because an authorization refusal never
-   * reaches that method: `authorizeChannel` fails before the frame is sent.
+   * subscriptions are deliberately not live until the server acknowledges them.
    */
   isTopicLive(topic: RealtimeTopic): boolean {
     const channel = reverbChannelForTopic(topic);
@@ -412,7 +422,7 @@ export class ReverbTransport implements RealtimeTransport {
 
   private async openSocket(): Promise<void> {
     if (!this.shouldStayConnected) return;
-    if (this.socket && this.socket.readyState === WS_OPEN) return;
+    if (this.socket && this.socket.readyState <= WS_OPEN) return;
 
     // A new socket means a new Reverb connection id, which invalidates every
     // authorization already minted for the previous one — and every refusal
@@ -420,6 +430,7 @@ export class ReverbTransport implements RealtimeTransport {
     // an authenticated customer on the new one, so the refusal must not stick).
     this.socketId = null;
     this.subscribedChannels.clear();
+    this.pendingChannels.clear();
     this.failedChannels.clear();
     this.authorizingChannels.clear();
     this.setStatus(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
@@ -452,6 +463,7 @@ export class ReverbTransport implements RealtimeTransport {
       this.socket = null;
       this.socketId = null;
       this.subscribedChannels.clear();
+      this.pendingChannels.clear();
       this.failedChannels.clear();
       this.authorizingChannels.clear();
       if (this.shouldStayConnected) {
@@ -464,7 +476,10 @@ export class ReverbTransport implements RealtimeTransport {
     socket.addEventListener('open', handleOpen);
     socket.addEventListener('message', handleMessage);
     socket.addEventListener('close', handleClose);
-    socket.addEventListener('error', handleClose);
+    socket.addEventListener('error', () => {
+      handleClose();
+      try { socket.close(); } catch { /* already closed */ }
+    });
   }
 
   private handleFrame(ev: { data?: unknown }): void {
@@ -514,6 +529,7 @@ export class ReverbTransport implements RealtimeTransport {
         // reconnects would be a lie. A genuine drop arrives as `close`.
         if (channel) {
           this.subscribedChannels.delete(channel);
+          this.pendingChannels.delete(channel);
           // A named refusal is a decision about this channel on this socket
           // (quota, name too long, authorization): remember it so `isTopicLive`
           // reports the truth until the socket is replaced.
@@ -521,11 +537,22 @@ export class ReverbTransport implements RealtimeTransport {
           this.onResyncRequired?.(reverbTopicForChannel(channel));
           return;
         }
+        // A channel-less refusal cannot be attributed safely. Fail pending private
+        // subscriptions conservatively while keeping acknowledged topics intact.
+        for (const pending of this.pendingChannels) {
+          if (pending !== 'public') {
+            this.failedChannels.add(pending);
+            this.pendingChannels.delete(pending);
+          }
+        }
         this.onResyncRequired?.(null);
         return;
       }
       case 'pusher_internal:subscription_succeeded':
-        if (channel) this.subscribedChannels.add(channel);
+        if (channel && this.pendingChannels.has(channel)) {
+          this.pendingChannels.delete(channel);
+          this.subscribedChannels.add(channel);
+        }
         return;
       default:
         break;
@@ -576,7 +603,7 @@ export class ReverbTransport implements RealtimeTransport {
   private ensureChannel(topic: RealtimeTopic): void {
     const channel = reverbChannelForTopic(topic);
     if (!channel) return;
-    if (this.subscribedChannels.has(channel)) return;
+    if (this.subscribedChannels.has(channel) || this.pendingChannels.has(channel) || this.failedChannels.has(channel)) return;
     if (!this.socket || this.socket.readyState !== WS_OPEN) return;
 
     if (channel === 'public') {
@@ -596,6 +623,7 @@ export class ReverbTransport implements RealtimeTransport {
     if (!channel) return;
     if (this.topicHandlers.has(topic)) return;
     this.subscribedChannels.delete(channel);
+    this.pendingChannels.delete(channel);
     // Uniform for public and private: `pusher:unsubscribe` is valid on both, and
     // leaving the branch out keeps one code path for the last handler leaving.
     if (this.socket?.readyState === WS_OPEN) {
@@ -612,27 +640,29 @@ export class ReverbTransport implements RealtimeTransport {
       const result = await this.authorize(channel, socketId);
       // The socket may have been replaced while the request was in flight; its
       // auth would name a connection id Reverb no longer knows.
-      if (this.socketId !== socketId || this.socket?.readyState !== WS_OPEN) return;
+      if (this.socketId !== socketId || this.socket?.readyState !== WS_OPEN || !this.topicHandlers.has(topic)) return;
       const auth = typeof result?.auth === 'string' ? result.auth : '';
       if (!auth) {
+        this.failedChannels.add(channel);
         this.onResyncRequired?.(topic);
         return;
       }
       this.sendSubscribe(channel, auth, result.channel_data);
       this.failedChannels.delete(channel);
     } catch {
+      if (this.socketId !== socketId || !this.topicHandlers.has(topic)) return;
       // A refusal is a decision, not a transient failure (BUG-009): record it
       // so the liveness query stops claiming this topic can deliver, and let
       // the caller refetch over HTTP once.
       this.failedChannels.add(channel);
       this.onResyncRequired?.(topic);
     } finally {
-      this.authorizingChannels.delete(channel);
+      if (this.socketId === socketId) this.authorizingChannels.delete(channel);
     }
   }
 
   private sendSubscribe(channel: string, auth: string, channelData?: string): void {
-    this.subscribedChannels.add(channel);
+    this.pendingChannels.add(channel);
     this.send({
       event: 'pusher:subscribe',
       data: {

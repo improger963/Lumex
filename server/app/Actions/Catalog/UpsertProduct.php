@@ -81,7 +81,9 @@ final class UpsertProduct
                 $product?->id,
             );
 
-            $categoryId = isset($input['categoryId']) ? (int) $input['categoryId'] : $product?->category_id;
+            $categoryId = array_key_exists('categoryId', $input)
+                ? ($input['categoryId'] !== null ? (int) $input['categoryId'] : null)
+                : $product?->category_id;
             $status = isset($input['status']) ? ProductStatus::from($input['status']) : ($product?->status ?? ProductStatus::Draft);
 
             $attrs = [
@@ -102,6 +104,36 @@ final class UpsertProduct
                     $attrs[$opt] = $input[$opt];
                 }
             }
+            // Commercial availability/delivery settings (BUG-015). Physical stock
+            // is never accepted here: it is owned by the inventory engine.
+            if (array_key_exists('availabilityType', $input)) {
+                $attrs['availability_type'] = $input['availabilityType'] !== null && $input['availabilityType'] !== ''
+                    ? (string) $input['availabilityType']
+                    : null;
+            }
+            if (array_key_exists('leadTimeDays', $input)) {
+                $lead = $input['leadTimeDays'];
+                if (is_array($lead) && isset($lead['min'], $lead['max'])) {
+                    $min = (int) $lead['min'];
+                    $max = (int) $lead['max'];
+                    if ($min < 0 || $max < 0 || $min > $max || $max > 365) {
+                        throw new ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.INVALID_ATTRIBUTE_VALUE', ['code' => 'leadTimeDays']), [
+                            'errors' => ['leadTimeDays.min' => [__('catalog.errors.INVALID_ATTRIBUTE_VALUE', ['code' => 'leadTimeDays'])]],
+                        ]);
+                    }
+                    $attrs['lead_time_days_min'] = $min;
+                    $attrs['lead_time_days_max'] = $max;
+                } else {
+                    $attrs['lead_time_days_min'] = null;
+                    $attrs['lead_time_days_max'] = null;
+                }
+            }
+            if (array_key_exists('handlingDays', $input)) {
+                $attrs['handling_days'] = $input['handlingDays'] !== null ? (int) $input['handlingDays'] : null;
+            }
+            if (array_key_exists('pickupReady', $input)) {
+                $attrs['pickup_ready'] = $input['pickupReady'] !== null ? (bool) $input['pickupReady'] : null;
+            }
             foreach (['package', 'dimensions'] as $json) {
                 if (array_key_exists($json, $input)) {
                     $attrs[$json] = $input[$json];
@@ -120,18 +152,27 @@ final class UpsertProduct
                 $this->bumpVersion($product);
             }
 
-            // Typed attribute values (§09): routed by the category's definitions.
-            $definitions = $this->categoryDefinitions($categoryId);
+            // Typed attribute values (§09). Patch semantics: only the codes sent
+            // in this request are touched, so saved values survive sparse edits
+            // and category changes. Removing an incompatible value is an explicit
+            // client action (null/empty value), never a silent side effect.
             $requiredCodes = $this->requiredCodes($categoryId);
             if (array_key_exists('attributes', $input) && is_array($input['attributes'])) {
-                $this->resolver->replaceForProduct((int) $product->id, $input['attributes'], $definitions);
+                $attributeInput = $input['attributes'];
+                $definitions = $this->definitionsForCodes(array_keys($attributeInput));
+                foreach (array_keys($attributeInput) as $code) {
+                    if (! isset($definitions[$code])) {
+                        throw new ApiException(422, 'UNKNOWN_ATTRIBUTE', __('catalog.errors.UNKNOWN_ATTRIBUTE'), ['attributeCode' => $code]);
+                    }
+                }
+                $this->resolver->replaceForProduct((int) $product->id, $attributeInput, $definitions);
                 $product->unsetRelation('attributeValues');
             }
 
             $product->setTranslations($this->translationMap($input));
 
             if ($status === ProductStatus::Published) {
-                $this->assertPublishable($product, $requiredCodes, $input['attributes'] ?? []);
+                $this->assertPublishable($product, $requiredCodes);
                 if ($product->published_at === null) {
                     $product->forceFill(['published_at' => Carbon::now()])->save();
                 }
@@ -170,16 +211,17 @@ final class UpsertProduct
     }
 
     /**
+     * @param  list<string>  $codes
      * @return array<string, AttributeDefinition> code => definition
      */
-    private function categoryDefinitions(?int $categoryId): array
+    private function definitionsForCodes(array $codes): array
     {
-        if ($categoryId === null) {
+        if ($codes === []) {
             return [];
         }
 
         return AttributeDefinition::query()
-            ->whereHas('categories', fn ($q) => $q->where('categories.id', $categoryId))
+            ->whereIn('code', $codes)
             ->with('translations')
             ->get()
             ->keyBy('code')
@@ -215,9 +257,8 @@ final class UpsertProduct
      * value may come from the incoming edit or an already-persisted attribute row.
      *
      * @param  list<string>  $requiredCodes
-     * @param  array<string, mixed>  $attributeInput
      */
-    private function assertPublishable(Product $product, array $requiredCodes, array $attributeInput): void
+    private function assertPublishable(Product $product, array $requiredCodes): void
     {
         if ($product->translationValue('name') === null || $product->translationValue('name') === '') {
             throw new ApiException(422, 'INCOMPLETE_PRODUCT', __('catalog.errors.INCOMPLETE_PRODUCT'));
@@ -227,10 +268,7 @@ final class UpsertProduct
         }
 
         foreach ($requiredCodes as $code) {
-            if (AttributeValueResolver::isFilled($attributeInput[$code] ?? null)) {
-                continue;
-            }
-            // Fall back to a value already persisted for the base product.
+            // Check resolved typed values, not the unvalidated incoming representation.
             $filled = $product->attributeValues()
                 ->whereNull('variant_id')
                 ->whereHas('attribute', fn ($q) => $q->where('code', $code))
@@ -239,7 +277,7 @@ final class UpsertProduct
                     $av->value_text ?? $av->value_number ?? $av->value_bool ?? $av->value_option_id ?? $av->value_multi,
                 ));
             if (! $filled) {
-                throw new ApiException(422, 'MISSING_REQUIRED_ATTRIBUTE', __('catalog.errors.MISSING_REQUIRED_ATTRIBUTE', ['code' => $code]));
+                throw new ApiException(422, 'MISSING_REQUIRED_ATTRIBUTE', __('catalog.errors.MISSING_REQUIRED_ATTRIBUTE', ['code' => $code]), ['attributeCode' => $code]);
             }
         }
     }

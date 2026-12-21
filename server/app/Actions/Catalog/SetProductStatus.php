@@ -125,7 +125,7 @@ final class SetProductStatus
 
         foreach ($codes as $code) {
             if (! in_array($code, $filledCodes, true)) {
-                throw new ApiException(422, 'MISSING_REQUIRED_ATTRIBUTE', __('catalog.errors.MISSING_REQUIRED_ATTRIBUTE', ['code' => $code]));
+                throw new ApiException(422, 'MISSING_REQUIRED_ATTRIBUTE', __('catalog.errors.MISSING_REQUIRED_ATTRIBUTE', ['code' => $code]), ['attributeCode' => $code]);
             }
         }
     }

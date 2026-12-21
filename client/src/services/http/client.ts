@@ -280,6 +280,35 @@ export interface RequestOptions {
 
 export const MAX_QUERY_RETRY_AFTER_MS = 60_000;
 
+/**
+ * Status classification (BUG-016).
+ *
+ * A transport failure and a server fault look identical to a UI that only asks
+ * "did the request throw?", but they demand different messages: one means the
+ * browser has no connection, the other means the backend answered and lost. The
+ * cache policy, the global banner and the page error states all read these two
+ * helpers so the distinction cannot drift between them.
+ */
+export function isTransportFailure(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0;
+}
+
+export function isServerError(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 500;
+}
+
+/**
+ * `INTERNAL_ERROR · 35fc86f4` — the machine code plus the short `x-request-id`
+ * form an operator quotes in a bug report. It is the only handle that ties a UI
+ * error back to the server log entry, so error states render it verbatim
+ * instead of substituting a generic "try again" (BUG-016).
+ */
+export function apiErrorReference(error: unknown, fallbackRequestId?: string | null): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const requestId = error.requestId ?? fallbackRequestId ?? null;
+  return [error.code, requestId?.slice(0, 8)].filter(Boolean).join(' · ');
+}
+
 export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
   if (!value?.trim()) return undefined;
   const seconds = Number(value);
@@ -288,13 +317,24 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
   return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
 }
 
+/**
+ * Query retry policy (BUG-016).
+ *
+ * Only a request that never produced an HTTP answer is worth a second attempt:
+ * a transport failure (offline, DNS, CORS, timeout) is genuinely transient.
+ * A 5xx is the opposite — the server answered decisively, and for a deterministic
+ * fault (bad schema, broken serialization) an immediate retry only multiplies the
+ * load on a failing endpoint while the operator watches a spinner. 5xx therefore
+ * surfaces as a query error instead of being retried.
+ */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (failureCount >= 1) return false;
   if (!(error instanceof ApiError)) return true;
+  if (error.status >= 500) return false;
   if (error.status === 429) {
     return (error.retryAfterMs ?? 1000) <= MAX_QUERY_RETRY_AFTER_MS;
   }
-  return error.status === 0 || error.status >= 500;
+  return error.status === 0;
 }
 
 export function queryRetryDelay(attempt: number, error: unknown): number {
@@ -453,6 +493,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body.message ?? `Request failed with status ${response.status}`,
       body.details,
       retryAfterMs,
+      requestId ?? body.requestId ?? undefined,
     );
     if (retryAfterMs !== undefined) {
       rateLimitCooldowns.set(cooldownKey, { until: Date.now() + retryAfterMs, error });

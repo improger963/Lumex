@@ -192,14 +192,14 @@ export function ProductsListPage() {
   };
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
-  const [bulkValueKind, setBulkValueKind] = useState<'price' | 'stock' | null>(null);
+  const [bulkValueKind, setBulkValueKind] = useState<'price' | null>(null);
   const [bulkValue, setBulkValue] = useState('');
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
   const [bulkMarkupInput, setBulkMarkupInput] = useState('50');
   const [bulkMarkupError, setBulkMarkupError] = useState<string | null>(null);
   const [editingCell, setEditingCell] = useState<{
     id: string;
-    field: 'price' | 'stock';
+    field: 'price';
     value: string;
     version: number;
   } | null>(null);
@@ -461,7 +461,7 @@ export function ProductsListPage() {
   const handleSaveInlineEdit = useCallback(async (product: AdminProduct) => {
     if (!editingCell || editingCell.id !== product.id) return;
     const num = Number(editingCell.value);
-    if (!editingCell.value.trim() || !Number.isFinite(num) || (editingCell.field === 'stock' ? !Number.isSafeInteger(num) || num < 0 : num < 10)) {
+    if (!editingCell.value.trim() || !Number.isFinite(num) || num < 10) {
       toast.error(t('adminV7.invalidValue'));
       return;
     }
@@ -665,8 +665,8 @@ export function ProductsListPage() {
     const catId = categoriesQuery.data?.[0]?.id ?? 'cat-1';
     const brId = brandsQuery.data?.[0]?.id ?? 'brand-1';
     const sample = [
-      'sku,name_hy,name_ru,slug,cost,markupPercent,stock,categoryId,brandId,active,availabilityType,leadMin,leadMax,handlingDays,pickupReady',
-      `LMX-DEMO-1,Գայլիկոնիչ 20V,Шуруповёрт 20V,lmx-demo-drill-20v,35000,45,12,${catId},${brId},true,in_stock,,,1,true`,
+      'sku,name_hy,name_ru,slug,cost,markupPercent,categoryId,brandId,active,availabilityType,leadMin,leadMax,handlingDays,pickupReady',
+      `LMX-DEMO-1,Գայլիկոնիչ 20V,Шуруповёрт 20V,lmx-demo-drill-20v,35000,45,${catId},${brId},true,in_stock,,,1,true`,
     ].join('\n');
     const blob = new Blob([`\uFEFF${sample}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -922,83 +922,13 @@ export function ProductsListPage() {
         meta: { sortKey: 'stock', align: 'center' },
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
-          const isEditingThis =
-            editingCell?.id === p.id && editingCell.field === 'stock';
-          if (isEditingThis) {
-            return (
-              <div
-                className="flex items-center justify-center gap-1"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  aria-label={t('adminExtra.inlineStockLabel')}
-                  disabled={operationMutation.isPending}
-                  value={editingCell?.value ?? ''}
-                  onChange={(e) =>
-                    editingCell && setEditingCell({ ...editingCell, value: e.target.value })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void handleSaveInlineEdit(p);
-                    } else if (e.key === 'Escape') {
-                      setEditingCell(null);
-                    }
-                  }}
-                  className="h-8 w-20 text-center font-sans text-caption tabular-nums"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="[@media(pointer:coarse)]:size-11"
-                  aria-label={t('adminExtra.inlineSave')}
-                  disabled={operationMutation.isPending}
-                  onClick={() => void handleSaveInlineEdit(p)}
-                >
-                  <Check className="size-4 text-status-success" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="[@media(pointer:coarse)]:size-11"
-                  aria-label={t('admin.common.cancel')}
-                  disabled={operationMutation.isPending}
-                  onClick={() => setEditingCell(null)}
-                >
-                  <X className="size-4 text-ink-muted" />
-                </Button>
-              </div>
-            );
-          }
+          // Physical stock is owned by the inventory engine (BUG-015); the
+          // directory only reports the authoritative available quantity.
           return (
             <div className="flex flex-col items-center gap-1">
-              <div className="flex items-center gap-1">
-                <span className="font-sans text-caption font-semibold tabular-nums">
-                  {p.stock}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="[@media(pointer:coarse)]:size-11"
-                  aria-label={t('adminExtra.inlineStockLabel')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingCell({
-                      id: p.id,
-                      field: 'stock',
-                      value: String(p.stock),
-                      version: p.version ?? 1,
-                    });
-                  }}
-                >
-                  <Pencil className="size-4 text-ink-muted" />
-                </Button>
-              </div>
+              <span className="font-sans text-caption font-semibold tabular-nums">
+                {p.stock}
+              </span>
               <StockBadge stock={p.stock} threshold={p.lowStockThreshold} />
             </div>
           );
@@ -1010,20 +940,19 @@ export function ProductsListPage() {
         meta: { align: 'center' },
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
-          const availability =
-            p.availabilityType ?? (p.stock > 0 ? 'in_stock' : 'on_order');
-          const availabilityLabel =
-            availability === 'in_stock'
+          const availability = p.availabilityType;
+          const availabilityLabel = !availability
+            ? t('delivery.admin.availabilityUnset')
+            : availability === 'in_stock'
               ? t('delivery.admin.availabilityInStock')
               : availability === 'on_order'
                 ? t('delivery.admin.availabilityOnOrder')
                 : availability === 'out_of_stock'
                   ? t('delivery.admin.availabilityOutOfStock')
                   : t('delivery.admin.availabilityDiscontinued');
-          const tone = getDeliveryModeTone(
-            availability,
-            p.leadTimeDays?.max ?? (availability === 'in_stock' ? 1 : 5),
-          );
+          const tone = availability
+            ? getDeliveryModeTone(availability, p.leadTimeDays?.max ?? 0)
+            : 'neutral';
           return (
             <div className="flex flex-col items-center gap-1">
               <StatusPill tone={tone}>{availabilityLabel}</StatusPill>
@@ -1201,7 +1130,7 @@ export function ProductsListPage() {
   const bulkBarVariants = useLumexVariants(enterExitSlideUp);
 
   if (productsQuery.isError) {
-    return <ErrorState onRetry={() => void productsQuery.refetch()} />;
+    return <ErrorState error={productsQuery.error} onRetry={() => void productsQuery.refetch()} />;
   }
 
   const deleteTargetUsedInOrders = Boolean(
@@ -1568,7 +1497,6 @@ export function ProductsListPage() {
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('price'); }}>{t('adminV7.bulkPrice')}</Button>
-                <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('stock'); }}>{t('adminV7.bulkStock')}</Button>
                 <Button size="sm" variant="secondary" onClick={() => stageOperation({ kind: 'update', patch: { archived: !archived } })}>{t(archived ? 'adminV7.restore' : 'adminV7.archive')}</Button>
                 <Button
                   type="button"
@@ -1719,15 +1647,15 @@ export function ProductsListPage() {
         {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => { setOperationRequest(null); setRowSelection({}); }} />}
         <Dialog open={bulkValueKind !== null} onOpenChange={(open) => { if (!open) setBulkValueKind(null); }}>
           <DialogContent width="sm">
-            <DialogHeader><DialogTitle>{t(bulkValueKind === 'price' ? 'adminV7.bulkPrice' : 'adminV7.bulkStock')}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{t('adminV7.bulkPrice')}</DialogTitle></DialogHeader>
             <DialogBody className="pt-0">
               <Label htmlFor="bulk-value">{t('adminV7.newValue')}</Label>
-              <Input id="bulk-value" type="number" min={bulkValueKind === 'price' ? 10 : 0} step={bulkValueKind === 'price' ? 10 : 1} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
+              <Input id="bulk-value" type="number" min={10} step={10} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
             </DialogBody>
             <DialogFooter><Button onClick={() => {
               const value = Number(bulkValue);
-              if (!bulkValue.trim() || !Number.isFinite(value) || (bulkValueKind === 'stock' ? value < 0 || !Number.isSafeInteger(value) : value < 10)) { toast.error(t('adminV7.invalidValue')); return; }
-              stageOperation({ kind: 'update', patch: bulkValueKind === 'price' ? { price: value } : { stock: value } });
+              if (!bulkValue.trim() || !Number.isFinite(value) || value < 10) { toast.error(t('adminV7.invalidValue')); return; }
+              stageOperation({ kind: 'update', patch: { price: value } });
               setBulkValueKind(null);
             }}>{t('adminV7.previewChanges')}</Button></DialogFooter>
           </DialogContent>

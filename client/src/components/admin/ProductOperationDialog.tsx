@@ -83,12 +83,11 @@ export function ProductOperationDialog({ request, onClose }: { request: ProductO
       {field(t('admin.products.columns.status'), product.archivedAt ? t('adminV7.archived') : t(product.active ? 'admin.common.active' : 'admin.common.inactive'))}
       {field(t('admin.products.columns.category'), category ? getLocalized(category.name, lang) : product.categoryId)}
       {field(t('admin.products.columns.brand'), brand?.name ?? product.brandId)}
-      {field(t('delivery.admin.availabilityType'), t(`adminV7.availability.${product.availabilityType ?? (product.stock > 0 ? 'in_stock' : 'on_order')}`))}
+      {field(t('delivery.admin.availabilityType'), product.availabilityType ? t(`adminV7.availability.${product.availabilityType}`) : t('delivery.admin.availabilityUnset'))}
       {field(t('delivery.admin.leadMin'), product.leadTimeDays?.min ?? '—')}
       {field(t('delivery.admin.leadMax'), product.leadTimeDays?.max ?? '—')}
       {field(t('delivery.admin.handlingOverride'), product.handlingDays ?? '—')}
       {field(t('delivery.admin.pickupReady'), t(product.pickupReady === false ? 'adminV7.no' : 'adminV7.yes'))}
-      {product.variants?.map((variant) => <div key={variant.id}><dt className="inline text-ink-muted">{t('adminExtra.variantStock')} · {getLocalized(variant.label, lang)}: </dt><dd className="inline">{variant.stock ?? '—'}</dd></div>)}
     </dl>;
   };
   const successCount = previousSuccesses + (committed ? rows.filter((r) => !r.errorCode).length : 0);

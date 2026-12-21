@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { computeRawDiscountedPrice } from './pricing';
+import type { ProductAttributes } from '../services/types';
 
 /**
  * Armenian phone validation:
@@ -51,6 +52,45 @@ const optionalLocalizedSchema = z
     ru: z.string().trim(),
   })
   .optional();
+
+function validateProductRules(data: {
+  originalPrice: number;
+  discountType: 'none' | 'percent' | 'fixed';
+  discountValue?: number;
+  discountStartsAt?: string;
+  discountEndsAt?: string;
+  leadTimeDays?: { min?: number; max?: number };
+}, ctx: z.RefinementCtx, allowZeroPrice = false) {
+    if (!Number.isFinite(data.originalPrice) || (allowZeroPrice ? data.originalPrice < 0 : data.originalPrice <= 0)) {
+      ctx.addIssue({ code: 'custom', path: ['originalPrice'], message: 'validation.pricePositive' });
+    }
+    if (data.discountType !== 'none') {
+      if (data.discountValue === undefined || !Number.isFinite(data.discountValue) || data.discountValue <= 0) {
+        ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'admin.products.pricing.invalidDiscountValue' });
+      } else if (data.discountType === 'percent' && (data.discountValue < 1 || data.discountValue > 100)) {
+        ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'admin.products.pricing.discountPercentRange' });
+      } else if (data.discountType === 'fixed' && data.discountValue >= data.originalPrice) {
+        ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'admin.products.pricing.discountFixedMax' });
+      } else if (Number.isFinite(data.originalPrice) && data.originalPrice > 0) {
+        const discounted = computeRawDiscountedPrice(data.originalPrice, { type: data.discountType, value: data.discountValue });
+        if (discounted <= 0 || discounted >= data.originalPrice) {
+          ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'admin.products.pricing.invalidDiscountedPrice' });
+        }
+      }
+      if (data.discountStartsAt && data.discountEndsAt) {
+        const start = Date.parse(data.discountStartsAt);
+        const end = Date.parse(data.discountEndsAt);
+        if (Number.isFinite(start) && Number.isFinite(end) && end <= start) {
+          ctx.addIssue({ code: 'custom', path: ['discountEndsAt'], message: 'admin.products.pricing.discountEndBeforeStart' });
+        }
+      }
+    }
+    const { min, max } = data.leadTimeDays ?? {};
+    if (min !== undefined || max !== undefined) {
+      if (min === undefined || max === undefined) ctx.addIssue({ code: 'custom', path: ['leadTimeDays', min === undefined ? 'min' : 'max'], message: 'validation.required' });
+      else if (min > max) ctx.addIssue({ code: 'custom', path: ['leadTimeDays', 'min'], message: 'delivery.admin.leadRangeInvalid' });
+    }
+}
 
 export const productFormSchema = z
   .object({
@@ -124,7 +164,10 @@ export const productFormSchema = z
     supplierProductCode: z.string().trim().max(100).optional(),
     active: z.boolean(),
     availabilityType: z
-      .enum(['in_stock', 'on_order', 'out_of_stock', 'discontinued'])
+      .union([
+        z.enum(['in_stock', 'on_order', 'out_of_stock', 'discontinued']),
+        z.literal(''),
+      ])
       .optional(),
     leadTimeDays: z
       .object({
@@ -156,89 +199,28 @@ export const productFormSchema = z
       })
       .optional(),
   })
-  .superRefine((data, ctx) => {
-    if (!Number.isFinite(data.originalPrice) || data.originalPrice <= 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['originalPrice'],
-        message: 'validation.pricePositive',
-      });
-    }
+  .superRefine((data, ctx) => validateProductRules(data, ctx));
 
-    if (data.discountType !== 'none') {
-      if (
-        data.discountValue === undefined ||
-        !Number.isFinite(data.discountValue) ||
-        data.discountValue <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['discountValue'],
-          message: 'admin.products.pricing.invalidDiscountValue',
-        });
-      } else if (
-        data.discountType === 'percent' &&
-        (data.discountValue < 1 || data.discountValue > 100)
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['discountValue'],
-          message: 'admin.products.pricing.discountPercentRange',
-        });
-      } else if (
-        data.discountType === 'fixed' &&
-        data.discountValue >= data.originalPrice
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['discountValue'],
-          message: 'admin.products.pricing.discountFixedMax',
-        });
-      } else if (Number.isFinite(data.originalPrice) && data.originalPrice > 0) {
-        const discounted = computeRawDiscountedPrice(data.originalPrice, {
-          type: data.discountType,
-          value: data.discountValue,
-        });
-        if (discounted <= 0 || discounted >= data.originalPrice) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['discountValue'],
-            message: 'admin.products.pricing.invalidDiscountedPrice',
-          });
-        }
-      }
+// The HTTP catalog does not require invented display specs, images, a brand,
+// or translated descriptions to save an incomplete draft. Publication-specific
+// category attributes are validated against the loaded definitions in the editor.
+export const productEditorSchema = productFormSchema.safeExtend({
+  slug: z.string().trim().regex(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/, { message: 'validation.slugFormat' }).max(200, { message: 'productEditor.invalidValue' }),
+  name: z.object({ hy: z.string().trim().min(1, { message: 'validation.required' }).max(220, { message: 'productEditor.invalidValue' }), ru: z.string().trim().max(220, { message: 'productEditor.invalidValue' }) }),
+  description: z.object({ hy: z.string().trim().max(20000, { message: 'productEditor.invalidValue' }), ru: z.string().trim().max(20000, { message: 'productEditor.invalidValue' }) }),
+  cost: z.number({ message: 'admin.products.pricing.costRequired' }).min(0, { message: 'admin.products.pricing.costRequired' }),
+  categoryId: z.string(),
+  brandId: z.string(),
+  images: z.array(imageUrlOrDataSchema).max(6),
+  specs: z.array(z.object({ key: z.object({ hy: z.string(), ru: z.string() }), value: z.object({ hy: z.string(), ru: z.string() }) })),
+  sku: z.string().trim().min(1, { message: 'validation.required' }).max(90, { message: 'productEditor.invalidValue' }).regex(/^[A-Za-z0-9._\-/]+$/, { message: 'productEditor.invalidValue' }),
+  attributes: z.custom<ProductAttributes>().optional(),
+});
 
-      if (data.discountStartsAt && data.discountEndsAt) {
-        const s = Date.parse(data.discountStartsAt);
-        const e = Date.parse(data.discountEndsAt);
-        if (Number.isFinite(s) && Number.isFinite(e) && e <= s) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['discountEndsAt'],
-            message: 'admin.products.pricing.discountEndBeforeStart',
-          });
-        }
-      }
-    }
-
-    const leadMin = data.leadTimeDays?.min;
-    const leadMax = data.leadTimeDays?.max;
-    if (leadMin !== undefined || leadMax !== undefined) {
-      if (leadMin === undefined || leadMax === undefined) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['leadTimeDays', leadMin === undefined ? 'min' : 'max'],
-          message: 'validation.required',
-        });
-      } else if (leadMin > leadMax) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['leadTimeDays', 'min'],
-          message: 'delivery.admin.leadRangeInvalid',
-        });
-      }
-    }
-  });
+export const productDraftSchema = z.object({
+  ...productEditorSchema.shape,
+  originalPrice: z.number({ message: 'validation.pricePositive' }).min(0, { message: 'validation.pricePositive' }),
+}).superRefine((data, context) => validateProductRules(data, context, true));
 
 export const categoryFormSchema = z.object({
   name: localizedStringSchema,
@@ -650,7 +632,7 @@ export const notificationTemplateSchema = z.object({
   smsBody: localizedStringSchema,
 });
 
-export type ProductFormValues = z.infer<typeof productFormSchema>;
+export type ProductFormValues = z.infer<typeof productEditorSchema>;
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 export type BrandFormValues = z.infer<typeof brandFormSchema>;
 export type CouponFormValues = z.infer<typeof couponFormSchema>;

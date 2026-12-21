@@ -1,5 +1,6 @@
 import type { AdminProduct, InventoryChange, LocalizedString, OperationResult, StockMovement, StockMovementReason } from '../types';
 import { ApiError } from '../types';
+import { adminFetchProduct } from './catalog';
 import * as http from './inventory';
 
 /**
@@ -257,7 +258,7 @@ export const inventoryTransport = {
     const sellable = input.change.variantId
       ? { sellableType: 'variant' as const, sellableId: input.change.variantId }
       : { sellableType: 'product' as const, sellableId: input.productId };
-    await http.adjustStock({
+    const result = await http.adjustStock({
       warehouseId,
       ...sellable,
       reason: ADJUST_REASON[input.change.reason],
@@ -265,8 +266,10 @@ export const inventoryTransport = {
       note: input.change.note,
       idempotencyKey: input.operationId || null,
     });
-    // The caller's query invalidation re-reads the authoritative product; we
-    // deliberately surface no client-side stock number.
-    return { value: undefined as unknown as AdminProduct, replayed: false, productIds: [input.productId] };
+    // Re-read the authoritative product after the InventoryEngine commit so the
+    // caller gets a real product projection (id/version/availability) instead of
+    // an invented stock number or undefined.
+    const product = await adminFetchProduct(input.productId);
+    return { value: product, replayed: result.replayed, productIds: [input.productId] };
   },
 };

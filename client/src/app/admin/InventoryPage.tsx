@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownUp, Boxes, Search } from 'lucide-react';
-import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -33,9 +33,9 @@ import { Switch } from '../../components/ui/switch';
 import {
   useAdminProducts,
   useAdminStockMovements,
-  useStoreSettings,
 } from '../../features/admin';
 import { cn, formatDateTime, getLocalized } from '../../lib/utils';
+import { queryKeys } from '../../lib/queryKeys';
 import {
   stockAdjustmentSchema,
   type StockAdjustmentFormValues,
@@ -76,7 +76,6 @@ export function InventoryPage() {
   const [tab, setTab] = useState<'stock' | 'ledger' | 'incoming' | 'planning'>('stock');
   const [page, setPage] = useState(1);
   const [stockFilter, setStockFilter] = useState<'all' | 'out' | 'incoming'>('all');
-  const [thresholdVersions, setThresholdVersions] = useState<Record<string, number>>({});
   const [reviewAdjustment, setReviewAdjustment] = useState<StockAdjustmentFormValues | null>(null);
   const [discardAdjustment, setDiscardAdjustment] = useState(false);
   const [search, setSearch] = useState('');
@@ -84,16 +83,10 @@ export function InventoryPage() {
     () => searchParams.get('low') === '1',
   );
   const [adjustTarget, setAdjustTarget] = useState<AdminProduct | null>(null);
-  const [thresholdDrafts, setThresholdDrafts] = useState<Record<string, string>>(
-    {},
-  );
 
   useEffect(() => {
     setLowStockOnly(searchParams.get('low') === '1');
   }, [searchParams]);
-
-  const settingsQuery = useStoreSettings();
-  const defaultThreshold = settingsQuery.data?.defaultLowStockThreshold ?? 3;
 
   const productsQuery = useAdminProducts({
     page,
@@ -115,8 +108,32 @@ export function InventoryPage() {
     },
   });
 
+  const adjustVariantId = adjustForm.watch('variantId');
+  const adjustVariants = adjustTarget?.variants ?? [];
+  const hasAdjustVariants = adjustVariants.length > 0;
+  const productPictureQuery = useQuery({
+    queryKey: queryKeys.admin.inventoryPicture.product(adjustTarget?.id),
+    queryFn: () => api.inventoryApi.getPicture(`product:${adjustTarget!.id}`),
+    enabled: Boolean(adjustTarget) && !hasAdjustVariants,
+    staleTime: 0,
+  });
+  const variantPictureQuery = useQuery({
+    queryKey: queryKeys.admin.inventoryPicture.variant(adjustVariantId),
+    queryFn: () => api.inventoryApi.getPicture(`variant:${adjustVariantId}`),
+    enabled: Boolean(adjustTarget) && hasAdjustVariants && Boolean(adjustVariantId),
+    staleTime: 0,
+  });
+  const adjustPicture = hasAdjustVariants ? variantPictureQuery.data : productPictureQuery.data;
+  const adjustPictureLoading = hasAdjustVariants ? variantPictureQuery.isLoading : productPictureQuery.isLoading;
+  const adjustPictureError = hasAdjustVariants ? variantPictureQuery.isError : productPictureQuery.isError;
+  const retryAdjustPicture = () => {
+    if (hasAdjustVariants) void variantPictureQuery.refetch();
+    else void productPictureQuery.refetch();
+  };
+
   const openAdjust = (product: AdminProduct) => {
     setAdjustTarget(product);
+    setReviewAdjustment(null);
     adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
   };
 
@@ -125,27 +142,23 @@ export function InventoryPage() {
     if (adjustForm.formState.isDirty) setDiscardAdjustment(true); else setAdjustTarget(null);
   };
   const handleAdjustSubmit = (values: StockAdjustmentFormValues) => {
-    if (adjustTarget?.variants?.some((variant) => typeof variant.stock === 'number') && !values.variantId) {
-      adjustForm.setError('variantId', { message: 'retail.errors.VARIANT_REQUIRED' }); return;
+    if (hasAdjustVariants && !values.variantId) {
+      adjustForm.setError('variantId', { message: 'retail.errors.VARIANT_REQUIRED' });
+      return;
+    }
+    if (!adjustPicture) {
+      adjustForm.setError('root', { message: 'adminExtra.inventoryUnavailable' });
+      return;
     }
     setReviewAdjustment(values);
   };
   const commitAdjustment = async () => {
-    if (!adjustTarget || !reviewAdjustment) return;
+    if (!adjustTarget || !reviewAdjustment || !adjustPicture) return;
     const payload = { productId: adjustTarget.id, expectedVersion: adjustTarget.version ?? 1,
       change: { kind: 'adjust' as const, ...reviewAdjustment, variantId: reviewAdjustment.variantId || undefined } };
     const saved = await operation.execute('inventory_change', payload, (operationId) => api.adminCommitInventory({ ...payload, operationId }));
     if (saved) { setReviewAdjustment(null); setAdjustTarget(null); adjustForm.reset(); }
   };
-  const handleSaveThreshold = async (product: AdminProduct) => {
-    const raw = thresholdDrafts[product.id];
-    const threshold = Number(raw);
-    if (!raw?.trim() || !Number.isSafeInteger(threshold) || threshold < 0 || threshold > 1000000) { toast.error(t('retail.fieldError')); return; }
-    const payload = { productId: product.id, expectedVersion: thresholdVersions[product.id] ?? product.version ?? 1,
-      change: { kind: 'threshold' as const, threshold } };
-    const saved = await operation.execute('inventory_change', payload, (operationId) => api.adminCommitInventory({ ...payload, operationId }));
-    if (saved) setThresholdDrafts((drafts) => { const next = { ...drafts }; delete next[product.id]; return next; });
-  }; 
 
   const productColumns = useMemo<ColumnDef<AdminProduct, unknown>[]>(
     () => [
@@ -189,46 +202,6 @@ export function InventoryPage() {
         ),
       },
       {
-        id: 'threshold',
-        header: t('adminExtra.inventoryThresholdLabel'),
-        meta: { align: 'center' },
-        cell: ({ row }) => {
-          const p = row.original;
-          const baseThreshold = p.lowStockThreshold ?? defaultThreshold;
-          const current =
-            thresholdDrafts[p.id] ?? String(baseThreshold);
-          return (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Input
-                type="number"
-                min={0}
-                value={current}
-                disabled={operation.busy}
-                onChange={(e) => {
-                  if (thresholdDrafts[p.id] === undefined) setThresholdVersions((versions) => ({ ...versions, [p.id]: p.version ?? 1 }));
-                  setThresholdDrafts((prev) => ({ ...prev, [p.id]: e.target.value }));
-                }}
-                className="h-9 [@media(pointer:coarse)]:h-11 w-20 text-center font-sans text-base sm:text-small tabular-nums"
-                aria-label={t('adminExtra.inventoryThresholdLabel')}
-              />
-              {thresholdDrafts[p.id] !== undefined &&
-                Number(thresholdDrafts[p.id]) !== baseThreshold && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="secondary"
-                    className="[@media(pointer:coarse)]:min-h-11"
-                    onClick={() => void handleSaveThreshold(p)}
-                    disabled={operation.busy}
-                  >
-                    {t('adminExtra.inlineSave')}
-                  </Button>
-                )}
-            </div>
-          );
-        },
-      },
-      {
         id: 'actions',
         header: t('admin.common.actions'),
         meta: { align: 'right' },
@@ -245,7 +218,7 @@ export function InventoryPage() {
         ),
       },
     ],
-    [lang, t, thresholdDrafts, operation, defaultThreshold, thresholdVersions],
+    [lang, t],
   );
 
   const ledgerColumns = useMemo<ColumnDef<StockMovement, unknown>[]>(
@@ -331,6 +304,7 @@ export function InventoryPage() {
   if (productsQuery.isError || movementsQuery.isError) {
     return (
       <ErrorState
+        error={productsQuery.error ?? movementsQuery.error}
         onRetry={() => {
           void productsQuery.refetch();
           void movementsQuery.refetch();
@@ -341,11 +315,11 @@ export function InventoryPage() {
 
   return (
     <AdminPage title={t('adminExtra.inventoryTitle')}>
-      <RetailFormGuard dirty={Boolean(adjustTarget && adjustForm.formState.isDirty) || Object.keys(thresholdDrafts).length > 0} busy={operation.busy} />
+      <RetailFormGuard dirty={Boolean(adjustTarget && adjustForm.formState.isDirty)} busy={operation.busy} />
       <div className="space-y-6">
         <p className="text-small text-ink-muted">{t('retail.availableHint')}</p>
         <OperationRecovery pending={Boolean(operation.pending)} busy={operation.busy} onRecover={() => void operation.recover().then((result) => {
-          if (result) { setReviewAdjustment(null); setAdjustTarget(null); adjustForm.reset(); setThresholdDrafts({}); }
+          if (result) { setReviewAdjustment(null); setAdjustTarget(null); adjustForm.reset(); }
         })} />
         <div role="group" aria-label={t('adminExtra.inventoryTitle')} className="flex flex-wrap items-center gap-1 rounded-card border border-border-subtle bg-surface p-2">
           <button
@@ -508,12 +482,11 @@ export function InventoryPage() {
                     {getLocalized(adjustTarget.name, lang)}
                   </p>
                   <p className="font-mono text-caption text-ink-muted">
-                    {adjustTarget.sku} · {t('admin.products.columns.stock')}:{' '}
-                    {adjustTarget.stock}
+                    {adjustTarget.sku}
                   </p>
                 </div>
 
-                {adjustTarget.variants?.some((variant) => typeof variant.stock === 'number') && (
+                {hasAdjustVariants && (
                   <FieldWrapper
                     htmlFor="adjust-variant"
                     label={t('retail.variant')}
@@ -522,12 +495,45 @@ export function InventoryPage() {
                   >
                     <select id="adjust-variant" className={retailSelectClass} {...adjustForm.register('variantId')} disabled={operation.busy}>
                       <option value="">{t('retail.select')}</option>
-                      {adjustTarget.variants.filter((variant) => typeof variant.stock === 'number').map((variant) => (
-                        <option key={variant.id} value={variant.id}>{getLocalized(variant.label, lang)} · {variant.stock}</option>
+                      {adjustVariants.map((variant) => (
+                        <option key={variant.id} value={variant.id}>{getLocalized(variant.label, lang) || variant.id}</option>
                       ))}
                     </select>
                   </FieldWrapper>
                 )}
+
+                {adjustPicture ? (
+                  <dl className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-4">
+                    {(
+                      [
+                        ['onHand', t('adminExtra.inventoryOnHand'), adjustPicture.totals.onHand],
+                        ['reserved', t('adminExtra.inventoryReserved'), adjustPicture.totals.reserved],
+                        ['available', t('adminExtra.inventoryAvailable'), adjustPicture.totals.available],
+                        ['incoming', t('adminExtra.inventoryIncoming'), adjustPicture.totals.incoming],
+                      ] as const
+                    ).map(([key, label, value]) => (
+                      <div key={key}>
+                        <dt className="text-ink-muted">{label}</dt>
+                        <dd className="font-sans text-small font-semibold text-ink tabular-nums">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <div role="status" className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
+                    <span>{adjustPictureLoading ? t('common.loading') : t('adminExtra.inventoryUnavailable')}</span>
+                    {adjustPictureError && !adjustPictureLoading && (
+                      <Button type="button" variant="secondary" size="sm" onClick={retryAdjustPicture}>
+                        {t('common.retry')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {adjustForm.formState.errors.root?.message && (
+                  <p role="alert" className="text-caption text-lumex-error-text">
+                    {t(adjustForm.formState.errors.root.message)}
+                  </p>
+                )}
+                <p className="text-caption text-ink-muted">{t('adminExtra.inventoryManagedHint')}</p>
                 <FieldWrapper
                   htmlFor="adjust-delta"
                   label={t('adminExtra.stockDeltaLabel')}
@@ -589,7 +595,7 @@ export function InventoryPage() {
                   >
                     {t('admin.common.cancel')}
                   </Button>
-                  <Button type="submit" loading={operation.busy} disabled={operation.busy}>
+                  <Button type="submit" loading={operation.busy} disabled={operation.busy || !adjustPicture}>
                     <span>{t('admin.common.save')}</span>
                   </Button>
                 </DialogFooter>
@@ -603,10 +609,12 @@ export function InventoryPage() {
                       {getLocalized(adjustTarget.name, lang)}
                       {reviewAdjustment.variantId ? ` · ${reviewAdjustment.variantId}` : ''}
                     </p>
-                    <p className="font-sans tabular-nums text-ink">
-                      {adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock} →{' '}
-                      {(adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock) + reviewAdjustment.delta}
-                    </p>
+                    {adjustPicture && (
+                      <p className="font-sans tabular-nums text-ink">
+                        {t('adminExtra.inventoryAvailable')}: {adjustPicture.totals.available} →{' '}
+                        {adjustPicture.totals.available + reviewAdjustment.delta}
+                      </p>
+                    )}
                     <p className="text-caption text-ink-muted">
                       {t(getReasonLabelKey(reviewAdjustment.reason))}: {reviewAdjustment.note}
                     </p>

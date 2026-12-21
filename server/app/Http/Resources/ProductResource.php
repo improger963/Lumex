@@ -44,9 +44,9 @@ class ProductResource extends JsonResource
         // would otherwise advertise a one-star-less "0.0 (0)" everywhere (§6).
         // getAttributes() is used because Model::shouldBeStrict() refuses reads of
         // columns a query never selected.
-        $stats = $p->getAttributes();
-        $reviewCount = isset($stats['review_count']) ? (int) $stats['review_count'] : null;
-        $ratingAvg = isset($stats['rating_avg']) ? round((float) $stats['rating_avg'], 1) : null;
+        $raw = $p->getAttributes();
+        $reviewCount = isset($raw['review_count']) ? (int) $raw['review_count'] : null;
+        $ratingAvg = isset($raw['rating_avg']) ? round((float) $raw['rating_avg'], 1) : null;
 
         $payload = [
             'id' => (string) $p->id,
@@ -63,6 +63,28 @@ class ProductResource extends JsonResource
             'unit' => $p->unit,
             'package' => $p->package,
             'dimensions' => $p->dimensions,
+            // Commercial promise (separate from physical inventory availability).
+            //
+            // Read from the raw attribute map for the same reason as the review
+            // stats above (BUG-016): Model::shouldBeStrict() raises
+            // MissingAttributeException on a column the query never projected, so a
+            // bare $p->availability_type turned every product response — admin
+            // directory across all pagination/sort/filter variants, the editor,
+            // storefront list/detail/related/by-ids/search and the discount picker —
+            // into HTTP 500 as soon as code and schema disagreed. These BUG-015
+            // columns are nullable deliberately: a product that never carried a
+            // promise answers null, which the UI renders as "unspecified" rather
+            // than as an invented default. This guards a projection, not a fault —
+            // writes still hit the real columns via UpsertProduct, and
+            // CatalogContractTest asserts the schema is present.
+            //
+            // Raw values bypass the model's casts, so each one is cast explicitly.
+            'availabilityType' => $raw['availability_type'] ?? null,
+            'leadTimeDays' => isset($raw['lead_time_days_min'], $raw['lead_time_days_max'])
+                ? ['min' => (int) $raw['lead_time_days_min'], 'max' => (int) $raw['lead_time_days_max']]
+                : null,
+            'handlingDays' => isset($raw['handling_days']) ? (int) $raw['handling_days'] : null,
+            'pickupReady' => isset($raw['pickup_ready']) ? (bool) $raw['pickup_ready'] : null,
             'categoryId' => $p->category_id !== null ? (string) $p->category_id : null,
             'brandId' => $p->brand_id !== null ? (string) $p->brand_id : null,
             'category' => $p->relationLoaded('category') && $p->category !== null
@@ -75,6 +97,7 @@ class ProductResource extends JsonResource
                 ? ProductImageResource::collection($p->images)->resolve($request)
                 : [],
             'specs' => $this->specs($request),
+            'attributes' => $this->attributeInputs(),
             'variants' => $p->relationLoaded('variants')
                 ? ProductVariantResource::collection($p->variants)->resolve($request)
                 : [],
@@ -141,6 +164,32 @@ class ProductResource extends JsonResource
                 'key' => $attr->localized('label'),
                 'value' => ['hy' => $this->renderValue($av, 'hy'), 'ru' => $this->renderValue($av, 'ru')],
             ];
+        }
+
+        return $out;
+    }
+
+    /** Round-trip base attributes by machine code, never by translated display labels. */
+    private function attributeInputs(): array
+    {
+        $out = [];
+        if (! $this->resource->relationLoaded('attributeValues')) {
+            return $out;
+        }
+        foreach ($this->resource->attributeValues as $value) {
+            if ($value->variant_id !== null || ! $value->relationLoaded('attribute')) {
+                continue;
+            }
+            $out[$value->attribute->code] = match ($value->value_type) {
+                AttributeType::Boolean => $value->value_bool,
+                AttributeType::Select => $value->relationLoaded('option') ? $value->option?->value : null,
+                AttributeType::MultiSelect => $value->attribute->relationLoaded('options')
+                    ? $value->attribute->options->whereIn('id', $value->value_multi ?? [])->pluck('value')->all() : [],
+                AttributeType::Integer => $value->value_number !== null ? (int) $value->value_number : null,
+                AttributeType::Decimal => $value->value_number !== null ? (float) $value->value_number : null,
+                AttributeType::Measurement => ['value' => $value->value_number !== null ? (float) $value->value_number : null, 'text' => $value->value_text, 'unit' => $value->value_unit],
+                default => $value->value_text ?? $value->value_number,
+            };
         }
 
         return $out;

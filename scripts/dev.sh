@@ -85,9 +85,27 @@ stop_service() {
   ok "$name stopped"
 }
 
+# BUG-016 guard: an additive migration that is committed but never applied is
+# invisible to the sqlite test suite while every read of the new column raises a
+# 500 against live MySQL (Model::shouldBeStrict() refuses attributes the schema
+# never gained). Warn before the API starts so the operator runs 'make migrate'
+# instead of chasing stack traces. Never runs a migration itself.
+warn_on_pending_migrations() {
+  [ -f "$SERVER_DIR/artisan" ] || return 0
+  port_listening 3306 || return 0   # nothing live to be stale against
+  command -v timeout >/dev/null 2>&1 || return 0
+  local status
+  status="$(cd "$SERVER_DIR" && timeout 20 php artisan migrate:status 2>/dev/null)" || return 0
+  if printf '%s' "$status" | grep -Eiq 'pending'; then
+    warn "PENDING migrations in the live database — new columns will 500 on read."
+    warn "  Run 'make migrate' (additive only, never fresh/wipe) before debugging the API."
+  fi
+}
+
 cmd_start() {
   local list="${*:-$LUMEX_APP_SERVICES}"
   local rc=0
+  case " $list " in *" laravel "*) warn_on_pending_migrations ;; esac
   for s in $list; do start_service "$s" || rc=1; done
   return $rc
 }

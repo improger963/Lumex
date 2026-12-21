@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\HasLocalizedRules;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 /**
  * Create/update a product (V3 §07–§08). One request class for both.
@@ -51,7 +52,7 @@ final class ProductRequest extends FormRequest
                 'manufacturerModel' => ['nullable', 'string', 'max:120'],
                 'barcode' => ['nullable', 'string', 'max:64'],
                 'gtin' => ['nullable', 'string', 'max:64'],
-                'categoryId' => ['nullable', 'integer', 'exists:categories,id'],
+                'categoryId' => ['sometimes', 'nullable', 'integer', 'exists:categories,id'],
                 'brandId' => ['nullable', 'integer', 'exists:brands,id'],
                 'unit' => ['nullable', 'string', 'max:24'],
                 'package' => ['nullable', 'array'],
@@ -63,9 +64,43 @@ final class ProductRequest extends FormRequest
                 'isFeatured' => ['sometimes', 'boolean'],
                 'order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
                 'status' => ['nullable', 'string', 'in:draft,published,archived'],
+                'availabilityType' => ['sometimes', 'nullable', 'string', 'in:in_stock,on_order,out_of_stock,discontinued'],
+                'leadTimeDays' => ['sometimes', 'nullable', 'array'],
+                'leadTimeDays.min' => ['nullable', 'integer', 'min:0', 'max:365'],
+                'leadTimeDays.max' => ['nullable', 'integer', 'min:0', 'max:365'],
+                'handlingDays' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:60'],
+                'pickupReady' => ['sometimes', 'nullable', 'boolean'],
                 'attributes' => ['sometimes', 'array'],
                 'expectedVersion' => ['nullable', 'integer', 'min:1'],
             ],
         );
+    }
+
+    /**
+     * A supplier lead-time override is a complete range or absent. Rejecting a
+     * half-filled or inverted range here keeps the stored columns consistent.
+     *
+     * @return list<\Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if (! $this->has('leadTimeDays') || ! is_array($this->input('leadTimeDays'))) {
+                    return;
+                }
+                $lead = $this->input('leadTimeDays');
+                $hasMin = isset($lead['min']) && $lead['min'] !== '';
+                $hasMax = isset($lead['max']) && $lead['max'] !== '';
+                if ($hasMin !== $hasMax) {
+                    $validator->errors()->add('leadTimeDays', __('validation.required'));
+
+                    return;
+                }
+                if ($hasMin && $hasMax && (int) $lead['min'] > (int) $lead['max']) {
+                    $validator->errors()->add('leadTimeDays.min', __('validation.required'));
+                }
+            },
+        ];
     }
 }

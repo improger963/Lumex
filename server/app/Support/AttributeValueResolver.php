@@ -25,24 +25,33 @@ use App\Models\ProductAttributeValue;
 final class AttributeValueResolver
 {
     /**
-     * Persist the full attribute value set for a product (full replace of the
-     * base-product rows; variant-scoped rows are untouched here).
+     * Apply the provided attribute values to a product (patch semantics: keys
+     * absent from the input keep their stored rows, an explicit empty/null
+     * value deletes the row; variant-scoped rows are untouched here).
+     *
+     * BUG-015: the previous loop iterated every definition and deleted any row
+     * whose key was omitted, so a sparse edit or a category change silently
+     * erased saved specifications. Only keys actually sent are touched now.
      *
      * @param  array<string, mixed>  $input  code => raw value
      * @param  array<string, AttributeDefinition>  $definitions  code => definition
      */
     public function replaceForProduct(int $productId, array $input, array $definitions): void
     {
-        foreach ($definitions as $code => $def) {
-            $present = array_key_exists($code, $input);
-            $raw = $input[$code] ?? null;
+        foreach ($input as $code => $raw) {
+            $def = $definitions[$code] ?? null;
+            if ($def === null) {
+                // Unknown codes are rejected by the product Action against the
+                // admin-managed definitions; importers pass only bound codes.
+                continue;
+            }
             $existing = ProductAttributeValue::query()
                 ->where('product_id', $productId)
                 ->where('attribute_definition_id', $def->id)
                 ->whereNull('variant_id')
                 ->first();
 
-            if (! $present || $raw === null || $raw === '' || $raw === []) {
+            if (! self::isFilled($raw)) {
                 $existing?->delete();
 
                 continue;
@@ -69,21 +78,32 @@ final class AttributeValueResolver
         $row->value_multi = null;
         $row->value_unit = null;
 
+        $structured = in_array($def->type, [AttributeType::MultiSelect, AttributeType::Measurement], true);
+        if ((! $structured && ! is_scalar($raw))
+            || ($def->type === AttributeType::MultiSelect && (! is_array($raw) || count(array_filter($raw, 'is_scalar')) !== count($raw)))
+            || ($def->type === AttributeType::Measurement && (! is_scalar($raw) && ! is_array($raw)
+                || is_array($raw) && count(array_filter($raw, fn ($value) => $value === null || is_scalar($value))) !== count($raw)))) {
+            throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.errors.INVALID_ATTRIBUTE_VALUE', ['code' => $def->code]), ['attributeCode' => $def->code]);
+        }
+
         switch ($def->type) {
             case AttributeType::Integer:
-                if (! is_numeric($raw) || (int) $raw != (float) $raw) {
-                    throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.attribute.integer', ['code' => $def->code]));
+                if (! is_numeric($raw) || ! is_finite((float) $raw) || (int) $raw != (float) $raw) {
+                    throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.attribute.integer', ['code' => $def->code]), ['attributeCode' => $def->code]);
                 }
                 $row->value_number = (int) $raw;
                 break;
             case AttributeType::Decimal:
-                if (! is_numeric($raw)) {
-                    throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.attribute.decimal', ['code' => $def->code]));
+                if (! is_numeric($raw) || ! is_finite((float) $raw)) {
+                    throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.attribute.decimal', ['code' => $def->code]), ['attributeCode' => $def->code]);
                 }
                 $row->value_number = (float) $raw;
                 break;
             case AttributeType::Boolean:
-                $row->value_bool = filter_var($raw, FILTER_VALIDATE_BOOLEAN);
+                $row->value_bool = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($row->value_bool === null) {
+                    throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.errors.INVALID_ATTRIBUTE_VALUE', ['code' => $def->code]), ['attributeCode' => $def->code]);
+                }
                 break;
             case AttributeType::Select:
                 $option = $this->resolveOption($def, (string) $raw);
@@ -101,6 +121,9 @@ final class AttributeValueResolver
                 break;
             case AttributeType::Measurement:
                 if (is_array($raw)) {
+                    if (isset($raw['value']) && $raw['value'] !== '' && (! is_numeric($raw['value']) || ! is_finite((float) $raw['value']))) {
+                        throw new ApiException(422, 'INVALID_ATTRIBUTE_VALUE', __('catalog.attribute.decimal', ['code' => $def->code]), ['attributeCode' => $def->code]);
+                    }
                     $row->value_number = isset($raw['value']) && is_numeric($raw['value']) ? (float) $raw['value'] : null;
                     $row->value_unit = isset($raw['unit']) ? (string) $raw['unit'] : $def->unit;
                     $row->value_text = $row->value_number === null ? (string) ($raw['text'] ?? '') : null;
@@ -124,7 +147,7 @@ final class AttributeValueResolver
             ->first();
 
         if ($option === null) {
-            throw new ApiException(422, 'UNKNOWN_ATTRIBUTE_OPTION', __('catalog.attribute.option', ['code' => $def->code, 'value' => $value]));
+            throw new ApiException(422, 'UNKNOWN_ATTRIBUTE_OPTION', __('catalog.attribute.option', ['code' => $def->code, 'value' => $value]), ['attributeCode' => $def->code]);
         }
 
         return (int) $option->id;
@@ -136,6 +159,6 @@ final class AttributeValueResolver
      */
     public static function isFilled(mixed $raw): bool
     {
-        return ! ($raw === null || $raw === '' || $raw === []);
+        return ! ($raw === null || (is_string($raw) && trim($raw) === '') || $raw === []);
     }
 }

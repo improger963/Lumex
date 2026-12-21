@@ -421,7 +421,9 @@ function resolveAvailability(
   product: DeliveryProductInput,
 ): ProductAvailabilityType {
   if (product.availabilityType) return product.availabilityType;
-  return product.stock > 0 ? 'in_stock' : 'on_order';
+  // Without an explicit commercial setting only physical availability can be
+  // reported: never invent an on-order promise or claim false in-stock (BUG-015).
+  return product.stock > 0 ? 'in_stock' : 'out_of_stock';
 }
 
 function resolveTransit(

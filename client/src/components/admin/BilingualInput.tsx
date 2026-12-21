@@ -14,6 +14,7 @@ type BilingualInputProps = {
   multiline?: boolean;
   rows?: number;
   required?: boolean;
+  requiredRu?: boolean;
   placeholderHy?: string;
   placeholderRu?: string;
   disabled?: boolean;
@@ -31,6 +32,7 @@ export function BilingualInput({
   multiline = false,
   rows = 4,
   required = false,
+  requiredRu = required,
   placeholderHy,
   placeholderRu,
   disabled = false,
@@ -86,13 +88,13 @@ export function BilingualInput({
         <div className="min-w-0 space-y-2">
           <Label htmlFor={ruId}>
             {labelRu}
-            {required && <span className="ml-1 text-lumex-error-text">*</span>}
+            {requiredRu && <span className="ml-1 text-lumex-error-text">*</span>}
           </Label>
           {multiline ? (
             <Textarea
               id={ruId}
               lang="ru"
-              aria-required={required}
+              aria-required={requiredRu}
               rows={rows}
               disabled={disabled}
               placeholder={placeholderRu}
@@ -104,7 +106,7 @@ export function BilingualInput({
             <Input
               id={ruId}
               lang="ru"
-              aria-required={required}
+              aria-required={requiredRu}
               disabled={disabled}
               placeholder={placeholderRu}
               aria-invalid={Boolean(errorRu)}

@@ -945,3 +945,274 @@ gates. Final manual acceptance stays with the operator.
     Existing Vite chunk-size warning is outside this CMS scope.
 - **Status:** FIXED (confirmed scoped gaps implemented and automated-verified;
   live/manual acceptance remains with the operator).
+
+---
+
+## BUG-015 — Product creation/publishing fails with `422 MISSING_REQUIRED_ATTRIBUTE`
+
+- **Severity:** P1 (required technical attributes could not be supplied from the
+  product editor, blocking publication and equivalent edits).
+- **Affected modules:** `ProductFormPage`, `SpecEditor`, product validation/i18n,
+  catalog HTTP transports/resources/controllers, `UpsertProduct`,
+  `AttributeValueResolver`, `SetProductStatus`, protected product preview, and
+  `ReverbTransport`; existing editor, media, storefront, catalog, and realtime tests.
+- **Confirmed root causes:**
+  1. The editor rendered generic display specifications but did not load the selected
+     category's attribute definitions or submit values by machine code. Product reads
+     lacked a typed, round-trippable attribute map for editing. Requirements come from
+     the exact category's `category_attribute.is_required` bindings; ancestor
+     requirements are not inherited under the existing contract.
+  2. Required markers/schema constraints disagreed with draft rules, the base price
+     was omitted from the save payload, and the incomplete-product error branch used
+     `PRODUCT_INCOMPLETE` instead of the server's `INCOMPLETE_PRODUCT`. Technical
+     errors lacked localized field feedback and first-invalid-field focus.
+  3. Category changes retained unrelated values. Publication checked raw input before
+     resolved stored values, allowing empty structured input to bypass completeness.
+  4. Product persistence and image synchronization are separate requests. An image or
+     final-read failure after a successful insert lost the saved identity and uploaded
+     URLs, so retries could insert again. Rapid actions and successful-save navigation
+     also needed synchronous guards.
+  5. Draft preview used the published-only detail path; inactive previews triggered
+     public-only auxiliary requests. Reverb startup could create competing sockets or
+     dial after disconnect, and liveness was reported before subscription acknowledgment;
+     stale authorization and error handling could leave incorrect state/rejections.
+- **Implemented fixes:**
+  1. Load every matching category binding, its localized labels/options, type, unit,
+     required flag, and order. Render text, integer, decimal, measurement, boolean,
+     select, and multi-select controls, with required stars and accessible field errors.
+     Product resources/transports preserve typed values, including `0` and `false`.
+  2. Validate supplied types/options and publication requirements before submission.
+     Incomplete drafts remain allowed; publishing and saving an active product still
+     enforce completeness. Armenian/Russian errors appear at the field; hidden sections
+     open and the first invalid field scrolls into view and receives focus. Failed saves
+     retain entered fields/images. Send the existing authoritative base-price payload.
+  3. Clear stale category errors/values while retaining shared bindings. Omitted category
+     and attribute patches preserve existing data; explicit category clearing works.
+     Server publication checks resolved base attributes, names/category/price, and reports
+     `details.attributeCode`. Malformed supplied values are rejected even for drafts;
+     refused publication rolls back edits/inserts transactionally.
+  4. Guard validation and mutation execution against mixed rapid actions. Partial saves
+     retain product id/version and completed uploaded URLs; retries update that record
+     and do not reupload completed images. Additions upload before old-image removal.
+     Normal save, draft, publish, save-and-add-another, and save-and-preview are wired;
+     successful navigation bypasses the unsaved-changes blocker synchronously.
+  5. Staff previews use a products-permission-gated endpoint with a public-safe resource,
+     never confidential cost. Preview URLs are noindex; inactive products cannot be
+     purchased and do not request public reviews/prices/related feeds or enter recently
+     viewed. Active storefront pricing and auxiliary requests remain unchanged.
+  6. Reuse the existing Reverb transport: deduplicate pending connections, cancel stale
+     startup, require channel acknowledgment for liveness, isolate pending/refused
+     subscriptions, ignore stale/released authorization completions, and safely clear
+     failed sockets/reconnect. Existing cross-tab events and local editor presence remain.
+- **Preserved guarantees:** Server validation, unique SKU/slug constraints, optimistic
+  versions, permissions/cost confidentiality, lifecycle publication/archival rules,
+  pricing and inventory authority, variant-scoped attributes, and existing query/event
+  architecture. No migration, deployment, live-product rewrite, or unrelated refactor.
+- **Verification:**
+  - Full client Vitest: **459 passed / 41 files**. Editor regressions cover required
+    fields/focus/data retention, all creation save intents, editing save intents,
+    category changes, server errors, and partial-save retry/duplicate guards. Media
+    tests cover upload/read failure recovery; storefront tests cover inactive/active
+    previews; cache tests verify category/product invalidation reaches attribute queries.
+  - Full server PHPUnit: **334 passed / 2,838 assertions** on isolated SQLite. Added
+    catalog contracts cover typed round-trip/zero/false, malformed values, incomplete
+    drafts, publication rollback/no duplicate insert, category cleanup, and preview
+    authorization/confidentiality; existing pricing/inventory/lifecycle tests stay green.
+  - Reverb transport: **27 tests passed**, including concurrent/canceled startup,
+    subscription acknowledgment/refusal, and released-topic authorization completion.
+  - TypeScript clean; guards **28 rules passed**; `pint --dirty --test` passed on
+    **10 PHP files**; production Vite build passed; `git diff --check` clean.
+- **Acceptance limits:** No authenticated editor browser acceptance in this pass.
+  Automated socket tests do not prove live private-channel delivery or cross-device
+  editor presence. Operator acceptance should exercise real uploads, Armenian/Russian
+  field feedback, category switches, draft/publish/edit/retry actions, and authenticated
+  Reverb reconnection. The existing Vite chunk-size warning and jsdom's unrelated
+  `window.scrollTo` notice remain outside this bug's scope.
+- **Status:** FIXED (scoped implementation and automated verification complete;
+  final live/manual acceptance remains with the operator).
+
+### Reopened (P1) — Product Persistence & Dynamic Attributes
+
+- **Operator reopen report:** stock quantity did not persist; changing availability
+  from "On order" to "In stock" did not persist after saving; the dynamic attribute
+  editing experience had been altered or restricted.
+- **Affected modules:** server `products` migration/model, `ProductRequest`,
+  `UpsertProduct`, `ProductResource`, `AdminProductController`,
+  `AdminAttributeController`, `AttributeValueResolver`, `SetProductStatus`,
+  `CatalogFilterService` facet contract and catalog feature tests; client
+  `ProductFormPage`, `InventoryPage`, `ProductsListPage`, `ProductOperationDialog`,
+  `SpecEditor`, `lib/delivery.ts`, `lib/validation.ts`, `lib/queryKeys.ts`,
+  catalog/inventory HTTP transports, `ProductPage` and admin/storefront regressions.
+- **Proven root causes:**
+  1. **Commercial availability was never persisted.** The product schema/request/
+     action/resource did not carry `availabilityType`, lead time, handling days or
+     pickup readiness. The editor hydration took availability from physical stock,
+     create/patch transports omitted these fields, and list/dialog/delivery helpers
+     fabricated "on order" or in-stock states when values were unset.
+  2. **Stock was presented as an editable product column that does not exist.**
+     `products` has no stock column; the request ignored `stock` and
+     `lowStockThreshold`, and the threshold endpoint returns 501. Physical stock is
+     owned by `InventoryEngine` through authorized inventory adjustments, with
+     variant-led products requiring variant-scoped balances. The previous editable
+     stock field and bulk/inline stock actions were therefore ineffective.
+  3. **Attribute writes were destructive full replaces.** `AttributeValueResolver`
+     iterated every definition and deleted rows whose code was absent from the
+     request, so sparse edits and category changes silently erased saved values.
+     Product reads needed a typed code-keyed map for editor round-trips, and the
+     category attribute editor needed all admin-managed definitions to preserve
+     incompatible values across category changes.
+  4. **Client query/validation drift:** inventory picture queries used raw inline
+     query keys (bypassing central invalidation), the delivery fallback promised
+     `on_order` without a commercial setting, and product list/CSV/bulk stock UI
+     implied stock could be imported or edited directly.
+- **Implemented fixes:**
+  1. Added nullable product columns for commercial availability (`availability_type`,
+     `lead_time_days_min/max`, `handling_days`, `pickup_ready`) with validation,
+     sparse patch semantics, explicit `null` clearing, admin/public resource
+     projection and separate physical `availability` appended from
+     `AvailabilityService`. The editor hydrates/saves these fields, offers an
+     explicit "unspecified" option, and never maps them onto stock.
+  2. Removed ineffective product stock/threshold editing from the editor, inventory
+     page (including threshold CRUD), product list inline/bulk stock and CSV stock
+     sample. Product stock is displayed read-only from authoritative inventory
+     pictures; the editor and inventory page provide integrated adjustment dialogs
+     committed through `adminCommitInventory` → `adjustStock` with optimistic
+     versioning, variant selection for variant-led products, and picture refresh
+     after success. List/dialog/delivery show honest unset/out-of-stock states
+     instead of fabricated availability.
+  3. Restored dynamic attribute editing: category definitions plus all admin-managed
+     definitions, add/remove of attributes and options, text/numeric/boolean/select/
+     multi-select/measurement inputs, Armenian/Russian labels/values, required vs
+     optional distinction, inline definition/option management, and preservation of
+     saved values. Backend attribute writes now patch only supplied codes, reject
+     unknown codes/malformed values with `attributeCode`, preserve values across
+     category changes, require explicit removal (`null`/empty), keep incomplete
+     drafts saveable and enforce required attributes on publication.
+  4. Moved inventory picture queries into `queryKeys.admin.inventoryPicture` and
+     wired `productChanged`/`stockChanged` invalidation to the family; added
+     explicit availability hydration/clearing, inventory adjustment, and category
+     attribute preservation/removal regressions.
+- **Verification:** client Vitest **463 passed / 41 files**; TypeScript clean;
+  guards **28 rules passed**; Vite production build passed. Server PHPUnit
+  **335 passed / 2,872 assertions** including new availability persistence + clear
+  and attribute patch/category-change contracts; Pint **996 files passed**;
+  `git diff --check` clean.
+- **Status:** REOPENED FIX IMPLEMENTED — automated verification complete, final
+  operator acceptance (live product edit/save/reload, inventory adjustment, and
+  dynamic attribute flows) remains with the operator.
+
+---
+
+## BUG-016 — Product catalog API failure (HTTP 500 on `/admin/catalog/products`)
+
+- **Severity:** P1 (the admin product directory was completely inaccessible, and the
+  same defect took down the storefront catalog).
+- **Reported:** `GET /api/v1/admin/catalog/products` returns **HTTP 500** across
+  multiple pagination, sorting and filtering requests. The page rendered as an empty
+  table with no usable error, which read as a connection problem rather than an outage.
+- **Affected modules:**
+  - Server: `App\Http\Resources\ProductResource` (the single shared product
+    projection), `AdminProductController`, `AdminProductDiscountController`,
+    `CatalogController`, `CatalogQueryService` — i.e. admin directory, product editor
+    reads, inventory, promotions/discount pickers, storefront list, detail, related,
+    by-ids, search and best-sellers.
+  - Server (contract): `AdminProductQueryRequest`.
+  - Client: `providers.tsx` (global API health + query cache policy),
+    `services/http/client.ts`, `components/common/ErrorState.tsx`.
+- **Evidence (`server/storage/logs/laravel.log`):** **160** identical entries —
+
+  ```
+  local.ERROR: The attribute [availability_type] either does not exist or was not
+  retrieved for model [App\Models\Product].
+  (Illuminate\Database\Eloquent\MissingAttributeException)
+    at vendor/.../Concerns/HasAttributes.php:515
+    #2 app/Http/Resources/ProductResource.php(67): Model->__get()
+    #6 app/Http/Controllers/Api/V1/Admin/AdminProductController.php(141): JsonResource->resolve()
+    #7 app/Http/Controllers/Api/V1/Admin/AdminProductController.php(129): AdminProductController->payload()
+    #9 app/Http/Resources/PaginatedResource.php(34): array_map()
+    #10 app/Http/Controllers/Api/V1/Admin/AdminProductController.php(127): PaginatedResource::encode()
+  ```
+
+  Logged for both `/api/v1/admin/catalog/products` and `/api/v1/catalog/products`.
+- **Confirmed root cause (BUG-015 regression):** BUG-015 added the product
+  availability columns and, in the same change, **six unguarded attribute reads** in
+  `ProductResource::toArray()` (`availability_type`, `lead_time_days_min/max`,
+  `handling_days`, `pickup_ready`). `AppServiceProvider::boot()` calls
+  `Model::shouldBeStrict()` outside production, and strict mode converts a read of any
+  column the query did not project into `MissingAttributeException` — a fatal error,
+  not a null. Two conditions made that fatal in practice:
+  1. `2026_12_21_000200_add_availability_fields_to_products` had **not been applied**
+     to the live MySQL database when the code was run (the log shows 500s from 08:41 to
+     09:20, and 200s from 09:56 onward, i.e. after the migration reached batch 18). All
+     32 `products` columns are present now and the 7 existing rows were untouched.
+  2. Nothing in the code treated the projection as optional, so any consumer that
+     narrows the `SELECT` — or any environment whose schema lags the code — failed
+     identically. Because every product response funnels through this one resource,
+     **all** pagination, sort and filter variants failed at the same line, which is why
+     the whole page was dead rather than one view.
+
+  The file already documented the correct pattern twenty lines above: the review-stats
+  block reads `$p->getAttributes()` precisely because "`Model::shouldBeStrict()` refuses
+  reads of columns a query never selected". The BUG-015 block ignored it.
+- **Secondary findings from the same investigation:**
+  1. 14 × `ParseError: syntax error, unexpected token "case"` at
+     `App\Support\AttributeValueResolver.php:87` (08:41). This was a mid-edit broken
+     file served by the dev server, not a shipped defect; the file now passes `php -l`
+     and the full suite.
+  2. `GET /admin/catalog/products?status=all` answered **422** although
+     `AdminProductController::index()` explicitly branches on `all`. The directory's own
+     documented sentinel was rejected by its Form Request (the lone 422 in the log).
+  3. **The 500 was not reported as a 500.** `providers.tsx` kept global counters
+     (`networkFailureCount`, `serverIssue`) that **any** successful request reset. While
+     the directory failed on every request, brand/settings/wishlist/notifications kept
+     returning 200, so each healthy response wiped the report of the broken endpoint.
+     The operator saw a normal-looking admin with an empty table — the misrepresentation
+     of a server fault as either nothing or a network outage.
+- **Implemented fixes:**
+  1. `ProductResource` now reads the availability fields from the raw attribute map
+     (`getAttributes()`), matching the review-stats guard already in the same method, and
+     casts each value explicitly because raw values bypass the model's casts. A promise
+     the row never carried serializes as `null` — the state the BUG-015 migration makes
+     nullable "so existing products keep an honest *unspecified* state" — never as an
+     invented default and never as a fatal error. No exception is swallowed: only the
+     *projection* is optional; writes still hit the real columns through `UpsertProduct`,
+     so a genuinely missing column still fails loudly on save.
+  2. Schema-drift detection moved into CI: `CatalogContractTest` asserts all five
+     `products` columns exist on a freshly migrated database, so "code shipped without its
+     migration" is caught by the suite instead of by the operator. No migration was run
+     destructively and no record was reset or deleted.
+  3. `AdminProductQueryRequest` accepts the `all` status sentinel the controller already
+     implements.
+  4. Global API health is now **derived from the query/mutation caches** instead of
+     mirrored in module counters. A fault is cleared only when the request that produced
+     it recovers (or the browser proves a connectivity change), so a healthy settings
+     call can no longer hide a broken catalog. A server fault always outranks an offline
+     claim — an HTTP 500 proves the connection works.
+  5. Retry policy (already in place, now covered by tests): `shouldRetryQuery` retries
+     **only** a request that never produced an HTTP answer; **5xx is never retried**, and
+     `refetchOnReconnect` skips queries in a 5xx state, so a deterministic server fault
+     cannot become a request storm. `429` respects `Retry-After` and is capped at one
+     extra attempt. `ErrorState` and the banner show the quotable
+     `INTERNAL_ERROR · <request-id>` reference that ties the UI to the server log.
+  - **Preserved from BUG-015:** dynamic attribute round-tripping (`attributes` /
+    `attributeInputs`), stock persistence owned by the inventory engine, and the
+    availability/stock separation. All BUG-015 contract tests still pass unchanged.
+- **Verification:**
+  - Server PHPUnit **339 passed / 3,224 assertions**, including four new BUG-016 gates:
+    migrated-schema columns, the 28-variant directory matrix (every page, size, sort,
+    status, price, stock, health and search projection), 20 related product endpoints
+    across storefront/editor/inventory/promotions/finance, and a narrowed-projection
+    serialization test that asserts strict mode is still armed (so it genuinely
+    reproduces the original fault). `CatalogContractTest` alone: 20 passed / 555 assertions.
+  - Live MySQL, strict mode enabled: **7/7 existing products** serialize with no error and
+    no data loss (`LX-1000` retains `availabilityType=in_stock`, `pickupReady=true`, and its
+    typed attributes/specs), and the pre-migration column shape now serializes as `null`
+    instead of throwing. **48/48** admin index pipeline variants (sort × page × filter) OK.
+    `GET /api/v1/catalog/products` over HTTP: **200** with the availability contract present.
+  - Client Vitest **469 passed / 41 files** (incl. single-attempt-on-500, `Retry-After`
+    bound, server-fault-persists-through-unrelated-successes, offline still honest);
+    TypeScript clean; guards **28 rules passed**; Vite production build passed.
+  - Pint clean on all touched files; `git diff --check` clean.
+- **Status:** FIX IMPLEMENTED — automated verification complete, final operator
+  acceptance (opening `/admin/products` and paging/sorting/filtering it live) remains
+  with the operator.

@@ -32,7 +32,10 @@ final class AdminProductQueryRequest extends FormRequest
             // of walking the whole admin directory.
             'ids' => ['nullable', 'array', 'max:200'],
             'ids.*' => ['integer'],
-            'status' => ['nullable', 'string', 'in:draft,published,archived'],
+            // `all` is the directory's own "no lifecycle filter" sentinel, which the
+            // controller already branches on; rejecting it here made a documented
+            // query answer 422 (BUG-016 review).
+            'status' => ['nullable', 'string', 'in:all,draft,published,archived'],
             'categoryId' => ['nullable', 'integer'],
             'brandId' => ['nullable', 'integer'],
             'featured' => ['nullable', 'boolean'],

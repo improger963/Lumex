@@ -14,6 +14,7 @@ use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Catalog\CatalogQueryService;
+use App\Services\Inventory\AvailabilityService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ final class AdminProductController extends Controller
         private readonly UpsertProduct $upsert,
         private readonly SetProductStatus $setStatus,
         private readonly CatalogQueryService $catalog,
+        private readonly AvailabilityService $availability,
     ) {}
 
     public function index(AdminProductQueryRequest $request): JsonResponse
@@ -48,7 +50,7 @@ final class AdminProductController extends Controller
 
         $query = Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
-                'attributeValues.attribute.translations', 'attributeValues.option.translations', ]);
+                'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options', ]);
 
         $status = (string) $request->input('status', '');
         if ($status !== '' && $status !== 'all') {
@@ -118,8 +120,28 @@ final class AdminProductController extends Controller
         $perPage = (int) $request->input('pageSize', 25);
         $paginator = $query->paginate(min($perPage, (int) config('lumex.pagination.max_per_page', 100)))->withQueryString();
         $admin = $request->user()->canPermission('products.costPrice');
+        // Physical stock comes from the inventory engine and is appended beside
+        // the product's commercial availability setting — never merged into it.
+        $availability = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
-        return response()->json(PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p, $admin)->resolve($request)));
+        return response()->json(PaginatedResource::encode(
+            $paginator,
+            fn (Product $p) => $this->payload($p, $request, $admin, $availability[(string) $p->id] ?? null),
+        ));
+    }
+
+    /**
+     * ProductResource plus the authoritative inventory availability read model.
+     *
+     * @param  array{status: string, variants: array<string, string>, available_qty: int}|null  $availability
+     * @return array<string, mixed>
+     */
+    private function payload(Product $product, Request $request, bool $admin, ?array $availability = null): array
+    {
+        $payload = ProductResource::make($product, $admin)->resolve($request);
+        $payload['availability'] = $availability ?? $this->availability->forProduct((int) $product->id);
+
+        return $payload;
     }
 
     /**
@@ -151,12 +173,22 @@ final class AdminProductController extends Controller
         }
     }
 
+    public function preview(Request $request, string $slug): JsonResponse
+    {
+        $product = Product::query()->where('slug', $slug)->firstOrFail();
+        $this->authorize('view', $product);
+        $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
+
+        // Staff can preview a draft without exposing it through the public API.
+        return response()->json($this->payload($product, $request, false));
+    }
+
     public function show(Request $request, Product $product): JsonResponse
     {
         $this->authorize('view', $product);
-        $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations']);
+        $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json(ProductResource::make($product, $request->user()->canPermission('products.costPrice'))->resolve($request));
+        return response()->json($this->payload($product, $request, $request->user()->canPermission('products.costPrice')));
     }
 
     public function store(ProductRequest $request): JsonResponse
@@ -166,9 +198,9 @@ final class AdminProductController extends Controller
         $this->authorize('create', Product::class);
 
         $product = $this->upsert->handle($actor, null, $request->validated());
-        $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants']);
+        $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json(ProductResource::make($product, $actor->canPermission('products.costPrice'))->resolve($request), 201);
+        return response()->json($this->payload($product, $request, $actor->canPermission('products.costPrice')), 201);
     }
 
     public function update(ProductRequest $request, Product $product): JsonResponse
@@ -178,9 +210,9 @@ final class AdminProductController extends Controller
         $this->authorize('update', $product);
 
         $updated = $this->upsert->handle($actor, $product, $request->validated());
-        $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants']);
+        $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json(ProductResource::make($updated, $actor->canPermission('products.costPrice'))->resolve($request));
+        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice')));
     }
 
     /**
@@ -199,9 +231,9 @@ final class AdminProductController extends Controller
         ]);
 
         $updated = $this->setStatus->handle($actor, $product, ProductStatus::from($data['to']), isset($data['expectedVersion']) ? (int) $data['expectedVersion'] : null);
-        $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants']);
+        $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json(ProductResource::make($updated, $actor->canPermission('products.costPrice'))->resolve($request));
+        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice')));
     }
 
     /**

@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiErrorReference } from '../../services/http/client';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -723,7 +724,13 @@ export function PromotionsPage() {
       {isError ? (
         <EmptyStateAdmin
           title={t('common.error')}
-          description={t('common.errorDescription')}
+          description={
+            // The machine code and request id stay visible: a server fault has to
+            // be quotable, not flattened into a generic "try again" (BUG-016).
+            [t('common.errorDescription'), apiErrorReference(serverPromotionsQuery.error)]
+              .filter(Boolean)
+              .join(' · ')
+          }
           action={
             <Button
               type="button"

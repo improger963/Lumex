@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes, type RouteObject } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,10 @@ import { AdminLayout } from '../AdminLayout';
 import { ChatsPage } from '../ChatsPage';
 import { OrdersListPage } from '../OrdersListPage';
 import { ProductsListPage } from '../ProductsListPage';
+import { ProductFormPage } from '../ProductFormPage';
+import { validateProductAttributes } from '../../../components/admin/SpecEditor';
+import { productDraftSchema, productEditorSchema } from '../../../lib/validation';
+import { ApiError, type CategoryProductAttribute } from '../../../services/types';
 import { SettingsPage } from '../SettingsPage';
 
 /**
@@ -85,6 +89,17 @@ const ADMIN_PRODUCT: AdminProduct = {
 
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0, totalPages: 0 };
 
+const INVENTORY_PICTURE = {
+  sellableType: 'product' as const,
+  sellableId: ADMIN_PRODUCT.id,
+  sku: ADMIN_PRODUCT.sku,
+  name: ADMIN_PRODUCT.name,
+  unit: 'pcs',
+  totals: { onHand: 12, reserved: 2, available: 10, incoming: 4 },
+  inTransit: 4,
+  balances: [],
+};
+
 vi.mock('../../../services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/apiClient')>();
   return {
@@ -92,12 +107,29 @@ vi.mock('../../../services/apiClient', async (importOriginal) => {
     api: {
       ...actual.api,
       adminGetProducts: async () => ({ ...EMPTY_PAGE, items: [ADMIN_PRODUCT] }),
+      adminGetProduct: async () => ADMIN_PRODUCT,
+      getCategories: async () => [{ id: 'cat-1', slug: 'tools', name: { hy: 'Tools', ru: 'Инструменты' } }, { id: 'cat-2', slug: 'other', name: { hy: 'Other', ru: 'Другие' } }],
+      getBrands: async () => [],
+      adminGetCategoryAttributes: async () => [],
+      adminGetAttributes: async () => [],
+      adminGetOrderProductIds: async () => [],
+      adminGetSuppliers: async () => [],
+      adminGetProductReceipts: async () => [],
+      adminSuggestProductSku: async () => 'LX-015',
       adminGetOrders: async () => EMPTY_PAGE,
       adminGetChatConversations: async () => [CHAT_CONV],
       adminGetChatMessages: async () => ({ conversation: CHAT_CONV, messages: [] }),
       adminGetStaffUsers: async () => [],
       adminGetSettings: async () => SETTINGS,
       getPublicSettings: async () => SETTINGS,
+      inventoryApi: {
+        ...actual.api.inventoryApi,
+        getPicture: async (identifier: string) => ({
+          ...INVENTORY_PICTURE,
+          sellableType: identifier.startsWith('variant:') ? 'variant' as const : 'product' as const,
+          sellableId: identifier.split(':')[1] ?? ADMIN_PRODUCT.id,
+        }),
+      },
       commerceApi: {
         ...actual.api.commerceApi,
         rawAdminListOrders: async () => EMPTY_PAGE,
@@ -184,6 +216,284 @@ function GlobalSearchHarness() {
   const [open, setOpen] = useState(true);
   return <GlobalSearchModal open={open} onOpenChange={setOpen} />;
 }
+
+const REQUIRED_ATTRIBUTE: CategoryProductAttribute = {
+  id: 'attribute-1', code: 'power', label: { hy: 'Հզորություն', ru: 'Мощность' },
+  type: 'integer', unit: 'W', isRequired: true, order: 0,
+};
+
+function renderProductEditor(edit = false) {
+  return renderWithProviders([
+    { path: '/admin/products/new', element: <ProductFormPage /> },
+    { path: '/admin/products/:id', element: <ProductFormPage /> },
+    { path: '/admin/products', element: <div data-testid="saved-products" /> },
+    { path: '/product/:slug', element: <div data-testid="saved-preview" /> },
+  ], { initialEntries: [edit ? '/admin/products/prod-run4-1' : '/admin/products/new'] });
+}
+
+function changeEditorField(id: string, value: string) {
+  const field = document.getElementById(id);
+  if (!field) throw new Error(`Missing editor field ${id}`);
+  fireEvent.change(field, { target: { value } });
+}
+
+async function fillNewProduct() {
+  await waitFor(() => expect((document.getElementById('product-sku') as HTMLInputElement)?.value).toBe('LX-015'));
+  changeEditorField('product-name-hy', 'BUG-015 product');
+  changeEditorField('product-original-price', '1200');
+  changeEditorField('product-category', 'cat-1');
+  await screen.findByLabelText(/Հզորություն|Мощность/);
+}
+
+const DRAFT_VALUES = {
+  slug: '', name: { hy: 'Draft', ru: '' }, description: { hy: '', ru: '' },
+  sku: 'LX-015', cost: 0, markupPercent: 0, originalPrice: 0,
+  discountType: 'none', discountActive: true, categoryId: '', brandId: '',
+  images: [], specs: [], stock: 0, active: false, attributes: {},
+};
+
+describe('BUG-015 product editor regressions', () => {
+  beforeEach(() => {
+    installMatchMedia(true, true);
+    useAuthStore.getState().setAuth(ADMIN_USER, null, ['products']);
+    vi.spyOn(api, 'adminGetCategoryAttributes').mockResolvedValue([REQUIRED_ATTRIBUTE]);
+    vi.spyOn(api, 'adminGetOrderProductIds').mockResolvedValue([]);
+  });
+  afterEach(() => { vi.restoreAllMocks(); useAuthStore.getState().logout(); });
+
+  it('permits incomplete drafts but retains pricing and supplied-value validation', () => {
+    expect(productDraftSchema.safeParse(DRAFT_VALUES).success).toBe(true);
+    expect(productEditorSchema.safeParse(DRAFT_VALUES).success).toBe(false);
+    expect(productDraftSchema.safeParse({ ...DRAFT_VALUES, originalPrice: 10, discountType: 'fixed', discountValue: 20 }).success).toBe(false);
+    expect(validateProductAttributes([REQUIRED_ATTRIBUTE], {}, false)).toEqual({});
+    expect(validateProductAttributes([REQUIRED_ATTRIBUTE], {}, true)).toEqual({ power: 'productEditor.requiredAttribute' });
+    expect(validateProductAttributes([REQUIRED_ATTRIBUTE], { power: 0 }, true)).toEqual({});
+    expect(validateProductAttributes([REQUIRED_ATTRIBUTE], { power: '1.2' }, false)).toEqual({ power: 'productEditor.invalidNumber' });
+    expect(validateProductAttributes([{ ...REQUIRED_ATTRIBUTE, type: 'boolean' }], { power: false }, true)).toEqual({});
+    expect(validateProductAttributes([REQUIRED_ATTRIBUTE], { power: false }, false)).toEqual({ power: 'productEditor.invalidNumber' });
+    expect(validateProductAttributes([{ ...REQUIRED_ATTRIBUTE, type: 'measurement' }], { power: { value: Infinity } }, false)).toEqual({ power: 'productEditor.invalidNumber' });
+    expect(validateProductAttributes([{ ...REQUIRED_ATTRIBUTE, type: 'select', options: [] }], { power: 'unknown' }, true)).toEqual({ power: 'productEditor.invalidOption' });
+  });
+
+  it('renders required technical fields and focuses the first invalid field without losing inputs', async () => {
+    const create = vi.spyOn(api, 'adminCreateProduct').mockResolvedValue(ADMIN_PRODUCT);
+    const view = renderProductEditor();
+    await fillNewProduct();
+    const field = document.getElementById('product-attribute-power')!;
+    expect(field.getAttribute('aria-required')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(i18n.t('productEditor.requiredAttribute'))).toBeTruthy();
+    expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('BUG-015 product');
+    expect(create).not.toHaveBeenCalled();
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it.each(['draft', 'publish', 'another', 'preview', 'save'] as const)('completes the %s save action once', async (intent) => {
+    const create = vi.spyOn(api, 'adminCreateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, version: 1 });
+    const view = renderProductEditor();
+    await fillNewProduct();
+    if (intent === 'publish') changeEditorField('product-attribute-power', '450');
+    const labels = { draft: 'adminV7.saveDraft', publish: 'adminV7.savePublish', another: 'adminV7.saveAnother', preview: 'adminV7.savePreview' };
+    if (intent === 'save') fireEvent.submit(document.getElementById('product-form')!);
+    else fireEvent.click(screen.getByRole('button', { name: i18n.t(labels[intent]) }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toMatchObject({ price: 1200, active: intent === 'publish', attributes: intent === 'publish' ? { power: '450' } : {} });
+    if (intent === 'another') await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    else expect(await screen.findByTestId(intent === 'preview' ? 'saved-preview' : 'saved-products')).toBeTruthy();
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it.each(['draft', 'publish', 'another', 'save'] as const)('completes the %s action when editing without creating a product', async (intent) => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 1 });
+    const create = vi.spyOn(api, 'adminCreateProduct');
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, version: 2 });
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    changeEditorField('product-name-hy', 'Changed product');
+    const labels = { draft: 'adminV7.saveDraft', publish: 'adminV7.savePublish', another: 'adminV7.saveAnother' };
+    if (intent === 'save') fireEvent.submit(document.getElementById('product-form')!);
+    else fireEvent.click(screen.getByRole('button', { name: i18n.t(labels[intent]) }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({
+      attributes: { power: 450 }, active: intent !== 'draft', expectedVersion: 1,
+    })]);
+    expect(create).not.toHaveBeenCalled();
+    if (intent === 'another') await waitFor(() => expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe(''));
+    else expect(await screen.findByTestId('saved-products')).toBeTruthy();
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('localizes server attribute errors and preserves values and images', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, images: ['/storage/products/kept.webp'], version: 1 });
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockRejectedValue(new ApiError(422, 'MISSING_REQUIRED_ATTRIBUTE', 'Server error', { attributeCode: 'power' }));
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    changeEditorField('product-name-hy', 'Preserved product');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
+    await screen.findByText(i18n.t('productEditor.requiredAttribute'));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('product-attribute-power')));
+    expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('Preserved product');
+    expect(update.mock.calls[0][1].images).toEqual(['/storage/products/kept.webp']);
+    expect(document.querySelector('img[src="/storage/products/kept.webp"]')).toBeTruthy();
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('keeps typed edit values and marks stale attributes incompatible on category changes', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 1 });
+    const voltageDef: CategoryProductAttribute = {
+      id: 'attribute-2',
+      code: 'voltage',
+      label: { hy: 'Լարում', ru: 'Напряжение' },
+      type: 'integer',
+      unit: 'V',
+      isRequired: true,
+      order: 1,
+    };
+    vi.spyOn(api, 'adminGetAttributes').mockResolvedValue([REQUIRED_ATTRIBUTE, voltageDef]);
+    vi.mocked(api.adminGetCategoryAttributes).mockImplementation(async (categoryId) => categoryId === 'cat-1' ? [REQUIRED_ATTRIBUTE] : [voltageDef]);
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue(ADMIN_PRODUCT);
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    changeEditorField('product-category', 'cat-2');
+    await waitFor(() => expect(document.getElementById('product-attribute-voltage')).toBeTruthy());
+    expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450');
+    expect(screen.getByText(i18n.t('productEditor.incompatibleAttribute'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.saveDraft') }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { power: 450 }, active: false, categoryId: 'cat-2', expectedVersion: 1 })]);
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('removes an incompatible attribute only when explicitly requested', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 1 });
+    const voltageDef: CategoryProductAttribute = {
+      id: 'attribute-2',
+      code: 'voltage',
+      label: { hy: 'Լարում', ru: 'Напряжение' },
+      type: 'integer',
+      unit: 'V',
+      isRequired: true,
+      order: 1,
+    };
+    vi.spyOn(api, 'adminGetAttributes').mockResolvedValue([REQUIRED_ATTRIBUTE, voltageDef]);
+    vi.mocked(api.adminGetCategoryAttributes).mockImplementation(async (categoryId) => categoryId === 'cat-1' ? [REQUIRED_ATTRIBUTE] : [voltageDef]);
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue(ADMIN_PRODUCT);
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    changeEditorField('product-category', 'cat-2');
+    await waitFor(() => expect(document.getElementById('product-attribute-voltage')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(i18n.t('productEditor.removeAttribute'), 'i') }));
+    await waitFor(() => expect(document.getElementById('product-attribute-power')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.saveDraft') }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]).toEqual(['prod-run4-1', expect.objectContaining({ attributes: { power: null }, active: false, categoryId: 'cat-2', expectedVersion: 1 })]);
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('hydrates and persists commercial availability separately from physical stock', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({
+      ...ADMIN_PRODUCT,
+      attributes: { power: 450 },
+      availabilityType: 'on_order',
+      leadTimeDays: { min: 3, max: 7 },
+      version: 1,
+    });
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({
+      ...ADMIN_PRODUCT,
+      attributes: { power: 450 },
+      availabilityType: 'in_stock',
+      version: 2,
+    });
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    const availability = document.getElementById('product-availability') as HTMLSelectElement;
+    await waitFor(() => expect(availability.value).toBe('on_order'));
+    changeEditorField('product-availability', 'in_stock');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1]).toMatchObject({
+      availabilityType: 'in_stock',
+    });
+    expect(update.mock.calls[0][1]).not.toHaveProperty('stock');
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('clears commercial availability explicitly without touching physical stock', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({
+      ...ADMIN_PRODUCT,
+      attributes: { power: 450 },
+      availabilityType: 'in_stock',
+      version: 1,
+    });
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, attributes: { power: 450 }, version: 2 });
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    const availability = document.getElementById('product-availability') as HTMLSelectElement;
+    await waitFor(() => expect(availability.value).toBe('in_stock'));
+    changeEditorField('product-availability', '');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1]).toMatchObject({ availabilityType: null });
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('shows authoritative inventory and commits adjustments through the inventory engine', async () => {
+    vi.spyOn(api, 'adminGetProduct').mockResolvedValue({
+      ...ADMIN_PRODUCT,
+      attributes: { power: 450 },
+      availabilityType: 'on_order',
+      version: 4,
+    });
+    const commit = vi.spyOn(api, 'adminCommitInventory').mockResolvedValue({
+      value: { ...ADMIN_PRODUCT, stock: 12, version: 5 },
+      replayed: false,
+      productIds: [ADMIN_PRODUCT.id],
+    });
+    const view = renderProductEditor(true);
+    await waitFor(() => expect((document.getElementById('product-attribute-power') as HTMLInputElement)?.value).toBe('450'));
+    await waitFor(() => expect(screen.getByTestId('product-inventory-on-hand').textContent).toBe('12'));
+    expect(screen.getByTestId('product-inventory-reserved').textContent).toBe('2');
+    expect(screen.getByTestId('product-inventory-available').textContent).toBe('10');
+    expect(screen.getByTestId('product-inventory-incoming').textContent).toBe('4');
+    expect(document.getElementById('product-stock')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminExtra.inventoryAdjust') }));
+    const adjustDialog = await screen.findByRole('dialog');
+    changeEditorField('product-adjust-delta', '3');
+    changeEditorField('product-adjust-note', 'Received shipment');
+    fireEvent.click(within(adjustDialog).getByRole('button', { name: i18n.t('admin.common.save') }));
+    await screen.findByText(/10\s*→\s*13/);
+    fireEvent.click(within(adjustDialog).getByRole('button', { name: i18n.t('admin.common.confirm') }));
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+    expect(commit.mock.calls[0][0]).toMatchObject({
+      productId: ADMIN_PRODUCT.id,
+      expectedVersion: 4,
+      change: { kind: 'adjust', delta: 3, reason: 'restock', note: 'Received shipment' },
+    });
+    view.unmount(); view.queryClient.clear();
+  });
+
+  it('retries a partial image save on the existing product and blocks rapid duplicate actions', async () => {
+    const storedImage = '/storage/products/completed.webp';
+    const create = vi.spyOn(api, 'adminCreateProduct').mockRejectedValue(new ApiError(500, 'PRODUCT_SAVE_PARTIAL', 'Upload failed', { productId: 'saved-015', version: 2, images: [storedImage] }));
+    const update = vi.spyOn(api, 'adminUpdateProduct').mockResolvedValue({ ...ADMIN_PRODUCT, id: 'saved-015', version: 3 });
+    const view = renderProductEditor();
+    await fillNewProduct();
+    const draftButton = screen.getByRole('button', { name: i18n.t('adminV7.saveDraft') });
+    fireEvent.click(draftButton);
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('adminV7.savePublish') }));
+    await screen.findByText(i18n.t('productEditor.partialSave'));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect((document.getElementById('product-name-hy') as HTMLInputElement).value).toBe('BUG-015 product');
+    await waitFor(() => expect(draftButton.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(draftButton);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]).toEqual(['saved-015', expect.objectContaining({ images: [storedImage], expectedVersion: 2 })]);
+    expect(create).toHaveBeenCalledTimes(1);
+    view.unmount(); view.queryClient.clear();
+  });
+});
 
 describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
   const originalMatchMedia = window.matchMedia;

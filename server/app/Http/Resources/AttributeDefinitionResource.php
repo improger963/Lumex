@@ -32,7 +32,15 @@ final class AttributeDefinitionResource extends JsonResource
             'isFilterable' => $a->is_filterable,
             'isComparable' => $a->is_comparable,
             'order' => $a->sort_order,
+            // Unbound definitions are optional by default; a category-scoped
+            // query overrides this with the binding's own required flag.
+            'isRequired' => false,
         ];
+
+        if ($a->relationLoaded('categories') && $a->categories->isNotEmpty()) {
+            $payload['isRequired'] = (bool) $a->categories->first()->pivot->is_required;
+            $payload['order'] = (int) $a->categories->first()->pivot->sort_order;
+        }
 
         if ($a->relationLoaded('options')) {
             $payload['options'] = AttributeOptionResource::collection($a->options)->resolve($request);

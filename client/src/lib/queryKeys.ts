@@ -205,6 +205,10 @@ export const queryKeys = {
       safetyUnits: number;
     }) => ['admin', 'inventory-planning', assumptions] as const,
     products: ['admin', 'products'] as const,
+    categoryAttributes: (categoryId?: string) =>
+      categoryId !== undefined
+        ? (['admin', 'products', 'category-attributes', categoryId] as const)
+        : (['admin', 'products', 'category-attributes'] as const),
     productsList: (params: GetProductsParams = {}) =>
       ['admin', 'products', params] as const,
     product: (id?: string) =>
@@ -219,6 +223,17 @@ export const queryKeys = {
       productId !== undefined
         ? (['admin', 'stock-movements', productId] as const)
         : (['admin', 'stock-movements'] as const),
+    // Authoritative inventory-engine picture read models (BUG-015). The family
+    // prefix lets stock changes invalidate every open editor/inventory result.
+    inventoryPicture: {
+      all: ['admin', 'inventory', 'pictures'] as const,
+      product: (id?: string) =>
+        ['admin', 'inventory', 'pictures', 'product', id] as const,
+      variant: (id?: string) =>
+        ['admin', 'inventory', 'pictures', 'variant', id] as const,
+      variants: (productId?: string, variantIdsKey?: string) =>
+        ['admin', 'inventory', 'pictures', 'variants', productId, variantIdsKey] as const,
+    },
     orders: ['admin', 'orders'] as const,
     ordersList: (params: AdminOrdersParams = {}) =>
       ['admin', 'orders', params] as const,
@@ -386,6 +401,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   productChanged: [
     queryKeys.admin.inventoryPlanning,
     queryKeys.admin.stockMovements(),
+    queryKeys.admin.inventoryPicture.all,
     queryKeys.admin.finance(),
     queryKeys.products.all,
     queryKeys.catalogFacets,
@@ -408,6 +424,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   ],
   stockChanged: [
     queryKeys.admin.inventoryPlanning,
+    queryKeys.admin.inventoryPicture.all,
     queryKeys.admin.finance(),
     queryKeys.products.all,
     queryKeys.catalogFacets,

@@ -149,6 +149,19 @@ describe('DOMAIN_INVALIDATION_MAP', () => {
 });
 
 describe('applyDomainInvalidation', () => {
+  it.each(['categoryChanged', 'productChanged'] as const)(
+    'refreshes category attribute requirements through the existing %s prefix',
+    (event) => {
+      const client = new QueryClient();
+      const key = queryKeys.admin.categoryAttributes('42');
+      client.setQueryData(key, []);
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+      applyDomainInvalidation(client, event);
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+      client.clear();
+    },
+  );
+
   it('invalidates every mapped prefix exactly once', () => {
     const client = new QueryClient();
     const spy = vi.spyOn(client, 'invalidateQueries');

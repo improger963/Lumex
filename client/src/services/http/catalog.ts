@@ -3,12 +3,16 @@ import { matchNamedEntity } from '../../lib/search';
 import { ApiError } from '../types';
 import type {
   AdminProduct,
+  AttributeDefinitionPayload,
+  AttributeOptionPayload,
   BestSellerResult,
   Brand,
   BrandPayload,
   CatalogLifecycleAction,
   CartValidationLineIssue,
   CatalogFacetScope,
+  CategoryProductAttribute,
+  ProductAttributes,
   CatalogFacets,
   CoPurchaseResult,
   GetProductsParams,
@@ -106,6 +110,7 @@ export interface BackendProduct {
   categoryId: string | null;
   brandId: string | null;
   images: BackendImage[];
+  attributes?: ProductAttributes;
   specs: Array<{ key: { hy: string; ru: string }; value: { hy: string; ru: string } }>;
   variants: BackendVariant[];
   active: boolean;
@@ -114,6 +119,12 @@ export interface BackendProduct {
   version: number | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** Commercial availability promise (separate from physical inventory availability). */
+  availabilityType?: ProductAvailabilityType | null;
+  leadTimeDays?: { min: number; max: number } | null;
+  handlingDays?: number | null;
+  pickupReady?: boolean | null;
+  /** Physical inventory read model appended by the admin controller. */
   availability?: BackendAvailability;
   /** Admin projection only — present solely when the actor holds products.costPrice. */
   status?: 'draft' | 'published' | 'archived';
@@ -184,17 +195,30 @@ function mapVariants(row: BackendProduct): ProductVariant[] {
     });
 }
 
+const COMMERCIAL_AVAILABILITY = new Set<ProductAvailabilityType>([
+  'in_stock',
+  'on_order',
+  'out_of_stock',
+  'discontinued',
+]);
+
 /**
- * Availability tri-state → the storefront's own vocabulary. `unknown` (no
- * inventory rows at all) is deliberately left undefined so `lib/delivery.ts`
- * derives the label from the real quantity instead of asserting a state the
- * inventory engine never reported.
+ * Commercial availability is an operator-managed product setting. It is never
+ * derived from the physical inventory read model: zero stock does not mean
+ * "on order", and having stock does not override an explicit commercial choice.
  */
 function mapAvailability(row: BackendProduct): ProductAvailabilityType | undefined {
-  const status = row.availability?.status;
-  if (status === 'available') return 'in_stock';
-  if (status === 'out_of_stock') return 'out_of_stock';
-  return undefined;
+  const value = row.availabilityType;
+  return typeof value === 'string' && COMMERCIAL_AVAILABILITY.has(value as ProductAvailabilityType)
+    ? (value as ProductAvailabilityType)
+    : undefined;
+}
+
+function mapLeadTime(row: BackendProduct): Product['leadTimeDays'] {
+  const lead = row.leadTimeDays;
+  if (!lead || typeof lead.min !== 'number' || typeof lead.max !== 'number') return undefined;
+  if (!Number.isFinite(lead.min) || !Number.isFinite(lead.max)) return undefined;
+  return { min: lead.min, max: lead.max };
 }
 
 /** Sellable units, or 0 when the engine reported none. Never an estimate. */
@@ -226,6 +250,7 @@ function baseProduct(row: BackendProduct): Omit<Product, 'cost' | 'markupPercent
     brandId: row.brandId ?? '',
     images: imageUrls(row.images),
     specs: (row.specs ?? []).map((spec) => ({ key: localized(spec.key), value: localized(spec.value) })),
+    attributes: row.attributes && !Array.isArray(row.attributes) ? row.attributes : {},
     variants: variants.length > 0 ? variants : undefined,
     stock: mapStock(row),
     sku: row.sku,
@@ -234,6 +259,9 @@ function baseProduct(row: BackendProduct): Omit<Product, 'cost' | 'markupPercent
     active: row.active,
     seo: mapSeo(row),
     availabilityType: mapAvailability(row),
+    leadTimeDays: mapLeadTime(row),
+    handlingDays: typeof row.handlingDays === 'number' ? row.handlingDays : undefined,
+    pickupReady: typeof row.pickupReady === 'boolean' ? row.pickupReady : undefined,
     version: typeof row.version === 'number' ? row.version : undefined,
     createdAt: row.createdAt ?? '',
   };
@@ -654,6 +682,70 @@ export function adminFetchProducts(params: GetProductsParams = {}): Promise<Pagi
   );
 }
 
+/** Exact-category bindings, including required flags and all accepted option values. */
+export async function adminFetchCategoryAttributes(categoryId: string): Promise<CategoryProductAttribute[]> {
+  const response = await request<{ items: CategoryProductAttribute[] }>('/admin/catalog/attributes', { query: { categoryId } });
+  return response.items.sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
+}
+
+/** All admin-managed attribute definitions (not hardcoded, not category-filtered). */
+export async function adminFetchAttributes(categoryId?: string): Promise<CategoryProductAttribute[]> {
+  const response = await request<{ items: CategoryProductAttribute[] }>('/admin/catalog/attributes', {
+    query: categoryId ? { categoryId } : undefined,
+  });
+  return (response.items ?? []).sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
+}
+
+export function adminCreateAttribute(payload: AttributeDefinitionPayload): Promise<CategoryProductAttribute> {
+  return request<CategoryProductAttribute>('/admin/catalog/attributes', { method: 'POST', body: payload });
+}
+
+export function adminUpdateAttribute(
+  id: string,
+  payload: Partial<AttributeDefinitionPayload>,
+): Promise<CategoryProductAttribute> {
+  return request<CategoryProductAttribute>(`/admin/catalog/attributes/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function adminDeleteAttribute(id: string): Promise<void> {
+  return request<void>(`/admin/catalog/attributes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function adminCreateAttributeOption(
+  attributeId: string,
+  payload: AttributeOptionPayload,
+): Promise<{ id: string; value: string; label: LocalizedString; order: number }> {
+  return request(`/admin/catalog/attributes/${encodeURIComponent(attributeId)}/options`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function adminUpdateAttributeOption(
+  attributeId: string,
+  optionId: string,
+  payload: Partial<AttributeOptionPayload>,
+): Promise<{ id: string; value: string; label: LocalizedString; order: number }> {
+  return request(`/admin/catalog/attributes/${encodeURIComponent(attributeId)}/options/${encodeURIComponent(optionId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function adminDeleteAttributeOption(attributeId: string, optionId: string): Promise<void> {
+  return request<void>(
+    `/admin/catalog/attributes/${encodeURIComponent(attributeId)}/options/${encodeURIComponent(optionId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function adminPreviewProduct(slug: string): Promise<PublicProduct> {
+  return request<BackendProduct>(`/admin/catalog/products/preview/${encodeURIComponent(slug)}`).then(toPublicProduct);
+}
+
 /** GET /admin/catalog/products/{id} */
 export function adminFetchProduct(id: string): Promise<AdminProduct> {
   return request<BackendProduct>(`/admin/catalog/products/${encodeURIComponent(id)}`).then(toAdminProduct);
@@ -673,11 +765,8 @@ export function adminFetchProductImages(id: string): Promise<BackendImage[]> {
 /**
  * The subset of `ProductPayload` the catalog engine accepts on create.
  *
- * Structured attributes are intentionally absent: the backend routes them by
- * attribute *code* against the category's definitions, while the admin form's
- * spec rows carry only rendered labels. Sending labels as codes would be
- * inventing identifiers, and omitting `attributes` leaves existing values
- * untouched (`UpsertProduct` only replaces them when the key is present).
+ * Typed attributes use the category's machine codes. Omission on a sparse edit
+ * preserves stored values; an explicit empty map clears the base attributes.
  */
 export interface ProductWriteBody {
   name: LocalizedString;
@@ -692,17 +781,24 @@ export interface ProductWriteBody {
   seo?: { title?: LocalizedString; description?: LocalizedString };
   status?: 'draft' | 'published' | 'archived';
   expectedVersion?: number;
+  attributes?: ProductAttributes;
+  availabilityType?: ProductAvailabilityType | null;
+  leadTimeDays?: { min: number; max: number } | null;
+  handlingDays?: number | null;
+  pickupReady?: boolean | null;
 }
 
 /**
  * Sparse update body. Every key is optional and only present when the caller
  * actually sent it, because `UpsertProduct` writes a translation for each key it
  * receives — an empty `name` on a partial edit would blank the real one.
+ * Description and SEO are sent whole when present so the operator can clear them.
  */
 export interface ProductPatchBody {
   name?: LocalizedString;
   description?: LocalizedString;
   sku?: string;
+  slug?: string | null;
   price?: number;
   costPrice?: number;
   categoryId?: number | null;
@@ -711,6 +807,11 @@ export interface ProductPatchBody {
   seo?: { title?: LocalizedString; description?: LocalizedString };
   status?: 'draft' | 'published' | 'archived';
   expectedVersion?: number;
+  attributes?: ProductAttributes;
+  availabilityType?: ProductAvailabilityType | null;
+  leadTimeDays?: { min: number; max: number } | null;
+  handlingDays?: number | null;
+  pickupReady?: boolean | null;
 }
 
 function toId(value: string | undefined): number | undefined {
@@ -725,6 +826,37 @@ function seoBody(seo: ProductPayload['seo']): ProductWriteBody['seo'] {
   if (hasLocalized(seo.title)) out.title = localized(seo.title);
   if (hasLocalized(seo.description)) out.description = localized(seo.description);
   return out.title || out.description ? out : undefined;
+}
+
+function seoPatchBody(seo: ProductPayload['seo']): ProductWriteBody['seo'] {
+  if (!seo) return { title: { hy: '', ru: '' }, description: { hy: '', ru: '' } };
+  return {
+    title: localized(seo.title),
+    description: localized(seo.description),
+  };
+}
+
+function availabilityFields(
+  payload: Partial<ProductPayload>,
+): Pick<ProductWriteBody, 'availabilityType' | 'leadTimeDays' | 'handlingDays' | 'pickupReady'> {
+  const out: Pick<ProductWriteBody, 'availabilityType' | 'leadTimeDays' | 'handlingDays' | 'pickupReady'> = {};
+  if (payload.availabilityType !== undefined) {
+    out.availabilityType = payload.availabilityType ?? null;
+  }
+  if (payload.leadTimeDays !== undefined) {
+    const lead = payload.leadTimeDays;
+    out.leadTimeDays =
+      lead && typeof lead.min === 'number' && typeof lead.max === 'number'
+        ? { min: lead.min, max: lead.max }
+        : null;
+  }
+  if (payload.handlingDays !== undefined) {
+    out.handlingDays = typeof payload.handlingDays === 'number' ? payload.handlingDays : null;
+  }
+  if (payload.pickupReady !== undefined) {
+    out.pickupReady = payload.pickupReady === null ? null : Boolean(payload.pickupReady);
+  }
+  return out;
 }
 
 /** Client product payload → the catalog engine's create body. */
@@ -751,6 +883,8 @@ export function toProductWriteBody(payload: ProductPayload): ProductWriteBody {
   // refused server-side rather than silently downgraded here.
   body.status = payload.active === false ? 'draft' : 'published';
   if (typeof payload.expectedVersion === 'number') body.expectedVersion = payload.expectedVersion;
+  if (payload.attributes !== undefined) body.attributes = payload.attributes;
+  Object.assign(body, availabilityFields(payload));
 
   return body;
 }
@@ -760,8 +894,10 @@ export function toProductPatchBody(payload: Partial<ProductPayload>): ProductPat
   const body: ProductPatchBody = {};
 
   if (payload.name !== undefined) body.name = localized(payload.name);
-  if (payload.description !== undefined && hasLocalized(payload.description)) {
-    body.description = localized(payload.description);
+  if (payload.description !== undefined) body.description = localized(payload.description);
+  if (payload.slug !== undefined) {
+    const slug = payload.slug?.trim();
+    body.slug = slug ? slug : null;
   }
   if (payload.sku) body.sku = payload.sku;
   if (typeof payload.price === 'number' && Number.isFinite(payload.price)) body.price = payload.price;
@@ -769,12 +905,11 @@ export function toProductPatchBody(payload: Partial<ProductPayload>): ProductPat
   if (payload.categoryId !== undefined) body.categoryId = toId(payload.categoryId) ?? null;
   if (payload.brandId !== undefined) body.brandId = toId(payload.brandId) ?? null;
   if (payload.barcode !== undefined) body.barcode = payload.barcode === '' ? null : payload.barcode;
-  if (payload.seo !== undefined) {
-    const seo = seoBody(payload.seo);
-    if (seo) body.seo = seo;
-  }
+  if (payload.seo !== undefined) body.seo = seoPatchBody(payload.seo);
   if (payload.active !== undefined) body.status = payload.active === false ? 'draft' : 'published';
   if (typeof payload.expectedVersion === 'number') body.expectedVersion = payload.expectedVersion;
+  if (payload.attributes !== undefined) body.attributes = payload.attributes;
+  Object.assign(body, availabilityFields(payload));
 
   return body;
 }
@@ -901,19 +1036,13 @@ function assertNoRefusals(
 // -----------------------------------------------------------------------------
 
 /**
- * Fields a bulk patch may touch here. Stock belongs to the inventory engine,
- * discounts to the promotion engine and delivery promises to the delivery
- * engine — writing them onto a product row would duplicate logic the backend
- * already owns, so they are refused loudly rather than approximated.
+ * Fields a bulk patch may not touch here. Stock belongs to the inventory engine
+ * and discounts to the promotion engine — writing them onto a product row would
+ * duplicate logic the backend already owns, so they are refused loudly rather
+ * than approximated. Commercial availability/delivery settings live on the
+ * product endpoint and are written through the same audited sparse PATCH.
  */
-const FOREIGN_PATCH_FIELDS: Array<keyof ProductBulkPatch> = [
-  'stock',
-  'discount',
-  'availabilityType',
-  'leadTimeDays',
-  'handlingDays',
-  'pickupReady',
-];
+const FOREIGN_PATCH_FIELDS: Array<keyof ProductBulkPatch> = ['stock', 'discount'];
 
 function resolveStatus(patch: ProductBulkPatch, before: AdminProduct): 'draft' | 'published' | 'archived' | null {
   if (patch.archived === true) return 'archived';
@@ -933,6 +1062,13 @@ async function applyBulkPatch(
   if (typeof patch.price === 'number') body.price = patch.price;
   if (patch.categoryId !== undefined) body.categoryId = toId(patch.categoryId) ?? null;
   if (patch.brandId !== undefined) body.brandId = toId(patch.brandId) ?? null;
+  if (patch.availabilityType !== undefined) body.availabilityType = patch.availabilityType;
+  if (patch.leadTimeDays !== undefined) {
+    const lead = patch.leadTimeDays;
+    body.leadTimeDays = lead ? { min: lead.min, max: lead.max } : null;
+  }
+  if (patch.handlingDays !== undefined) body.handlingDays = patch.handlingDays;
+  if (patch.pickupReady !== undefined) body.pickupReady = patch.pickupReady;
   if (typeof patch.markupPercent === 'number') {
     // Markup is cost-relative, and cost is confidential: without it there is no
     // honest number to write, so the operation is refused rather than guessed.
@@ -1095,7 +1231,7 @@ function storagePathFromUrl(url: string): string | null {
 }
 
 /** Attach one desired image to a product through the real media endpoint. */
-async function attachProductImage(productId: string, url: string, order: number): Promise<void> {
+async function attachProductImage(productId: string, url: string, order: number): Promise<BackendImage> {
   const form = new FormData();
   form.append('type', 'gallery');
   form.append('order', String(order));
@@ -1114,7 +1250,7 @@ async function attachProductImage(productId: string, url: string, order: number)
     form.append('path', path);
   }
 
-  await request<BackendImage>(`/admin/catalog/products/${encodeURIComponent(productId)}/images`, {
+  return request<BackendImage>(`/admin/catalog/products/${encodeURIComponent(productId)}/images`, {
     method: 'POST',
     body: form,
   });
@@ -1128,7 +1264,7 @@ async function attachProductImage(productId: string, url: string, order: number)
  * shared asset still used by another product is not physically removed). An
  * unchanged list issues no requests at all.
  */
-export async function syncProductImages(productId: string, desired: string[]): Promise<void> {
+export async function syncProductImages(productId: string, desired: string[]): Promise<string[]> {
   const wanted = Array.from(new Set(desired.filter((url) => typeof url === 'string' && url !== '')));
   const existing = await adminFetchProductImages(productId);
   const existingUrls = new Set(existing.map((image) => image.url).filter((url): url is string => Boolean(url)));
@@ -1138,15 +1274,23 @@ export async function syncProductImages(productId: string, desired: string[]): P
     (image) => typeof image.url === 'string' && image.url !== '' && !wanted.includes(image.url),
   );
 
-  for (const [index, url] of toAdd.entries()) {
-    await attachProductImage(productId, url, existingUrls.size + index);
+  try {
+    for (const [index, url] of toAdd.entries()) {
+      const uploaded = await attachProductImage(productId, url, existingUrls.size + index);
+      // A retry must reuse an uploaded asset rather than upload the same data URL again.
+      if (uploaded.url) wanted[wanted.indexOf(url)] = uploaded.url;
+    }
+    for (const image of toRemove) {
+      await request<void>(
+        `/admin/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(image.id)}`,
+        { method: 'DELETE' },
+      );
+    }
+  } catch (error) {
+    throw new ApiError(error instanceof ApiError ? error.status : 0, 'PRODUCT_IMAGES_FAILED',
+      error instanceof Error ? error.message : 'Product images could not be saved', { images: wanted });
   }
-  for (const image of toRemove) {
-    await request<void>(
-      `/admin/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(image.id)}`,
-      { method: 'DELETE' },
-    );
-  }
+  return wanted;
 }
 
 /** GET /admin/catalog/exports — the LUMEX CSV/JSON download, streamed by the server. */

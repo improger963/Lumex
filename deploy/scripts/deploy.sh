@@ -86,9 +86,11 @@ done
 ok "API readiness: /api/v1/health/ready answers through the edge"
 
 # Audit F05: `migrate:status` succeeding only proves the command ran — check for
-# PENDING migrations explicitly.
-if MIG="$(compose exec -T app php artisan migrate:status --json 2>/dev/null)"; then
-  if printf '%s' "$MIG" | grep -q '"pending":true'; then
+# PENDING migrations explicitly. BUG-016: `--json` is not an option of that
+# command, so the previous gate could never read anything and the schema-drift
+# check silently did nothing. Match the real tabular output ("…… Pending").
+if MIG="$(compose exec -T app php artisan migrate:status 2>/dev/null)"; then
+  if printf '%s' "$MIG" | grep -Eiq 'pending'; then
     die "PENDING migrations detected after deploy — app booted with an out-of-date schema. Check app logs and migration state."
   fi
   ok "migrations in sync (no pending)"

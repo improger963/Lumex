@@ -131,6 +131,7 @@ export function DashboardPage() {
   if (statsQuery.isError) {
     return (
       <ErrorState
+        error={statsQuery.error}
         onRetry={() => {
           void statsQuery.refetch();
           void recentOrdersQuery.refetch();

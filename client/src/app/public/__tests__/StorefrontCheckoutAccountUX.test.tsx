@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CartDrawer } from '../../../components/cart/CartDrawer';
 import { ProductCard } from '../../../components/product/ProductCard';
@@ -16,6 +16,9 @@ import { useCompareStore } from '../../../store/compareStore';
 import { useUiStore } from '../../../store/uiStore';
 import { OrdersPage } from '../account/OrdersPage';
 import { CheckoutPage } from '../CheckoutPage';
+import { ProductPage } from '../ProductPage';
+import { api } from '../../../services/apiClient';
+import { useRecentlyViewedStore } from '../../../store/recentlyViewedStore';
 
 /**
  * Storefront/cart/checkout/account UX over the HTTP facade. The catalog,
@@ -168,6 +171,47 @@ function QuickOrderHarness({ product }: { product: PublicProduct }) {
     </div>
   );
 }
+
+describe('BUG-015 staff product preview', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useAuthStore.getState().logout();
+    useRecentlyViewedStore.getState().clear();
+  });
+
+  it.each([false, true])('only requests public auxiliary data for active=%s products', async (active) => {
+    installMatchMedia(true);
+    useRecentlyViewedStore.getState().clear();
+    useAuthStore.getState().setAuth({ ...USER, role: 'admin' }, null, ['products']);
+    const productRead = vi.spyOn(api, 'getProduct').mockResolvedValue({ ...PRODUCT, active });
+    vi.spyOn(api, 'getCategories').mockResolvedValue([]);
+    vi.spyOn(api, 'getWishlist').mockResolvedValue([]);
+    vi.spyOn(api, 'getPublicSettings').mockResolvedValue(SETTINGS);
+    const related = vi.spyOn(api, 'getRelatedProducts').mockResolvedValue([]);
+    const coPurchase = vi.spyOn(api, 'getFrequentlyBoughtTogether').mockResolvedValue({ products: [], basis: 'category', signalOrders: 0 });
+    const reviews = vi.spyOn(api, 'getProductReviews').mockResolvedValue([]);
+    const pricing = vi.spyOn(api.pricingApi, 'getPriceCard').mockResolvedValue(null);
+    const view = renderWithProviders(<Routes><Route path="/product/:slug" element={<ProductPage />} /></Routes>, [`/product/${PRODUCT.slug}?preview=1`]);
+    await screen.findByRole('heading', { level: 1, name: PRODUCT.name.hy });
+    expect(productRead).toHaveBeenCalledWith(PRODUCT.slug, { allowInactivePreview: true });
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex,nofollow');
+    if (active) {
+      await waitFor(() => expect(pricing).toHaveBeenCalledWith('product', PRODUCT.id, undefined));
+      expect(related).toHaveBeenCalledWith(PRODUCT.id, 4);
+      expect(coPurchase).toHaveBeenCalledWith(PRODUCT.id, 3);
+      expect(reviews).toHaveBeenCalledWith(PRODUCT.id);
+      expect(useRecentlyViewedStore.getState().ids).toContain(PRODUCT.id);
+    } else {
+      expect(related).not.toHaveBeenCalled();
+      expect(coPurchase).not.toHaveBeenCalled();
+      expect(reviews).not.toHaveBeenCalled();
+      expect(pricing).not.toHaveBeenCalled();
+      expect(useRecentlyViewedStore.getState().ids).not.toContain(PRODUCT.id);
+      expect(screen.getByTestId('product-add-to-cart').hasAttribute('disabled')).toBe(true);
+    }
+    view.unmount();
+  });
+});
 
 describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
   const originalMatchMedia = window.matchMedia;

@@ -635,6 +635,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::get('products/ordered-product-ids', [AdminProductController::class, 'orderedProductIds']);
             // The create form's pre-filled code, allocated from the rows that exist.
             Route::get('products/sku-suggestion', [AdminProductController::class, 'skuSuggestion']);
+            Route::get('products/preview/{slug}', [AdminProductController::class, 'preview']);
             Route::post('products/bulk', [AdminProductController::class, 'bulk']);
             Route::post('products', [AdminProductController::class, 'store']);
             Route::get('products/{product}', [AdminProductController::class, 'show'])->whereNumber('product');

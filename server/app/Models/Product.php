@@ -32,6 +32,8 @@ class Product extends Model
         'sku', 'slug', 'manufacturer_model', 'barcode', 'gtin',
         'category_id', 'brand_id', 'unit', 'package', 'dimensions',
         'base_price_minor', 'cost_price_minor', 'currency', 'status',
+        'availability_type', 'lead_time_days_min', 'lead_time_days_max',
+        'handling_days', 'pickup_ready',
         'is_featured', 'sort_order', 'source_refs', 'created_by', 'updated_by',
     ];
 
@@ -47,6 +49,10 @@ class Product extends Model
             'source_refs' => 'array',
             'base_price_minor' => 'integer',
             'cost_price_minor' => 'integer',
+            'lead_time_days_min' => 'integer',
+            'lead_time_days_max' => 'integer',
+            'handling_days' => 'integer',
+            'pickup_ready' => 'boolean',
             'is_featured' => 'boolean',
             'sort_order' => 'integer',
             'version' => 'integer',

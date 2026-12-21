@@ -190,6 +190,37 @@ export type DeliveryEstimate = {
   labelParams: Record<string, string | number>;
 };
 
+export type ProductAttributeValue = string | number | boolean | null | string[] | { value?: number | string | null; text?: string | null; unit?: string | null };
+export type ProductAttributes = Record<string, ProductAttributeValue>;
+export type ProductAttributeType = 'text' | 'integer' | 'decimal' | 'boolean' | 'select' | 'multi_select' | 'measurement';
+export type CategoryProductAttribute = {
+  id: string;
+  code: string;
+  label: LocalizedString;
+  type: ProductAttributeType;
+  unit: string | null;
+  isRequired: boolean;
+  order: number;
+  options?: { id: string; value: string; label: LocalizedString; colorHex?: string | null; order: number }[];
+};
+
+export type AttributeDefinitionPayload = {
+  code: string;
+  type: ProductAttributeType;
+  label: LocalizedString;
+  unit?: string | null;
+  isFilterable?: boolean;
+  isComparable?: boolean;
+  order?: number;
+};
+
+export type AttributeOptionPayload = {
+  value: string;
+  label: LocalizedString;
+  colorHex?: string | null;
+  order?: number;
+};
+
 export type Product = {
   id: string;
   slug: string;
@@ -210,6 +241,7 @@ export type Product = {
   brandId: string;
   images: string[]; // URLs or base64 data URLs
   specs: ProductSpec[];
+  attributes?: ProductAttributes;
   variants?: ProductVariant[];
   stock: number;
   lowStockThreshold?: number;
@@ -947,7 +979,7 @@ export type RegisterPayload = {
 
 export type ProductPayload = Omit<
   Product,
-  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent' | 'internalCode' | 'version'
+  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent' | 'internalCode' | 'version' | 'availabilityType' | 'leadTimeDays' | 'handlingDays' | 'pickupReady'
 > & {
   cost?: number;
   markupPercent?: number;
@@ -957,6 +989,11 @@ export type ProductPayload = Omit<
   variants?: ProductVariant[];
   lowStockThreshold?: number;
   expectedVersion?: number;
+  /** Commercial availability settings; null clears the stored value. */
+  availabilityType?: ProductAvailabilityType | null;
+  leadTimeDays?: DayRange | null;
+  handlingDays?: number | null;
+  pickupReady?: boolean | null;
 };
 
 export type ProductBulkPatch = {
@@ -968,7 +1005,7 @@ export type ProductBulkPatch = {
   stock?: number;
   price?: number;
   markupPercent?: number;
-  availabilityType?: ProductAvailabilityType;
+  availabilityType?: ProductAvailabilityType | null;
   leadTimeDays?: DayRange | null;
   handlingDays?: number | null;
   pickupReady?: boolean;
@@ -1699,6 +1736,11 @@ export class ApiError extends Error {
   code: string;
   details?: Record<string, unknown>;
   retryAfterMs?: number;
+  /**
+   * Correlation id echoed by the backend (`x-request-id`). Bug reports need it:
+   * it is the only handle on the server-side log entry for this exact failure.
+   */
+  requestId?: string;
 
   constructor(
     status: number,
@@ -1706,6 +1748,7 @@ export class ApiError extends Error {
     message: string,
     details?: Record<string, unknown>,
     retryAfterMs?: number,
+    requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -1713,6 +1756,7 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.retryAfterMs = retryAfterMs;
+    this.requestId = requestId;
   }
 }
 

@@ -39,9 +39,9 @@ import * as catalog from './catalog';
  * Only runs when the caller actually sent `images`, so an edit that omits the
  * field never wipes the gallery that is already stored.
  */
-async function syncImagesIfPresent(id: string, payload: { images?: string[] }): Promise<void> {
+async function syncImagesIfPresent(id: string, payload: { images?: string[] }): Promise<string[] | undefined> {
   if (payload.images !== undefined) {
-    await catalog.syncProductImages(id, payload.images);
+    return catalog.syncProductImages(id, payload.images);
   }
 }
 
@@ -58,8 +58,7 @@ export const catalogTransport = {
   ): Promise<PublicProduct> {
     // The public catalog only ever answers published rows; a staff preview of a
     // draft goes through the admin projection, never a weakened public route.
-    void options;
-    return catalog.fetchProduct(slug);
+    return options?.allowInactivePreview ? catalog.adminPreviewProduct(slug) : catalog.fetchProduct(slug);
   },
 
   getProductsByIds(ids: string[], activeOnly = false): Promise<PublicProduct[]> {
@@ -104,14 +103,28 @@ export const catalogTransport = {
 
   async adminCreateProduct(payload: ProductPayload): Promise<AdminProduct> {
     const created = await catalog.adminCreateProduct(payload);
-    await syncImagesIfPresent(created.id, payload);
-    return catalog.adminFetchProduct(created.id);
+    let images: string[] | undefined = payload.images;
+    try {
+      images = await syncImagesIfPresent(created.id, payload);
+      return await catalog.adminFetchProduct(created.id);
+    } catch (error) {
+      throw new ApiError(error instanceof ApiError ? error.status : 0, 'PRODUCT_SAVE_PARTIAL',
+        error instanceof Error ? error.message : 'Product saved; media synchronization failed',
+        { images, ...(error instanceof ApiError ? error.details : {}), productId: created.id, version: created.version });
+    }
   },
 
   async adminUpdateProduct(id: string, payload: Partial<ProductPayload>): Promise<AdminProduct> {
     const updated = await catalog.adminUpdateProduct(id, payload);
-    await syncImagesIfPresent(id, payload);
-    return catalog.adminFetchProduct(id);
+    let images: string[] | undefined = payload.images;
+    try {
+      images = await syncImagesIfPresent(id, payload);
+      return await catalog.adminFetchProduct(id);
+    } catch (error) {
+      throw new ApiError(error instanceof ApiError ? error.status : 0, 'PRODUCT_SAVE_PARTIAL',
+        error instanceof Error ? error.message : 'Product saved; media synchronization failed',
+        { images, ...(error instanceof ApiError ? error.details : {}), productId: id, version: updated.version });
+    }
   },
 
   /**

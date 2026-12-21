@@ -317,6 +317,27 @@ export const api = {
   getBestSellerProducts: (limit = 8) => catalogTransport.getBestSellerProducts(limit),
   adminGetProducts: (params: AdminGetProductsArgs[0]) =>
     catalogTransport.adminGetProducts(params),
+  adminGetCategoryAttributes: catalogHttp.adminFetchCategoryAttributes,
+  adminGetAttributes: (categoryId?: string) => catalogHttp.adminFetchAttributes(categoryId),
+  adminCreateAttribute: (payload: Parameters<typeof catalogHttp.adminCreateAttribute>[0]) =>
+    catalogHttp.adminCreateAttribute(payload),
+  adminUpdateAttribute: (
+    id: string,
+    payload: Parameters<typeof catalogHttp.adminUpdateAttribute>[1],
+  ) => catalogHttp.adminUpdateAttribute(id, payload),
+  adminDeleteAttribute: (id: string) => catalogHttp.adminDeleteAttribute(id),
+  adminCreateAttributeOption: (
+    attributeId: string,
+    payload: Parameters<typeof catalogHttp.adminCreateAttributeOption>[1],
+  ) => catalogHttp.adminCreateAttributeOption(attributeId, payload),
+  adminUpdateAttributeOption: (
+    attributeId: string,
+    optionId: string,
+    payload: Parameters<typeof catalogHttp.adminUpdateAttributeOption>[2],
+  ) => catalogHttp.adminUpdateAttributeOption(attributeId, optionId, payload),
+  adminDeleteAttributeOption: (attributeId: string, optionId: string) =>
+    catalogHttp.adminDeleteAttributeOption(attributeId, optionId),
+
   adminGetProduct: (id: string) => catalogTransport.adminGetProduct(id),
 
   // ---------------- V6 CART, CHECKOUT & ORDERS (backend-native) -----------

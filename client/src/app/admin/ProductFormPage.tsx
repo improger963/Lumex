@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Link,
   useBlocker,
@@ -9,11 +9,11 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/queryKeys';
-import { retailSelectClass } from '../../components/admin/RetailFormGuard';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
+  ArrowDownUp,
   ArrowLeft,
   Calculator,
   Check,
@@ -35,16 +35,14 @@ import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ImageUploader } from '../../components/admin/ImageUploader';
-import { SpecEditor } from '../../components/admin/SpecEditor';
+import { CategoryAttributeEditor, validateProductAttributes } from '../../components/admin/SpecEditor';
 import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { QuickCategoryDialog } from '../../components/admin/QuickCategoryDialog';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
-import { AnimatePresence, motion } from 'motion/react';
 import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
-import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -52,6 +50,14 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
 import {
   Tooltip,
   TooltipContent,
@@ -66,6 +72,7 @@ import {
   useStoreSettings,
 } from '../../features/admin';
 import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
+import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import {
@@ -78,10 +85,14 @@ import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance'
 import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, formatDateTime, getLocalized, slugify } from '../../lib/utils';
 import {
-  productFormSchema,
+  productEditorSchema,
+  productDraftSchema,
+  stockAdjustmentSchema,
   type ProductFormValues,
+  type StockAdjustmentFormValues,
 } from '../../lib/validation';
 import { api } from '../../services/apiClient';
+import type { BackendInventoryPicture } from '../../services/http/inventory';
 import {
   ApiError,
   type Locale,
@@ -107,6 +118,20 @@ function optionalIntInput(value: unknown): number | undefined {
 
 type SaveIntent = 'save' | 'draft' | 'publish' | 'another' | 'preview';
 
+function adjustmentReasonKey(reason: StockAdjustmentFormValues['reason']): string {
+  switch (reason) {
+    case 'restock':
+      return 'adminExtra.inventoryReasonRestock';
+    case 'deduction':
+      return 'retail.deduction';
+    case 'damage':
+      return 'adminExtra.inventoryReasonDamage';
+    case 'correction':
+    default:
+      return 'adminExtra.inventoryReasonCorrection';
+  }
+}
+
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
   name: { hy: '', ru: '' },
@@ -124,7 +149,8 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   categoryId: '',
   brandId: '',
   images: [],
-  specs: [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
+  specs: [],
+  attributes: {},
   stock: 0,
   lowStockThreshold: undefined,
   variants: [],
@@ -133,7 +159,7 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   supplierId: '',
   supplierProductCode: '',
   active: false,
-  availabilityType: 'in_stock',
+  availabilityType: '',
   leadTimeDays: { min: undefined, max: undefined },
   handlingDays: undefined,
   pickupReady: true,
@@ -161,9 +187,71 @@ export function ProductFormPage() {
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
   const settingsQuery = useStoreSettings();
-  const suppliersQuery = useQuery({ queryKey: queryKeys.admin.suppliers, queryFn: api.adminGetSuppliers });
   const receiptsQuery = useQuery({ queryKey: queryKeys.admin.productReceipts(id),
     queryFn: () => api.adminGetProductReceipts(id!), enabled: Boolean(id) });
+  const productData = productQuery.data;
+  const productVariants = useMemo(() => productData?.variants ?? [], [productData]);
+  const hasVariants = productVariants.length > 0;
+  const variantIdsKey = productVariants.map((variant) => variant.id).join(',');
+  const inventoryPictureQuery = useQuery({
+    queryKey: queryKeys.admin.inventoryPicture.product(id),
+    queryFn: () => api.inventoryApi.getPicture(`product:${id}`),
+    enabled: Boolean(id) && Boolean(productData) && !hasVariants,
+    staleTime: 0,
+  });
+  const variantPicturesQuery = useQuery({
+    queryKey: queryKeys.admin.inventoryPicture.variants(id, variantIdsKey),
+    queryFn: async () => {
+      const entries = await Promise.all(
+        productVariants.map(async (variant) => ({
+          variantId: variant.id,
+          picture: await api.inventoryApi.getPicture(`variant:${variant.id}`),
+        })),
+      );
+      return entries;
+    },
+    enabled: Boolean(id) && hasVariants,
+    staleTime: 0,
+  });
+  const variantPictureMap = useMemo(() => {
+    const map = new Map<string, BackendInventoryPicture>();
+    (variantPicturesQuery.data ?? []).forEach((entry) => map.set(entry.variantId, entry.picture));
+    return map;
+  }, [variantPicturesQuery.data]);
+  const inventoryTotals = useMemo(() => {
+    if (hasVariants) {
+      if (variantPicturesQuery.isSuccess && productVariants.every((variant) => variantPictureMap.has(variant.id))) {
+        const totals = { onHand: 0, reserved: 0, available: 0, incoming: 0 };
+        variantPictureMap.forEach((picture) => {
+          totals.onHand += picture.totals.onHand;
+          totals.reserved += picture.totals.reserved;
+          totals.available += picture.totals.available;
+          totals.incoming += picture.totals.incoming;
+        });
+        return totals;
+      }
+      return {
+        onHand: null as number | null,
+        reserved: null as number | null,
+        available: productData?.stock ?? 0,
+        incoming: null as number | null,
+      };
+    }
+    if (inventoryPictureQuery.data) return inventoryPictureQuery.data.totals;
+    return {
+      onHand: null as number | null,
+      reserved: null as number | null,
+      available: productData?.stock ?? 0,
+      incoming: null as number | null,
+    };
+  }, [hasVariants, variantPicturesQuery.isSuccess, productVariants, variantPictureMap, inventoryPictureQuery.data, productData?.stock]);
+  const inventoryLoading = hasVariants ? variantPicturesQuery.isLoading : inventoryPictureQuery.isLoading;
+  const inventoryError = hasVariants ? variantPicturesQuery.isError : inventoryPictureQuery.isError;
+  const refetchInventoryPictures = async () => {
+    await Promise.allSettled([
+      hasVariants ? variantPicturesQuery.refetch() : inventoryPictureQuery.refetch(),
+    ]);
+  };
 
   const createMutation = useAdminCreateProduct();
   const updateMutation = useAdminUpdateProduct();
@@ -175,12 +263,20 @@ export function ProductFormPage() {
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [forceReload, setForceReload] = useState(false);
   const submitLock = useRef(false);
+  const validationLock = useRef(false);
+  const persistedProductId = useRef<string | undefined>(id);
+  const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
   const pendingIntent = useRef<SaveIntent>('save');
   const editingVersion = useRef<number | undefined>(undefined);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [savedBypass, setSavedBypass] = useState(false);
+  const [savedBypass, setSavedBypassState] = useState(false);
+  const savedBypassRef = useRef(false);
+  const setSavedBypass = (value: boolean) => {
+    savedBypassRef.current = value;
+    setSavedBypassState(value);
+  };
   const [reverseOpen, setReverseOpen] = useState(false);
   const [reversePriceInput, setReversePriceInput] = useState('');
   const [reverseCostHint, setReverseCostHint] = useState(false);
@@ -188,9 +284,22 @@ export function ProductFormPage() {
   const [conflictOpen, setConflictOpen] = useState(false);
   const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(null);
   const [slugStatus, setSlugStatus] = useState<'checking' | 'available' | 'taken' | null>(null);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustReview, setAdjustReview] = useState<StockAdjustmentFormValues | null>(null);
+  const [discardAdjust, setDiscardAdjust] = useState(false);
+  const inventoryOperation = useRetailOperation('product-inventory', ['stockChanged', 'productChanged']);
+  const adjustForm = useForm<StockAdjustmentFormValues>({
+    resolver: zodResolver(stockAdjustmentSchema),
+    defaultValues: { delta: 1, reason: 'restock', note: '', variantId: '' },
+  });
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productFormSchema),
+    resolver: (values, context, options) => {
+      const intent = pendingIntent.current;
+      const publishing = intent === 'publish' || (intent !== 'draft' && intent !== 'preview' && values.active);
+      return zodResolver(publishing ? productEditorSchema : productDraftSchema)(values, context, options);
+    },
+    shouldFocusError: false,
     defaultValues: canSeeCost
       ? EMPTY_DEFAULTS
       : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 },
@@ -206,6 +315,34 @@ export function ProductFormPage() {
     reset,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = form;
+
+  const categoryId = watch('categoryId');
+  const attributes = watch('attributes') ?? {};
+  const categoryAttributesQuery = useQuery({
+    queryKey: queryKeys.admin.categoryAttributes(categoryId),
+    queryFn: () => api.adminGetCategoryAttributes(categoryId),
+    enabled: Boolean(categoryId),
+    staleTime: 0,
+  });
+  const allAttributesQuery = useQuery({
+    queryKey: queryKeys.admin.categoryAttributes(),
+    queryFn: () => api.adminGetAttributes(),
+    staleTime: 0,
+  });
+  const definitions = useMemo(() => categoryAttributesQuery.data ?? [], [categoryAttributesQuery.data]);
+  const allDefinitions = useMemo(() => allAttributesQuery.data ?? [], [allAttributesQuery.data]);
+  const mergedDefinitions = useMemo(() => {
+    const map = new Map(allDefinitions.map((definition) => [definition.code, definition]));
+    definitions.forEach((definition) => map.set(definition.code, definition));
+    return map;
+  }, [allDefinitions, definitions]);
+  const refreshAttributeDefinitions = async () => {
+    await Promise.allSettled([categoryAttributesQuery.refetch(), allAttributesQuery.refetch()]);
+  };
+  useEffect(() => {
+    setAttributeErrors({});
+    form.clearErrors('categoryId');
+  }, [categoryId, form]);
 
   // Live SEO lengths drive the guidance warnings below; the runtime engine
   // truncates at the same limits, so an over-long field is a preview of the
@@ -227,15 +364,6 @@ export function ProductFormPage() {
     isEdit ? id : undefined,
     isDirty,
   );
-
-  const {
-    fields: variantFields,
-    append: appendVariant,
-    remove: removeVariant,
-  } = useFieldArray({
-    control,
-    name: 'variants',
-  });
 
   useEffect(() => {
     if (!isEdit && settingsQuery.data?.defaultMarkupPercent !== undefined) {
@@ -278,17 +406,14 @@ export function ProductFormPage() {
         categoryId: p.categoryId,
         brandId: p.brandId,
         images: p.images,
-        specs:
-          p.specs.length > 0
-            ? p.specs
-            : [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
+        specs: p.specs,
+        attributes: p.attributes ?? {},
         stock: p.stock,
         lowStockThreshold: p.lowStockThreshold,
         variants: p.variants ?? [],
         sku: p.sku,
         active: p.active,
-        availabilityType:
-          p.availabilityType ?? (p.stock > 0 ? 'in_stock' : 'on_order'),
+        availabilityType: p.availabilityType ?? '',
         leadTimeDays: {
           min: p.leadTimeDays?.min,
           max: p.leadTimeDays?.max,
@@ -376,26 +501,24 @@ export function ProductFormPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty, savedBypass]);
 
-  const blocker = useBlocker(isDirty && !savedBypass);
+  const blocker = useBlocker(() => isDirty && !savedBypassRef.current);
 
   const orderedCategories = useMemo(() => {
     const all = categoriesQuery.data ?? [];
-    const roots = all.filter((c) => !c.parentId);
+    const roots = all.filter((category) => !category.parentId || !all.some((parent) => parent.id === category.parentId));
     const list: { id: string; label: string }[] = [];
-    for (const root of roots) {
-      list.push({ id: root.id, label: getLocalized(root.name, lang) });
-      for (const child of all.filter((c) => c.parentId === root.id)) {
-        list.push({
-          id: child.id,
-          label: `— ${getLocalized(child.name, lang)}`,
-        });
-      }
-    }
+    const visited = new Set<string>();
+    const visit = (category: (typeof all)[number], depth: number) => {
+      if (visited.has(category.id)) return;
+      visited.add(category.id);
+      list.push({ id: category.id, label: `${'— '.repeat(depth)}${getLocalized(category.name, lang)}` });
+      all.filter((child) => child.parentId === category.id).forEach((child) => visit(child, depth + 1));
+    };
+    roots.forEach((root) => visit(root, 0));
     return list;
   }, [categoriesQuery.data, lang]);
 
   const images = watch('images');
-  const specs = watch('specs');
   const active = watch('active');
   const watchedCost = watch('cost');
   const watchedMarkup = watch('markupPercent');
@@ -485,12 +608,17 @@ export function ProductFormPage() {
     }
   };
 
-  const specsError =
-    typeof errors.specs?.message === 'string'
-      ? t(errors.specs.message)
-      : Array.isArray(errors.specs)
-        ? t('validation.required')
-        : undefined;
+  const focusInvalidFields = (paths: string[]) => {
+    setAdvancedOpen(true);
+    setSeoOpen(true);
+    setDeliveryOpen(true);
+    window.setTimeout(() => {
+      const fields = Array.from(document.querySelectorAll<HTMLElement>('#product-form input, #product-form select, #product-form textarea, #sec-images button'));
+      const first = fields.find((field) => paths.some((path) => field.getAttribute('name') === path || field.getAttribute('name')?.startsWith(`${path}.`) || (path === 'images' && field.closest('#sec-images'))));
+      first?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      first?.focus({ preventScroll: true });
+    }, 0);
+  };
 
   const suggestSku = async () => {
     try { setValue('sku', await api.adminSuggestProductSku(), { shouldDirty: true, shouldValidate: true }); }
@@ -515,106 +643,111 @@ export function ProductFormPage() {
 
   const executeSubmit = async (values: ProductFormValues, bypassVersion = false, intent: SaveIntent = 'save') => {
     if (submitLock.current) return;
-    submitLock.current = true;
     pendingIntent.current = intent;
-    const cleanSeo =
-      values.seo?.title?.hy ||
-      values.seo?.title?.ru ||
-      values.seo?.description?.hy ||
-      values.seo?.description?.ru
-        ? {
-            title: {
-              hy: values.seo?.title?.hy ?? '',
-              ru: values.seo?.title?.ru ?? '',
-            },
-            description: {
-              hy: values.seo?.description?.hy ?? '',
-              ru: values.seo?.description?.ru ?? '',
-            },
-          }
-        : undefined;
+    const publishing = intent === 'publish' || (intent !== 'draft' && intent !== 'preview' && values.active);
+    if (values.categoryId && (!categoryAttributesQuery.isSuccess || categoryAttributesQuery.isFetching)) {
+      setError('categoryId', { message: 'productEditor.attributesUnavailable' });
+      focusInvalidFields(['categoryId']);
+      return;
+    }
+    const currentAttributes = values.attributes ?? {};
+    const hasExtraAttributes = Object.keys(currentAttributes).some(
+      (code) => !definitions.some((definition) => definition.code === code),
+    );
+    if (hasExtraAttributes && (!allAttributesQuery.isSuccess || allAttributesQuery.isFetching)) {
+      setError('categoryId', { message: 'productEditor.attributesUnavailable' });
+      focusInvalidFields(['categoryId']);
+      return;
+    }
+    const selectedAttributes = Object.fromEntries(
+      Object.entries(currentAttributes).filter(([code]) => mergedDefinitions.has(code)),
+    );
+    const extraValidationDefinitions = Object.keys(selectedAttributes)
+      .filter((code) => !definitions.some((definition) => definition.code === code))
+      .map((code) => mergedDefinitions.get(code))
+      .filter((definition): definition is NonNullable<typeof definition> => Boolean(definition))
+      .map((definition) => ({ ...definition, isRequired: false }));
+    const invalidAttributes = validateProductAttributes(
+      [...definitions, ...extraValidationDefinitions],
+      selectedAttributes,
+      publishing,
+    );
+    setAttributeErrors(invalidAttributes);
+    const invalidPaths = Object.keys(invalidAttributes).map((code) => `attributes.${code}`);
+    if (publishing && !values.categoryId) {
+      setError('categoryId', { message: 'validation.required' });
+      invalidPaths.push('categoryId');
+    }
+    if (invalidPaths.length) {
+      focusInvalidFields(invalidPaths);
+      toast.error(t('adminV7.requiredHint'));
+      return;
+    }
+    submitLock.current = true;
+    const cleanSeo = {
+      title: {
+        hy: values.seo?.title?.hy ?? '',
+        ru: values.seo?.title?.ru ?? '',
+      },
+      description: {
+        hy: values.seo?.description?.hy ?? '',
+        ru: values.seo?.description?.ru ?? '',
+      },
+    };
 
     const leadMin = values.leadTimeDays?.min;
     const leadMax = values.leadTimeDays?.max;
     const leadTimePayload =
       typeof leadMin === 'number' && typeof leadMax === 'number'
         ? { min: leadMin, max: leadMax }
-        : undefined;
+        : null;
     const handlingDaysPayload =
       typeof values.handlingDays === 'number' && Number.isFinite(values.handlingDays)
         ? values.handlingDays
-        : undefined;
+        : null;
 
-    const payload: ProductPayload & { expectedVersion?: number } = {
+    const payload = {
       slug: values.slug,
       name: values.name,
       description: values.description,
-      ...(canSeeCost ? { cost: values.cost, markupPercent: values.markupPercent } : {}),
-      wholesalePrice:
-        typeof values.wholesalePrice === 'number' && Number.isFinite(values.wholesalePrice)
-          ? Math.round(values.wholesalePrice)
-          : undefined,
-      vipPrice:
-        typeof values.vipPrice === 'number' && Number.isFinite(values.vipPrice)
-          ? Math.round(values.vipPrice)
-          : undefined,
+      price: values.originalPrice,
+      attributes: selectedAttributes,
+      ...(canSeeCost ? { cost: values.cost } : {}),
       // Promotions live in /admin/promotions; omitting `discount` keeps the
       // stored campaign (name, campaignId, draft, archived) untouched.
-      originalPrice: values.originalPrice,
       categoryId: values.categoryId,
       brandId: values.brandId,
       images: values.images,
-      specs: values.specs,
-      stock: values.stock,
-      lowStockThreshold:
-        typeof values.lowStockThreshold === 'number' &&
-        Number.isFinite(values.lowStockThreshold)
-          ? values.lowStockThreshold
-          : undefined,
-      variants:
-        values.variants && values.variants.length > 0
-          ? values.variants.map((v) => ({
-              id: v.id,
-              label: v.label,
-              priceDelta:
-                typeof v.priceDelta === 'number' && Number.isFinite(v.priceDelta)
-                  ? v.priceDelta
-                  : undefined,
-              stock:
-                typeof v.stock === 'number' && Number.isFinite(v.stock)
-                  ? v.stock
-                  : undefined,
-              skuSuffix: v.skuSuffix?.trim() || undefined,
-            }))
-          : undefined,
       sku: values.sku,
-      barcode: values.barcode?.trim() || undefined,
-      supplierId: values.supplierId || undefined,
-      supplierProductCode: values.supplierProductCode?.trim() || '',
+      barcode: values.barcode?.trim() ?? '',
       active: intent === 'draft' || intent === 'preview' ? false : intent === 'publish' ? true : values.active,
-      availabilityType:
-        values.availabilityType ?? (values.stock > 0 ? 'in_stock' : 'on_order'),
+      availabilityType: values.availabilityType || null,
       leadTimeDays: leadTimePayload,
       handlingDays: handlingDaysPayload,
       pickupReady: values.pickupReady ?? true,
       seo: cleanSeo,
       expectedVersion:
-        isEdit && !bypassVersion && editingVersion.current !== undefined
+        persistedProductId.current && !bypassVersion && editingVersion.current !== undefined
           ? editingVersion.current
           : undefined,
-    };
+    } as ProductPayload & { expectedVersion?: number };
 
     try {
       setSavedBypass(true);
       let saved;
-      if (isEdit && id) {
-        saved = await updateMutation.mutateAsync({ id, payload });
+      if (persistedProductId.current) {
+        saved = await updateMutation.mutateAsync({ id: persistedProductId.current, payload });
         toast.success(t('admin.products.form.updatedToast'));
       } else {
         saved = await createMutation.mutateAsync(payload);
         toast.success(t('admin.products.form.createdToast'));
       }
+      persistedProductId.current = saved.id;
+      editingVersion.current = saved.version;
       if (intent === 'another') {
+        persistedProductId.current = undefined;
+        editingVersion.current = undefined;
+        setAttributeErrors({});
         reset(canSeeCost ? EMPTY_DEFAULTS : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 });
         setSlugManual(false);
         setAdvancedOpen(false);
@@ -632,29 +765,76 @@ export function ProductFormPage() {
         return;
       }
       if (err instanceof ApiError) {
-        if (err.code === 'PRODUCT_INCOMPLETE') { toast.error(t('adminV7.errors.PRODUCT_INCOMPLETE')); return; }
+        if (err.code === 'PRODUCT_SAVE_PARTIAL') {
+          if (typeof err.details?.productId === 'string') persistedProductId.current = err.details.productId;
+          if (typeof err.details?.version === 'number') editingVersion.current = err.details.version;
+          if (Array.isArray(err.details?.images) && err.details.images.every((image) => typeof image === 'string')) setValue('images', err.details.images, { shouldDirty: true });
+          setError('images', { message: 'productEditor.partialSave' });
+          focusInvalidFields(['images']);
+          toast.error(t('productEditor.partialSave'));
+          return;
+        }
+        if (['MISSING_REQUIRED_ATTRIBUTE', 'INVALID_ATTRIBUTE_VALUE', 'UNKNOWN_ATTRIBUTE_OPTION', 'UNKNOWN_ATTRIBUTE'].includes(err.code)) {
+          const code = typeof err.details?.attributeCode === 'string' ? err.details.attributeCode : undefined;
+          const message = err.code === 'MISSING_REQUIRED_ATTRIBUTE' ? 'productEditor.requiredAttribute' : err.code === 'UNKNOWN_ATTRIBUTE_OPTION' ? 'productEditor.invalidOption' : 'productEditor.invalidValue';
+          if (code) {
+            setAttributeErrors((previous) => ({ ...previous, [code]: message }));
+            focusInvalidFields([`attributes.${code}`]);
+          }
+          toast.error(t(message));
+          void refreshAttributeDefinitions();
+          return;
+        }
+        if (err.code === 'INCOMPLETE_PRODUCT') {
+          if (!values.categoryId) setError('categoryId', { message: 'validation.required' });
+          focusInvalidFields(!values.categoryId ? ['categoryId'] : ['name.hy', 'originalPrice']);
+          toast.error(t('adminV7.errors.PRODUCT_INCOMPLETE'));
+          return;
+        }
+        if (err.code === 'VALIDATION_ERROR' && err.details?.errors && typeof err.details.errors === 'object') {
+          const paths: string[] = [];
+          const fields = Array.from(document.querySelectorAll<HTMLElement>('#product-form [name]'));
+          for (const key of Object.keys(err.details.errors)) {
+            const field = key === 'price' ? 'originalPrice' : key === 'costPrice' ? 'cost' : key;
+            if (field.startsWith('attributes.')) {
+              setAttributeErrors((previous) => ({ ...previous, [field.slice('attributes.'.length)]: 'productEditor.invalidValue' }));
+              paths.push(field);
+            } else if (fields.some((element) => element.getAttribute('name') === field)) {
+              setError(field as keyof ProductFormValues, { message: 'productEditor.invalidValue' });
+              paths.push(field);
+            }
+          }
+          focusInvalidFields(paths);
+          toast.error(t('productEditor.invalidValue'));
+          return;
+        }
         if (err.code === 'SLUG_TAKEN') {
           setAdvancedOpen(true);
           setError('slug', { message: 'admin.products.errors.slugTaken' });
+          focusInvalidFields(['slug']);
           return;
         }
         if (err.code === 'SKU_TAKEN') {
           setAdvancedOpen(true);
           setError('sku', { message: 'admin.products.errors.skuTaken' });
+          focusInvalidFields(['sku']);
           return;
         }
         if (err.code === 'INVALID_COST') {
           setError('cost', { message: 'admin.products.pricing.costRequired' });
+          focusInvalidFields(['cost']);
           return;
         }
         if (err.code === 'INVALID_MARKUP') {
           setError('markupPercent', {
             message: 'admin.products.pricing.invalidMarkup',
           });
+          focusInvalidFields(['markupPercent']);
           return;
         }
         if (err.code === 'INVALID_ORIGINAL_PRICE') {
           setError('originalPrice', { message: 'validation.pricePositive' });
+          focusInvalidFields(['originalPrice']);
           return;
         }
       }
@@ -664,12 +844,27 @@ export function ProductFormPage() {
     }
   };
 
-  const onSubmit = async (values: ProductFormValues) => {
-    await executeSubmit(values, false);
+  const revealErrors = (invalid: typeof errors) => {
+    const paths: string[] = [];
+    const collect = (node: unknown, prefix = '') => {
+      if (!node || typeof node !== 'object') return;
+      if ('message' in node) { paths.push(prefix); return; }
+      Object.entries(node).forEach(([key, value]) => { if (key !== 'ref') collect(value, prefix ? `${prefix}.${key}` : key); });
+    };
+    collect(invalid);
+    focusInvalidFields(paths);
+    toast.error(t('adminV7.requiredHint'));
   };
-  const revealErrors = () => { setAdvancedOpen(true); setSeoOpen(true); setDeliveryOpen(true); toast.error(t('adminV7.requiredHint')); };
-  const saveWithIntent = (intent: SaveIntent) => {
-    if (!saving) void handleSubmit((values) => executeSubmit(values, false, intent), revealErrors)();
+  const saveWithIntent = async (intent: SaveIntent, event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    if (saving || submitLock.current || validationLock.current) return;
+    validationLock.current = true;
+    pendingIntent.current = intent;
+    try {
+      await handleSubmit((values) => executeSubmit(values, false, intent), revealErrors)(event);
+    } finally {
+      validationLock.current = false;
+    }
   };
 
   const usedInOrders = Boolean(
@@ -704,7 +899,57 @@ export function ProductFormPage() {
     });
   };
 
-  const variantCardVariants = useLumexVariants(enterExitFade);
+  const adjustVariantId = adjustForm.watch('variantId');
+  const adjustPicture = hasVariants ? variantPictureMap.get(adjustVariantId ?? '') : inventoryPictureQuery.data;
+  const openAdjust = () => {
+    if (!id) return;
+    setAdjustReview(null);
+    adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
+    setAdjustOpen(true);
+    void refetchInventoryPictures();
+  };
+  const closeAdjust = () => {
+    if (inventoryOperation.busy) return;
+    if (adjustReview) {
+      setAdjustReview(null);
+      return;
+    }
+    if (adjustForm.formState.isDirty) setDiscardAdjust(true);
+    else setAdjustOpen(false);
+  };
+  const handleAdjustSubmit = (values: StockAdjustmentFormValues) => {
+    if (hasVariants && !values.variantId) {
+      adjustForm.setError('variantId', { message: 'retail.errors.VARIANT_REQUIRED' });
+      return;
+    }
+    if (!adjustPicture) {
+      toast.error(t('adminExtra.inventoryUnavailable'));
+      return;
+    }
+    setAdjustReview(values);
+  };
+  const commitAdjustment = async () => {
+    if (!id || !adjustReview || !adjustPicture) return;
+    const payload = {
+      productId: id,
+      expectedVersion: productData?.version ?? editingVersion.current ?? 1,
+      change: {
+        kind: 'adjust' as const,
+        ...adjustReview,
+        variantId: adjustReview.variantId || undefined,
+      },
+    };
+    const saved = await inventoryOperation.execute('inventory_change', payload, (operationId) =>
+      api.adminCommitInventory({ ...payload, operationId }),
+    );
+    if (saved) {
+      if (typeof saved.version === 'number') editingVersion.current = saved.version;
+      setAdjustReview(null);
+      setAdjustOpen(false);
+      adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
+      await Promise.allSettled([productQuery.refetch(), refetchInventoryPictures()]);
+    }
+  };
 
   if (isEdit && productQuery.isLoading) {
     return (
@@ -719,7 +964,7 @@ export function ProductFormPage() {
   }
 
   if (isEdit && productQuery.isError) {
-    return <ErrorState onRetry={() => void productQuery.refetch()} />;
+    return <ErrorState error={productQuery.error} onRetry={() => void productQuery.refetch()} />;
   }
 
   return (
@@ -776,7 +1021,7 @@ export function ProductFormPage() {
         </div>
       }
     >
-      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit, revealErrors)} className="space-y-5 pb-6">
+      <form noValidate id="product-form" onSubmit={(event) => { void saveWithIntent('save', event); }} className="space-y-5 pb-6">
         <p className="text-small text-ink-muted">{t('adminV7.requiredHint')}</p>
         <PresenceFade show={isEdit && viewers.length > 0} itemKey="product-presence-viewers">
           <div className="space-y-2">
@@ -859,6 +1104,7 @@ export function ProductFormPage() {
                     errors.name?.ru?.message ? t(errors.name.ru.message) : undefined
                   }
                   required
+                  requiredRu={false}
                 />
 
                 <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)} className="space-y-3">
@@ -868,7 +1114,6 @@ export function ProductFormPage() {
                   label={t('admin.products.form.slug')}
                   hint={t('admin.products.form.slugHint')}
                   error={errors.slug?.message ? t(errors.slug.message) : undefined}
-                  required
                 >
                   <div className="flex gap-2">
                     <div className="relative min-w-0 flex-1">
@@ -930,7 +1175,6 @@ export function ProductFormPage() {
                   }
                   multiline
                   rows={4}
-                  required
                 />
                 <p className="text-caption text-ink-muted">
                   {t('admin.products.form.markdownHint')}
@@ -962,7 +1206,7 @@ export function ProductFormPage() {
                 <CardTitle>{t('admin.products.form.identityTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined} required>
+                <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined}>
                   <select id="product-brand" {...register('brandId')} className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink">
                     <option value="">{t('admin.products.filters.brand')}</option>
                     {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
@@ -1002,115 +1246,81 @@ export function ProductFormPage() {
                   {t('admin.products.form.specsTitle')}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-5">
-                <SpecEditor
-                  specs={specs}
-                  onChange={(next) =>
-                    setValue('specs', next, { shouldDirty: true, shouldValidate: true })
-                  }
-                  error={specsError}
-                />
+              <CardContent className="space-y-3 pt-5">
+                {!categoryId && Object.keys(attributes).length === 0 ? (
+                  <p className="text-small text-ink-muted">{t('productEditor.selectCategory')}</p>
+                ) : !categoryId ? (
+                  <>
+                    <p className="text-small text-ink-muted">{t('productEditor.selectCategory')}</p>
+                    <CategoryAttributeEditor
+                      definitions={[]}
+                      allDefinitions={allDefinitions}
+                      values={attributes}
+                      errors={attributeErrors}
+                      disabled={saving}
+                      onRefresh={refreshAttributeDefinitions}
+                      onChange={(code, value) => {
+                        setValue('attributes', { ...form.getValues('attributes'), [code]: value }, { shouldDirty: true });
+                        setAttributeErrors((previous) => { const next = { ...previous }; delete next[code]; return next; });
+                      }}
+                    />
+                  </>
+                ) : categoryAttributesQuery.isPending ? (
+                  <Skeleton className="h-24 w-full" />
+                ) : categoryAttributesQuery.isError ? (
+                  <div role="alert" className="space-y-3">
+                    <p>{t('productEditor.attributesUnavailable')}</p>
+                    <Button type="button" variant="secondary" onClick={() => void refreshAttributeDefinitions()}>
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                ) : (
+                  <CategoryAttributeEditor
+                    definitions={definitions}
+                    allDefinitions={allDefinitions}
+                    values={attributes}
+                    errors={attributeErrors}
+                    disabled={saving}
+                    onRefresh={refreshAttributeDefinitions}
+                    onChange={(code, value) => {
+                      setValue('attributes', { ...form.getValues('attributes'), [code]: value }, { shouldDirty: true });
+                      setAttributeErrors((previous) => { const next = { ...previous }; delete next[code]; return next; });
+                    }}
+                  />
+                )}
               </CardContent>
             </Card>
 
             <Card id="sec-variants" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
+              <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('adminExtra.variantsTitle')}
                 </CardTitle>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    appendVariant({
-                      id: `var-${Date.now()}-${variantFields.length}`,
-                      label: { hy: '', ru: '' },
-                      priceDelta: 0,
-                      stock: undefined,
-                      skuSuffix: '',
-                    })
-                  }
-                >
-                  <Plus className="size-4" />
-                  <span>{t('adminExtra.addVariant')}</span>
-                </Button>
               </CardHeader>
               <CardContent className="space-y-3 pt-5">
-                <AnimatePresence initial={false}>
-                  {variantFields.map((vField, idx) => (
-                    <motion.div
-                      key={vField.id}
-                      layout="position"
-                      variants={variantCardVariants}
-                      initial="hidden"
-                      animate="visible"
-                      exit="exit"
-                      className="grid min-w-0 grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-4 sm:grid-cols-2 sm:items-end"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
-                        <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.hy)} />
-                        {errors.variants?.[idx]?.label?.hy && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
-                        <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.ru)} />
-                        {errors.variants?.[idx]?.label?.ru && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
-                        <Input
-                          id={`var-${idx}-delta`}
-                          type="number"
-                          step="10"
-                          {...register(`variants.${idx}.priceDelta`, {
-                            setValueAs: (v) =>
-                              v === '' || v === null || Number.isNaN(Number(v))
-                                ? undefined
-                                : Number(v),
-                          })}
-                          className="font-mono"
-                          aria-invalid={Boolean(errors.variants?.[idx]?.priceDelta)}
-                        />
-                        {errors.variants?.[idx]?.priceDelta && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.invalidValue')}</p>}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
-                        <Input
-                          id={`var-${idx}-stock`}
-                          type="number"
-                          min={0}
-                          {...register(`variants.${idx}.stock`, {
-                            setValueAs: (v) =>
-                              v === '' || v === null || Number.isNaN(Number(v))
-                                ? undefined
-                                : Number(v),
-                          })}
-                          className="font-mono"
-                          aria-invalid={Boolean(errors.variants?.[idx]?.stock)}
-                        />
-                        {errors.variants?.[idx]?.stock && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.errors.INVALID_STOCK')}</p>}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
-                        <Input id={`var-${idx}-suffix`} {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
-                      </div>
-                      <div className="flex justify-end sm:col-span-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => removeVariant(idx)}
-                          aria-label={t('admin.common.delete')}
-                          className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                <p className="text-caption text-ink-muted">{t('adminExtra.variantsReadOnlyHint')}</p>
+                {productVariants.length === 0 ? (
+                  <p className="text-small text-ink-muted">{t('adminExtra.noVariants')}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {productVariants.map((variant) => {
+                      const variantAvailable = variantPictureMap.get(variant.id)?.totals.available;
+                      return (
+                        <li
+                          key={variant.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted/50 px-3 py-2 text-small"
                         >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+                          <span className="min-w-0 break-words font-medium text-ink">
+                            {getLocalized(variant.label, lang) || variant.id}
+                          </span>
+                          <span className="font-sans text-caption text-ink-muted tabular-nums">
+                            {t('adminExtra.inventoryAvailable')}: {typeof variantAvailable === 'number' ? variantAvailable : '—'}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </CardContent>
             </Card>
 
@@ -1384,59 +1594,6 @@ export function ProductFormPage() {
                         </div>
                       </FieldWrapper>
 
-                      <FieldWrapper
-                        htmlFor="product-wholesale-price"
-                        label={t('admin.products.pricing.wholesalePrice')}
-                        hint={t('admin.products.pricing.wholesalePriceHint')}
-                        error={
-                          errors.wholesalePrice?.message
-                            ? t(errors.wholesalePrice.message)
-                            : undefined
-                        }
-                      >
-                        <Input
-                          id="product-wholesale-price"
-                          type="number"
-                          min={0}
-                          step="1"
-                          placeholder="—"
-                          {...register('wholesalePrice', {
-                            setValueAs: (v) =>
-                              v === '' || v === null || v === undefined
-                                ? undefined
-                                : Number(v),
-                          })}
-                          className="font-mono"
-                          aria-invalid={Boolean(errors.wholesalePrice)}
-                        />
-                      </FieldWrapper>
-
-                      <FieldWrapper
-                        htmlFor="product-vip-price"
-                        label={t('admin.products.pricing.vipPrice')}
-                        hint={t('admin.products.pricing.vipPriceHint')}
-                        error={
-                          errors.vipPrice?.message
-                            ? t(errors.vipPrice.message)
-                            : undefined
-                        }
-                      >
-                        <Input
-                          id="product-vip-price"
-                          type="number"
-                          min={0}
-                          step="1"
-                          placeholder="—"
-                          {...register('vipPrice', {
-                            setValueAs: (v) =>
-                              v === '' || v === null || v === undefined
-                                ? undefined
-                                : Number(v),
-                          })}
-                          className="font-mono"
-                          aria-invalid={Boolean(errors.vipPrice)}
-                        />
-                      </FieldWrapper>
                     </>
                   )}
 
@@ -1720,46 +1877,55 @@ export function ProductFormPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <FieldWrapper
-                    htmlFor="product-stock"
-                    label={t('admin.products.form.stock')}
-                    error={errors.stock?.message ? t(errors.stock.message) : undefined}
-                    required
-                  >
-                    <Input
-                      id="product-stock"
-                      type="number"
-                      min={0}
-                      {...register('stock', { valueAsNumber: true })}
-                      className="font-mono"
-                    />
-                  </FieldWrapper>
-
-                  <FieldWrapper
-                    htmlFor="product-low-stock-threshold"
-                    label={t('adminExtra.lowStockThresholdLabel')}
-                    error={
-                      errors.lowStockThreshold?.message
-                        ? t(errors.lowStockThreshold.message)
-                        : undefined
-                    }
-                  >
-                    <Input
-                      id="product-low-stock-threshold"
-                      type="number"
-                      min={0}
-                      {...register('lowStockThreshold', {
-                        setValueAs: (v) =>
-                          v === '' || v === null || Number.isNaN(Number(v))
-                            ? undefined
-                            : Number(v),
-                      })}
-                      className="font-mono"
-                    />
-                  </FieldWrapper>
-
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryOnHand')}</p>
+                    <p data-testid="product-inventory-on-hand" className="font-sans text-price font-semibold text-ink tabular-nums">
+                      {inventoryLoading ? '…' : (inventoryTotals.onHand ?? '—')}
+                    </p>
+                  </div>
+                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryReserved')}</p>
+                    <p data-testid="product-inventory-reserved" className="font-sans text-price font-semibold text-ink tabular-nums">
+                      {inventoryLoading ? '…' : (inventoryTotals.reserved ?? '—')}
+                    </p>
+                  </div>
+                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryAvailable')}</p>
+                    <p data-testid="product-inventory-available" className="font-sans text-price font-semibold text-ink tabular-nums">
+                      {inventoryLoading ? '…' : inventoryTotals.available}
+                    </p>
+                  </div>
+                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryIncoming')}</p>
+                    <p data-testid="product-inventory-incoming" className="font-sans text-price font-semibold text-ink tabular-nums">
+                      {inventoryLoading ? '…' : (inventoryTotals.incoming ?? '—')}
+                    </p>
+                  </div>
                 </div>
+                <p className="text-caption text-ink-muted">{t('adminExtra.inventoryManagedHint')}</p>
+                {inventoryError && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-caption text-lumex-error-text">
+                    <span>{t('adminExtra.inventoryUnavailable')}</span>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => void refetchInventoryPictures()}>
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                )}
+                {isEdit ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={inventoryOperation.busy || inventoryLoading}
+                    onClick={openAdjust}
+                  >
+                    <ArrowDownUp className="size-3.5" aria-hidden="true" />
+                    <span>{t('adminExtra.inventoryAdjust')}</span>
+                  </Button>
+                ) : (
+                  <p className="text-caption text-ink-muted">{t('adminExtra.inventorySaveFirstHint')}</p>
+                )}
 
                 <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3">
                   <div className="min-w-0">
@@ -1803,6 +1969,7 @@ export function ProductFormPage() {
                       {...register('availabilityType')}
                       className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                     >
+                      <option value="">{t('delivery.admin.availabilityUnset')}</option>
                       <option value="in_stock">
                         {t('delivery.admin.availabilityInStock')}
                       </option>
@@ -1833,16 +2000,6 @@ export function ProductFormPage() {
                   </FieldWrapper>
                 </div>
 
-                <FieldWrapper htmlFor="product-supplier" label={t('retail.supplier')} error={errors.supplierId?.message ? t(errors.supplierId.message) : undefined}>
-                  <select id="product-supplier" className={retailSelectClass} {...register('supplierId')} disabled={suppliersQuery.isLoading || suppliersQuery.isError}>
-                    <option value="">{t('retail.noSupplier')}</option>
-                    {(suppliersQuery.data ?? []).filter((supplier) => supplier.active || supplier.id === watch('supplierId')).map((supplier) => <option key={supplier.id} value={supplier.id} disabled={!supplier.active}>{supplier.name}</option>)}
-                  </select>
-                  {suppliersQuery.isError && <Button type="button" variant="secondary" onClick={() => void suppliersQuery.refetch()}>{t('common.retry')}</Button>}
-                </FieldWrapper>
-                <FieldWrapper htmlFor="supplier-product-code" label={t('retail.supplierProductCode')} error={errors.supplierProductCode?.message ? t(errors.supplierProductCode.message) : undefined}>
-                  <Input id="supplier-product-code" maxLength={100} {...register('supplierProductCode')} />
-                </FieldWrapper>
                 {isEdit && <details className="space-y-2">
                   <summary className="min-h-11 cursor-pointer font-semibold">{t('retail.receiptHistory')}</summary>
                   {receiptsQuery.isError && <Button type="button" variant="secondary" onClick={() => void receiptsQuery.refetch()}>{t('common.retry')}</Button>}
@@ -1998,6 +2155,216 @@ export function ProductFormPage() {
       </form>
       {categoryOpen && <QuickCategoryDialog onClose={() => setCategoryOpen(false)} onCreated={(categoryId) => setValue('categoryId', categoryId, { shouldDirty: true, shouldValidate: true })} />}
       {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => setOperationRequest(null)} />}
+      {adjustOpen && !discardAdjust && (
+        <Dialog
+          open={adjustOpen && !discardAdjust}
+          onOpenChange={(open) => {
+            if (!open) {
+              if (adjustReview) {
+                if (!inventoryOperation.busy) setAdjustReview(null);
+                return;
+              }
+              closeAdjust();
+            }
+          }}
+        >
+          <DialogContent width="md" className="lumex-admin-surface" showCloseButton={!inventoryOperation.busy}>
+            <DialogHeader>
+              <DialogTitle>{t('adminExtra.inventoryAdjust')}</DialogTitle>
+            </DialogHeader>
+            {productData && (
+              <>
+                <form
+                  noValidate
+                  onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)}
+                  className={adjustReview ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}
+                >
+                  <DialogBody className="flex flex-col gap-3 pt-0">
+                    <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
+                      <p className="font-medium text-ink">{getLocalized(productData.name, lang)}</p>
+                      <p className="font-mono text-caption text-ink-muted">{productData.sku}</p>
+                    </div>
+                    {hasVariants && (
+                      <FieldWrapper
+                        htmlFor="product-adjust-variant"
+                        label={t('retail.variant')}
+                        required
+                        error={
+                          adjustForm.formState.errors.variantId?.message
+                            ? t(adjustForm.formState.errors.variantId.message)
+                            : undefined
+                        }
+                      >
+                        <select
+                          id="product-adjust-variant"
+                          {...adjustForm.register('variantId')}
+                          disabled={inventoryOperation.busy}
+                          className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+                        >
+                          <option value="">{t('retail.select')}</option>
+                          {productVariants.map((variant) => {
+                            const picture = variantPictureMap.get(variant.id);
+                            return (
+                              <option key={variant.id} value={variant.id}>
+                                {getLocalized(variant.label, lang) || variant.id}
+                                {picture ? ` · ${t('adminExtra.inventoryAvailable')}: ${picture.totals.available}` : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </FieldWrapper>
+                    )}
+                    {adjustPicture ? (
+                      <dl className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-4">
+                        {(
+                          [
+                            ['onHand', t('adminExtra.inventoryOnHand'), adjustPicture.totals.onHand],
+                            ['reserved', t('adminExtra.inventoryReserved'), adjustPicture.totals.reserved],
+                            ['available', t('adminExtra.inventoryAvailable'), adjustPicture.totals.available],
+                            ['incoming', t('adminExtra.inventoryIncoming'), adjustPicture.totals.incoming],
+                          ] as const
+                        ).map(([key, label, value]) => (
+                          <div key={key}>
+                            <dt className="text-ink-muted">{label}</dt>
+                            <dd className="font-sans text-small font-semibold text-ink tabular-nums">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : (
+                      <p role="status" className="text-caption text-ink-muted">
+                        {inventoryLoading ? t('common.loading') : t('adminExtra.inventoryUnavailable')}
+                      </p>
+                    )}
+                    <FieldWrapper
+                      htmlFor="product-adjust-delta"
+                      label={t('adminExtra.stockDeltaLabel')}
+                      error={
+                        adjustForm.formState.errors.delta?.message
+                          ? t(adjustForm.formState.errors.delta.message)
+                          : undefined
+                      }
+                      required
+                    >
+                      <Input
+                        id="product-adjust-delta"
+                        type="number"
+                        step="1"
+                        {...adjustForm.register('delta', { valueAsNumber: true })}
+                        className="font-sans tabular-nums"
+                      />
+                    </FieldWrapper>
+                    <FieldWrapper
+                      htmlFor="product-adjust-reason"
+                      label={t('adminExtra.stockReasonLabel')}
+                      required
+                    >
+                      <select
+                        id="product-adjust-reason"
+                        {...adjustForm.register('reason')}
+                        className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+                      >
+                        <option value="restock">{t('adminExtra.inventoryReasonRestock')}</option>
+                        <option value="deduction">{t('retail.deduction')}</option>
+                        <option value="damage">{t('adminExtra.inventoryReasonDamage')}</option>
+                        <option value="correction">{t('adminExtra.inventoryReasonCorrection')}</option>
+                      </select>
+                    </FieldWrapper>
+                    <FieldWrapper
+                      htmlFor="product-adjust-note"
+                      label={t('adminExtra.stockNoteLabel')}
+                      required
+                      error={
+                        adjustForm.formState.errors.note?.message
+                          ? t(adjustForm.formState.errors.note.message)
+                          : undefined
+                      }
+                    >
+                      <Input id="product-adjust-note" {...adjustForm.register('note')} />
+                    </FieldWrapper>
+                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryManagedHint')}</p>
+                  </DialogBody>
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={closeAdjust}
+                      disabled={inventoryOperation.busy}
+                    >
+                      {t('admin.common.cancel')}
+                    </Button>
+                    <Button
+                      type="submit"
+                      loading={inventoryOperation.busy}
+                      disabled={inventoryOperation.busy || !adjustPicture}
+                    >
+                      <span>{t('admin.common.save')}</span>
+                    </Button>
+                  </DialogFooter>
+                </form>
+                {adjustReview && (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <DialogBody className="flex flex-col gap-3 pt-0">
+                      <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
+                        <p className="font-medium text-ink">
+                          {getLocalized(productData.name, lang)}
+                          {adjustReview.variantId
+                            ? ` · ${
+                                getLocalized(
+                                  productVariants.find((variant) => variant.id === adjustReview.variantId)?.label ?? { hy: '', ru: '' },
+                                  lang,
+                                ) || adjustReview.variantId
+                              }`
+                            : ''}
+                        </p>
+                        {adjustPicture && (
+                          <p className="font-sans tabular-nums text-ink">
+                            {t('adminExtra.inventoryAvailable')}: {adjustPicture.totals.available} →{' '}
+                            {adjustPicture.totals.available + adjustReview.delta}
+                          </p>
+                        )}
+                        <p className="text-caption text-ink-muted">
+                          {t(adjustmentReasonKey(adjustReview.reason))}: {adjustReview.note}
+                        </p>
+                      </div>
+                      <p className="text-caption text-ink-muted">{t('adminExtra.inventoryManagedHint')}</p>
+                    </DialogBody>
+                    <DialogFooter>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setAdjustReview(null)}
+                        disabled={inventoryOperation.busy}
+                      >
+                        {t('admin.common.cancel')}
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => void commitAdjustment()}
+                        loading={inventoryOperation.busy}
+                        disabled={inventoryOperation.busy}
+                      >
+                        <span>{t('admin.common.confirm')}</span>
+                      </Button>
+                    </DialogFooter>
+                  </div>
+                )}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+      <ConfirmDialog
+        open={discardAdjust}
+        onOpenChange={setDiscardAdjust}
+        title={t('retail.unsaved')}
+        description={t('retail.unsavedHint')}
+        onConfirm={() => {
+          setDiscardAdjust(false);
+          setAdjustReview(null);
+          setAdjustOpen(false);
+          adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
+        }}
+      />
     </AdminPage>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AnimatePresence, motion } from 'motion/react';
@@ -147,7 +147,13 @@ export function ProductPage() {
     };
   }, []);
 
-  const productQuery = useProduct(slug);
+  const [searchParams] = useSearchParams();
+  const role = useAuthStore((state) => state.role);
+  const permissions = useAuthStore((state) => state.permissions);
+  const preview = searchParams.get('preview') === '1'
+    && Boolean(user) && (role === 'admin' || role === 'manager')
+    && (permissions === null || permissions.includes('products'));
+  const productQuery = useProduct(slug, preview);
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const { data: settings } = useStoreSettings();
@@ -156,9 +162,11 @@ export function ProductPage() {
   const product = productQuery.data;
   const deliveryEstimate = useProductDeliveryEstimate(product, Math.max(1, qty));
   const deliveryRangeLabel = useDeliveryRangeLabel(deliveryEstimate);
-  const relatedQuery = useRelatedProducts(product?.id ?? '', 4);
-  const coPurchaseQuery = useFrequentlyBoughtTogether(product?.id ?? '', 3);
-  const reviewsQuery = useProductReviews(product?.id ?? '');
+  // Public-only endpoints cannot resolve an inactive staff preview.
+  const publicProductId = product?.active ? product.id : undefined;
+  const relatedQuery = useRelatedProducts(publicProductId ?? '', 4);
+  const coPurchaseQuery = useFrequentlyBoughtTogether(publicProductId ?? '', 3);
+  const reviewsQuery = useProductReviews(publicProductId ?? '');
   const createReviewMutation = useCreateProductReview(product?.id ?? '');
 
   useEffect(() => {
@@ -177,14 +185,14 @@ export function ProductPage() {
   useEffect(() => {
     if (product?.id && product.slug === slug) {
       setLoadedSnapshotSlug(slug);
-      pushRecentlyViewed(product.id);
+      if (product.active) pushRecentlyViewed(product.id);
       setSelectedVariantId((prev) =>
         prev && product.variants?.some((v) => v.id === prev)
           ? prev
           : product.variants?.[0]?.id,
       );
     }
-  }, [product?.id, product?.slug, product?.variants, slug, pushRecentlyViewed]);
+  }, [product?.id, product?.slug, product?.active, product?.variants, slug, pushRecentlyViewed]);
 
   const selectedVariant = useMemo(() => {
     if (!product?.variants || product.variants.length === 0) return undefined;
@@ -199,11 +207,11 @@ export function ProductPage() {
   // delta math); otherwise the product card is used. Dormant in demo mode (null).
   const { data: variantPriceCard } = useAuthoritativePriceCard(
     'variant',
-    selectedVariant?.id,
+    publicProductId ? selectedVariant?.id : undefined,
   );
   const { data: productPriceCard } = useAuthoritativePriceCard(
     'product',
-    selectedVariant?.id ? undefined : product?.id,
+    selectedVariant?.id ? undefined : publicProductId,
   );
   const priceCard = selectedVariant?.id ? variantPriceCard : productPriceCard;
 
@@ -462,7 +470,7 @@ export function ProductPage() {
     productPriceAmount: schemaPrice,
     productPriceCurrency: 'AMD',
     robots:
-      productQuery.isError &&
+      searchParams.get('preview') === '1' || productQuery.isError &&
       productQuery.error instanceof ApiError &&
       productQuery.error.status === 404
         ? 'noindex,nofollow'
@@ -503,7 +511,7 @@ export function ProductPage() {
       }
       return <NotFoundPage />;
     }
-    return <ErrorState onRetry={() => void productQuery.refetch()} />;
+    return <ErrorState error={productQuery.error} onRetry={() => void productQuery.refetch()} />;
   }
 
   if (productQuery.isLoading || !product) {
@@ -535,7 +543,7 @@ export function ProductPage() {
   const discontinued =
     product.availabilityType === 'discontinued' ||
     deliveryEstimate?.mode === 'discontinued';
-  const purchasable = discontinued
+  const purchasable = !product.active || discontinued
     ? false
     : selectedVariantStock !== null
       ? selectedVariantStock >= requestedQty || allowOnOrder

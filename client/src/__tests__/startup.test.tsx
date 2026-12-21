@@ -21,7 +21,8 @@ import { useLogin, useLogout } from '../hooks/useAuth';
 import { queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import { restoreSession } from '../services/authApi';
-import { parseRetryAfter, queryRetryDelay, request, shouldRetryQuery } from '../services/http/client';
+import { apiErrorReference, parseRetryAfter, queryRetryDelay, request, shouldRetryQuery } from '../services/http/client';
+import { ErrorState } from '../components/common/ErrorState';
 import { ApiError, type User } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import { getGuestWishlistOwnerKey, useWishlistStore } from '../store/wishlistStore';
@@ -381,14 +382,28 @@ describe('bounded HTTP retry policy', () => {
   it.each([400, 401, 403, 404, 422])('does not retry HTTP %s', (status) => {
     expect(shouldRetryQuery(0, new ApiError(status, 'FAILED', 'Failed'))).toBe(false);
   });
-  it('retries transient failures at most once and refuses unbounded Retry-After delays', () => {
-    expect(shouldRetryQuery(0, new ApiError(500, 'FAILED', 'Failed'))).toBe(true);
-    expect(shouldRetryQuery(1, new ApiError(500, 'FAILED', 'Failed'))).toBe(false);
+  it('retries the transport at most once, never a server fault, and refuses unbounded Retry-After delays', () => {
+    // BUG-016: a 5xx is a decisive answer from the backend. For a deterministic
+    // fault (bad schema, broken serialization) an immediate retry only adds load
+    // to the failing endpoint, so it surfaces as an error instead.
+    expect(shouldRetryQuery(0, new ApiError(500, 'INTERNAL_ERROR', 'Failed'))).toBe(false);
+    expect(shouldRetryQuery(0, new ApiError(503, 'SERVICE_UNAVAILABLE', 'Failed'))).toBe(false);
+    expect(shouldRetryQuery(0, new ApiError(0, 'NETWORK_ERROR', 'Unreachable'))).toBe(true);
+    expect(shouldRetryQuery(1, new ApiError(0, 'NETWORK_ERROR', 'Unreachable'))).toBe(false);
     const rateLimit = new ApiError(429, 'RATE_LIMIT', 'Wait', undefined, 5000);
     expect(shouldRetryQuery(0, rateLimit)).toBe(true);
     expect(shouldRetryQuery(1, rateLimit)).toBe(false);
     expect(queryRetryDelay(0, rateLimit)).toBe(5000);
     expect(shouldRetryQuery(0, new ApiError(429, 'RATE_LIMIT', 'Wait', undefined, 120_000))).toBe(false);
+  });
+  it('carries the server error code and x-request-id onto the ApiError', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'boom', requestId: 'a1b2c3d4-e5' }, 500, { 'x-request-id': 'a1b2c3d4-e5' }),
+    );
+    const error = await request('/bug016-correlation').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 500, code: 'INTERNAL_ERROR', requestId: 'a1b2c3d4-e5' });
+    expect(apiErrorReference(error)).toBe('INTERNAL_ERROR · a1b2c3d4');
   });
   it('parses both Retry-After forms and rejects invalid values', () => {
     expect(parseRetryAfter('5')).toBe(5000);
@@ -441,5 +456,70 @@ describe('bounded HTTP retry policy', () => {
     await request('/startup-csrf-test', { method: 'POST', body: { ok: true } });
     expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'include', headers: { 'x-csrf-token': 'startup-csrf' } });
     document.cookie = 'lumex_csrf=; max-age=0; path=/';
+  });
+
+  it('issues a single network attempt for a query that answers HTTP 500', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ code: 'INTERNAL_ERROR' }, 500));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery, retryDelay: queryRetryDelay } } });
+    await expect(client.fetchQuery({ queryKey: ['bug016-no-retry'], queryFn: () => request('/bug016-no-retry') }))
+      .rejects.toMatchObject({ status: 500 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    client.clear();
+  });
+});
+
+describe('API failure reporting (BUG-016)', () => {
+  it('labels a persistent HTTP 500 as a server fault instead of a missing connection', async () => {
+    installFetch();
+    const failing = vi.spyOn(api, 'getPublicSiteContent')
+      .mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'boom', undefined, undefined, 'a1b2c3d4-e5f6'));
+    render(<Providers><Probe /></Providers>);
+    const banner = await screen.findByRole('alert');
+    // Quotable: the machine code and the request id of the failing server call.
+    expect(banner.textContent).toContain('INTERNAL_ERROR · a1b2c3d4');
+    expect(screen.queryByText(i18n.t('offline.banner'))).toBeNull();
+    expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reports an unreachable backend as offline', async () => {
+    installFetch();
+    vi.spyOn(api, 'getPublicSiteContent').mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Unreachable'));
+    vi.spyOn(api, 'getPublicSettings').mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Unreachable'));
+    render(<Providers><Probe /></Providers>);
+    // A transport failure is the one class still worth a second attempt, so the
+    // fault is only declared once that bounded retry has also failed (~1s backoff).
+    await waitFor(() => expect(screen.getByText(i18n.t('offline.banner'))).toBeTruthy(), { timeout: 3000 });
+    expect(screen.queryByRole('alert')).toBeNull();
+  }, 10_000);
+
+  it('keeps reporting a server fault while unrelated queries keep succeeding', async () => {
+    installFetch();
+    const failing = vi.spyOn(api, 'getPublicSiteContent')
+      .mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'boom', undefined, undefined, 'deadbeef-0001'));
+    render(<Providers><Probe /></Providers>);
+    expect((await screen.findByRole('alert')).textContent).toContain('INTERNAL_ERROR · deadbeef');
+
+    // The directory 500s on every request while brand, settings and wishlist stay
+    // healthy. Retiring the report because some other endpoint answered 200 is what
+    // made BUG-016 look like an empty table instead of an outage.
+    await act(async () => {
+      void capturedClient!.invalidateQueries({ queryKey: queryKeys.storeSettings });
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(failing).toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('INTERNAL_ERROR · deadbeef');
+
+    // Recovering the failing request itself is the only thing that clears it.
+    failing.mockResolvedValue({} as Awaited<ReturnType<typeof api.getPublicSiteContent>>);
+    await act(async () => {
+      void capturedClient!.invalidateQueries({ queryKey: queryKeys.content.public });
+    });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('names the fault on a page error state instead of only offering a retry', async () => {
+    installFetch();
+    render(<ErrorState error={new ApiError(500, 'INTERNAL_ERROR', 'boom', undefined, undefined, 'feedface-cafe')} onRetry={() => {}} />);
+    expect(screen.getByTestId('error-reference').textContent).toBe('INTERNAL_ERROR · feedface');
   });
 });

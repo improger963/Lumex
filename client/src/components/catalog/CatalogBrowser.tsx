@@ -324,7 +324,7 @@ export function CatalogBrowser({
         />
 
         {productsQuery.isError ? (
-          <ErrorState onRetry={() => void productsQuery.refetch()} />
+          <ErrorState error={productsQuery.error} onRetry={() => void productsQuery.refetch()} />
         ) : (
           <ProductGrid
             products={products}

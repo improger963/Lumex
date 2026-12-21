@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountStatus;
+use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Eloquent\MissingAttributeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -28,6 +32,192 @@ final class CatalogContractTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesAndPermissionsSeeder::class);
+    }
+
+    public function test_required_category_attributes_are_loaded_and_round_trip_before_publication(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Required attributes');
+        $bindings = [];
+        foreach (['power' => 'integer', 'grounded' => 'boolean', 'colors' => 'multi_select', 'length' => 'measurement'] as $code => $type) {
+            $attribute = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/attributes', [
+                'code' => $code, 'type' => $type, 'label' => ['hy' => $code, 'ru' => $code],
+            ])->assertCreated()->json('id');
+            $bindings[] = ['attributeId' => (int) $attribute, 'isRequired' => true, 'order' => count($bindings)];
+            if ($code === 'colors') {
+                $this->actingAs($admin)->postJson("/api/v1/admin/catalog/attributes/{$attribute}/options", [
+                    'value' => 'red', 'label' => ['hy' => 'Կարմիր', 'ru' => 'Красный'],
+                ])->assertCreated();
+            }
+        }
+        $this->actingAs($admin)->putJson("/api/v1/admin/catalog/categories/{$category['id']}/attributes", ['attributes' => $bindings])->assertOk();
+        $this->getJson("/api/v1/admin/catalog/attributes?categoryId={$category['id']}")
+            ->assertOk()->assertJsonCount(4, 'items')->assertJsonPath('items.0.isRequired', true);
+        $created = $this->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-ATTR-1', 'name' => ['hy' => 'Attribute draft'], 'price' => 100,
+            'categoryId' => $category['id'], 'status' => 'draft',
+        ])->assertCreated();
+        $id = $created->json('id');
+        $this->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])
+            ->assertUnprocessable()->assertJsonPath('code', 'MISSING_REQUIRED_ATTRIBUTE')
+            ->assertJsonPath('details.attributeCode', 'power');
+        $values = ['power' => 0, 'grounded' => false, 'colors' => ['red'], 'length' => ['value' => 2.5, 'unit' => 'm']];
+        $updated = $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => $values])
+            ->assertOk()->assertJsonPath('attributes.grounded', false)->assertJsonPath('attributes.colors', ['red'])
+            ->assertJsonPath('attributes.length.value', 2.5);
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => $updated->json('attributes')])->assertOk();
+        foreach (['grounded' => 'not a boolean', 'colors' => 'red', 'length' => ['value' => '1e999']] as $code => $invalid) {
+            $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => [$code => $invalid]])
+                ->assertUnprocessable()->assertJsonPath('code', 'INVALID_ATTRIBUTE_VALUE')->assertJsonPath('details.attributeCode', $code);
+        }
+        $this->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => ['power' => 'not a number']])
+            ->assertUnprocessable()->assertJsonPath('details.attributeCode', 'power');
+        $this->getJson("/api/v1/admin/catalog/products/{$id}")->assertOk()->assertJsonPath('attributes.grounded', false);
+    }
+
+    public function test_category_changes_preserve_attributes_and_require_explicit_removal(): void
+    {
+        $admin = $this->makeAdmin();
+        $first = $this->createCategory($admin, 'First attributes');
+        $second = $this->createCategory($admin, 'Second attributes');
+        $ids = [];
+        foreach (['shared', 'old', 'new'] as $code) {
+            $ids[$code] = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/attributes', [
+                'code' => $code, 'type' => 'text', 'label' => ['hy' => $code],
+            ])->assertCreated()->json('id');
+        }
+        foreach ([[$first, ['shared', 'old']], [$second, ['shared', 'new']]] as [$category, $codes]) {
+            $this->putJson("/api/v1/admin/catalog/categories/{$category['id']}/attributes", [
+                'attributes' => array_map(fn ($code) => ['attributeId' => $ids[$code], 'isRequired' => true], $codes),
+            ])->assertOk();
+        }
+        $id = $this->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-CATEGORY-1', 'name' => ['hy' => 'Category draft'], 'price' => 10,
+            'categoryId' => $first['id'], 'attributes' => ['shared' => 'Keep', 'old' => 'Remove'],
+        ])->assertCreated()->json('id');
+        // BUG-015: changing category is a patch, never a silent erase — shared and
+        // now-incompatible values survive until the editor removes them explicitly.
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['categoryId' => $second['id']])
+            ->assertOk()->assertJsonPath('attributes', ['shared' => 'Keep', 'old' => 'Remove']);
+        $this->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])
+            ->assertUnprocessable()->assertJsonPath('details.attributeCode', 'new');
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => ['old' => null]])
+            ->assertOk()->assertJsonPath('attributes', ['shared' => 'Keep']);
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['attributes' => ['new' => 'Fresh']])
+            ->assertOk()->assertJsonPath('attributes', ['shared' => 'Keep', 'new' => 'Fresh']);
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['categoryId' => null])
+            ->assertOk()->assertJsonPath('categoryId', null)
+            ->assertJsonPath('attributes', ['shared' => 'Keep', 'new' => 'Fresh']);
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['categoryId' => $second['id']])
+            ->assertOk()->assertJsonPath('attributes', ['shared' => 'Keep', 'new' => 'Fresh']);
+        $this->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
+    }
+
+    public function test_commercial_availability_and_delivery_settings_persist_separately_from_stock(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Availability');
+        $id = $this->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-AVAIL-1',
+            'name' => ['hy' => 'Availability product', 'ru' => 'Availability product'],
+            'price' => 500,
+            'categoryId' => $category['id'],
+            'availabilityType' => 'on_order',
+            'leadTimeDays' => ['min' => 2, 'max' => 6],
+            'handlingDays' => 1,
+            'pickupReady' => false,
+            'status' => 'published',
+            // Legacy/unbacked stock input must never be accepted as product stock.
+            'stock' => 999,
+        ])->assertCreated()
+            ->assertJsonPath('availabilityType', 'on_order')
+            ->assertJsonPath('leadTimeDays', ['min' => 2, 'max' => 6])
+            ->assertJsonPath('handlingDays', 1)
+            ->assertJsonPath('pickupReady', false)
+            ->assertJsonPath('availability.available_qty', 0)
+            ->json('id');
+
+        $this->getJson("/api/v1/admin/catalog/products/{$id}")
+            ->assertOk()
+            ->assertJsonPath('availabilityType', 'on_order')
+            ->assertJsonPath('leadTimeDays.max', 6)
+            ->assertJsonPath('availability.available_qty', 0);
+
+        $slug = (string) $this->getJson("/api/v1/admin/catalog/products/{$id}")->json('slug');
+        $this->getJson("/api/v1/catalog/products/{$slug}")
+            ->assertOk()
+            ->assertJsonPath('availabilityType', 'on_order')
+            ->assertJsonPath('leadTimeDays.min', 2)
+            ->assertJsonPath('handlingDays', 1)
+            ->assertJsonPath('pickupReady', false)
+            ->assertJsonPath('availability.available_qty', 0);
+
+        // Switching the commercial promise persists; clearing it is explicit null.
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", [
+            'availabilityType' => 'in_stock',
+            'leadTimeDays' => null,
+            'handlingDays' => null,
+        ])->assertOk()
+            ->assertJsonPath('availabilityType', 'in_stock')
+            ->assertJsonPath('leadTimeDays', null)
+            ->assertJsonPath('handlingDays', null)
+            ->assertJsonPath('availability.available_qty', 0);
+        $this->assertDatabaseHas('products', [
+            'id' => $id,
+            'availability_type' => 'in_stock',
+            'lead_time_days_min' => null,
+            'lead_time_days_max' => null,
+            'handling_days' => null,
+        ]);
+
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['availabilityType' => null])
+            ->assertOk()->assertJsonPath('availabilityType', null);
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", [
+            'leadTimeDays' => ['min' => 5, 'max' => 2],
+        ])->assertUnprocessable();
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", [
+            'leadTimeDays' => ['min' => 3],
+        ])->assertUnprocessable();
+    }
+
+    public function test_missing_attribute_rolls_back_published_create_and_update(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Rollback attributes');
+        $attribute = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/attributes', [
+            'code' => 'technical', 'type' => 'text', 'label' => ['hy' => 'Technical'],
+        ])->assertCreated()->json('id');
+        $this->putJson("/api/v1/admin/catalog/categories/{$category['id']}/attributes", [
+            'attributes' => [['attributeId' => (int) $attribute, 'isRequired' => true]],
+        ])->assertOk();
+        $payload = ['sku' => 'LX-ROLLBACK-1', 'name' => ['hy' => 'Original'], 'price' => 10, 'categoryId' => $category['id'], 'status' => 'published'];
+        $this->postJson('/api/v1/admin/catalog/products', $payload)
+            ->assertUnprocessable()->assertJsonPath('details.attributeCode', 'technical');
+        $this->assertDatabaseMissing('products', ['sku' => 'LX-ROLLBACK-1']);
+        $payload['attributes'] = ['technical' => 'Filled'];
+        $id = $this->postJson('/api/v1/admin/catalog/products', $payload)->assertCreated()->json('id');
+        $this->patchJson("/api/v1/admin/catalog/products/{$id}", ['name' => ['hy' => 'Changed'], 'attributes' => ['technical' => '  ']])
+            ->assertUnprocessable()->assertJsonPath('details.attributeCode', 'technical');
+        $this->getJson("/api/v1/admin/catalog/products/{$id}")->assertOk()
+            ->assertJsonPath('name.hy', 'Original')->assertJsonPath('attributes.technical', 'Filled');
+        $this->assertDatabaseCount('products', 1);
+    }
+
+    public function test_draft_preview_is_staff_only_and_never_exposes_cost(): void
+    {
+        $admin = $this->makeAdmin();
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-PREVIEW-1', 'name' => ['hy' => 'Preview'], 'price' => 0, 'costPrice' => 20,
+        ])->assertCreated();
+        $slug = $created->json('slug');
+        $this->getJson("/api/v1/admin/catalog/products/preview/{$slug}")
+            ->assertOk()->assertJsonPath('active', false)->assertJsonMissingPath('costPrice');
+        $this->getJson("/api/v1/catalog/products/{$slug}")->assertNotFound();
+        $customer = User::query()->create(['name' => 'Customer', 'email' => 'preview-customer@example.com', 'password' => 'Passw0rd!xyz', 'status' => AccountStatus::Active, 'email_verified_at' => now()]);
+        $this->actingAs($customer)->getJson("/api/v1/admin/catalog/products/preview/{$slug}")->assertForbidden();
+        auth()->forgetGuards();
+        $this->getJson("/api/v1/admin/catalog/products/preview/{$slug}")->assertUnauthorized();
     }
 
     public function test_admin_created_draft_is_hidden_from_public_until_published(): void
@@ -249,7 +439,9 @@ final class CatalogContractTest extends TestCase
         $color = collect($facets['attributes'])->firstWhere('code', 'color');
         $this->assertNotNull($color);
         $options = collect($color['options'])->keyBy('value');
-        $this->assertSame(2, $options['red']['count']);
+        // Option counts cover the whole published pool (including the child
+        // category product that now round-trips its color attribute).
+        $this->assertSame(3, $options['red']['count']);
         $this->assertSame(1, $options['blue']['count']);
         $this->assertSame('Գույն::Կարմիր', $options['red']['specKey']);
         $this->assertArrayHasKey('colorHex', $options['red']);
@@ -282,6 +474,180 @@ final class CatalogContractTest extends TestCase
         $skus = array_map('strval', array_column($response->json('items'), 'sku'));
         sort($skus);
         $this->assertSame(['LX-IDS-1', 'LX-IDS-3'], $skus);
+    }
+
+    /* ---------------------------------------------------------------------
+     |  BUG-016 — catalog API failure
+     | ------------------------------------------------------------------ */
+
+    /**
+     * The reported 500 was a schema/code drift: ProductResource read the BUG-015
+     * availability columns while 2026_12_21_000200 had not been applied, and
+     * Model::shouldBeStrict() turns that read into MissingAttributeException.
+     * Asserting the migrated schema here means "the code shipped without its
+     * migration" fails in CI instead of in the admin directory.
+     */
+    public function test_availability_columns_exist_in_the_migrated_schema(): void
+    {
+        foreach ([
+            'availability_type', 'lead_time_days_min', 'lead_time_days_max',
+            'handling_days', 'pickup_ready',
+        ] as $column) {
+            $this->assertTrue(
+                Schema::hasColumn('products', $column),
+                "products.{$column} is missing — the availability migration was not applied."
+            );
+        }
+    }
+
+    /**
+     * Every directory projection failed at the same line, so paging, sorting and
+     * each filter has to answer 200 and carry the availability contract.
+     */
+    public function test_admin_directory_answers_paging_sorting_and_filtering(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Directory');
+        for ($i = 1; $i <= 4; $i++) {
+            $this->publishProduct($admin, $category, "LX-B16-{$i}", $i * 100);
+        }
+
+        $queries = [
+            'default',
+            'pageSize=2',
+            'pageSize=2&page=2',
+            'sort=price_desc',
+            'sort=price_asc',
+            'sort=newest',
+            'sort=oldest',
+            'sort=name',
+            'sort=internalCode_asc',
+            'sort=internalCode_desc',
+            'status=published',
+            'status=all',
+            'archived=1',
+            'categoryId='.$category['id'],
+            'featured=1',
+            'minPrice=150',
+            'maxPrice=250',
+            'inStock=1',
+            'discounted=1',
+            'stock=low',
+            'stock=out',
+            'health=missingPhotos',
+            'health=missingPrices',
+            'health=profitWarnings',
+            'q=LX-B16',
+            'q=2',
+            'ids[]=1&ids[]=2',
+            'page=99&pageSize=100',
+        ];
+
+        foreach ($queries as $query) {
+            $response = $this->actingAs($admin)
+                ->getJson('/api/v1/admin/catalog/products?'.$query);
+            $this->assertSame(200, $response->getStatusCode(), "directory query failed: {$query}");
+            foreach ($response->json('items', []) as $item) {
+                $this->assertArrayHasKey('availabilityType', $item, "availability contract missing: {$query}");
+                $this->assertArrayHasKey('leadTimeDays', $item, "availability contract missing: {$query}");
+                $this->assertArrayHasKey('handlingDays', $item, "availability contract missing: {$query}");
+                $this->assertArrayHasKey('pickupReady', $item, "availability contract missing: {$query}");
+            }
+        }
+    }
+
+    /**
+     * The equivalent product-returning endpoints across storefront, editor,
+     * inventory, promotions and discount tooling all serialize through
+     * ProductResource, so each one is exercised on the same dataset.
+     */
+    public function test_related_product_endpoints_stay_available(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Related');
+        $first = $this->publishProduct($admin, $category, 'LX-B16-A', 100);
+        $second = $this->publishProduct($admin, $category, 'LX-B16-B', 200);
+        $slug = (string) $this->getJson("/api/v1/admin/catalog/products/{$first}")->json('slug');
+
+        $routes = [
+            '/api/v1/catalog/products?page=1&pageSize=2&sort=price_desc',
+            "/api/v1/catalog/products/{$slug}",
+            "/api/v1/catalog/products/by-ids?ids[]={$first}&ids[]={$second}",
+            "/api/v1/catalog/products/{$slug}/related",
+            '/api/v1/catalog/search?q=LX-B16',
+            '/api/v1/catalog/best-sellers',
+            '/api/v1/catalog/filters',
+            "/api/v1/admin/catalog/products/{$first}",
+            "/api/v1/admin/catalog/products/{$first}/variants",
+            "/api/v1/admin/catalog/products/{$first}/images",
+            "/api/v1/admin/catalog/products/{$first}/relations",
+            "/api/v1/admin/catalog/products/preview/{$slug}",
+            '/api/v1/admin/catalog/products/ordered-product-ids',
+            '/api/v1/admin/catalog/attributes',
+            '/api/v1/admin/inventory',
+            '/api/v1/admin/inventory/low-stock',
+            '/api/v1/admin/inventory/planning',
+            '/api/v1/admin/pricing/promotions',
+            '/api/v1/admin/pricing/product-discounts',
+            '/api/v1/admin/inventory/counts',
+            '/api/v1/admin/finance/reports/best-sellers',
+            '/api/v1/admin/finance/reports/product-profitability',
+        ];
+
+        foreach ($routes as $route) {
+            $this->actingAs($admin)->getJson($route)->assertOk();
+        }
+    }
+
+    /**
+     * Direct regression for the proven stack frame. A consumer is allowed to
+     * project a narrow column set; serializing such a model used to raise
+     * MissingAttributeException from ProductResource and answer HTTP 500. An
+     * unpromised product must serialize the promise as null, never invent one.
+     */
+    public function test_product_resource_serializes_a_narrowed_projection_without_throwing(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Narrow');
+        $id = $this->publishProduct($admin, $category, 'LX-B16-NARROW', 100);
+
+        // Exactly the shape the live database had before 2026_12_21_000200 was
+        // applied: every product column except the availability ones.
+        $projected = array_values(array_diff(
+            Schema::getColumnListing('products'),
+            ['availability_type', 'lead_time_days_min', 'lead_time_days_max', 'handling_days', 'pickup_ready'],
+        ));
+
+        $narrow = Product::query()->select($projected)->whereKey($id)->firstOrFail();
+
+        // Strict mode is what made the missing projection fatal.
+        $this->assertStrictModeIsArmed($narrow);
+
+        $payload = ProductResource::make($narrow)->resolve(Request::create('/'));
+
+        $this->assertNull($payload['availabilityType']);
+        $this->assertNull($payload['leadTimeDays']);
+        $this->assertNull($payload['handlingDays']);
+        $this->assertNull($payload['pickupReady']);
+        $this->assertSame('LX-B16-NARROW', $payload['sku']);
+        $this->assertSame([], $payload['specs']);
+
+        // A full projection still carries the real promise.
+        $full = ProductResource::make(Product::query()->whereKey($id)->firstOrFail())
+            ->resolve(Request::create('/'));
+        $this->assertArrayHasKey('availabilityType', $full);
+    }
+
+    /** Proves the narrowed model genuinely lacks the column, i.e. strict mode is armed. */
+    private function assertStrictModeIsArmed(Product $product): void
+    {
+        $threw = false;
+        try {
+            $product->availability_type;
+        } catch (MissingAttributeException) {
+            $threw = true;
+        }
+        $this->assertTrue($threw, 'strict mode is not armed — this test no longer reproduces BUG-016');
     }
 
     /* ------------------------------------------------------------------ */

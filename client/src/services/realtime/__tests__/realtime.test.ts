@@ -253,7 +253,7 @@ describe('realtime transport & client', () => {
       actor: { id: 'adm-1', role: 'admin', tabId: 't1' },
       seq: 2,
       entityIds: ['default'],
-      changedFields: ['defaultMarkupPercent'],
+      changedFields: ['secrets'],
       hint: { adminOnly: true },
     };
     const customerOrderToAdmin: RealtimeEvent = {

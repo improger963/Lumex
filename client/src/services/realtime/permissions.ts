@@ -159,8 +159,7 @@ export function canReceiveEvent(
       (f) =>
         f === 'audit' ||
         f === 'backup' ||
-        f === 'secrets' ||
-        f === 'defaultMarkupPercent',
+        f === 'secrets',
     );
     if (restricted) {
       return false;

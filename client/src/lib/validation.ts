@@ -311,10 +311,6 @@ export const settingsFormSchema = z.object({
     facebook: optionalUrlSchema,
     telegram: optionalUrlSchema,
   }),
-  defaultMarkupPercent: z
-    .number({ message: 'admin.products.pricing.invalidMarkup' })
-    .min(0, { message: 'admin.products.pricing.invalidMarkup' })
-    .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
   wholesaleDiscountPercent: z
     .number({ message: 'admin.settings.pricing.invalidTier' })
     .int({ message: 'admin.settings.pricing.invalidTier' })

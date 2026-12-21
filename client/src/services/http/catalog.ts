@@ -284,7 +284,9 @@ export function toPublicProduct(row: BackendProduct): PublicProduct {
  *
  * `markupPercent` is arithmetic on two authoritative integers (price and cost),
  * never a guess: the server stores cost and price and derives neither from the
- * other.
+ * other. It is expressed as a PERCENTAGE (150 = +150%), matching the
+ * `markupPercent` contract and `computeMarkupFromPrice` — never a decimal ratio,
+ * so a reader can never mistake 1.5 for 150% or feed it back through a /100 path.
  */
 export function toAdminProduct(row: BackendProduct): AdminProduct {
   const base = baseProduct(row);
@@ -296,7 +298,7 @@ export function toAdminProduct(row: BackendProduct): AdminProduct {
     cost: cost ?? 0,
     markupPercent:
       costMinor !== null && costMinor > 0
-        ? Math.round(((row.priceMinor - costMinor) / costMinor) * 100) / 100
+        ? Math.round(((row.priceMinor - costMinor) / costMinor) * 100 * 10) / 10
         : 0,
     internalCode: Number(row.id) || 0,
     margin:

@@ -1628,9 +1628,6 @@ export const resources = {
           },
           pricing: {
             title: 'Գնագոյացում',
-            defaultMarkup: 'Լռելյայն ավելացում (%)',
-            defaultMarkupHint:
-              'Ավտոմատ կիրառվում է նոր ապրանք ստեղծելիս (չի փոխում արդեն գոյություն ունեցող ապրանքները)',
             wholesaleDiscount: 'Մեծածախ զեղչը (%)',
             wholesaleDiscountHint: 'Զեղչի տոկոսը մեծածախ խմբին։ 0-ն անջատում է այն։',
             vipDiscount: 'VIP զեղչը (%)',
@@ -5985,9 +5982,6 @@ export const resources = {
           },
           pricing: {
             title: 'Ценообразование',
-            defaultMarkup: 'Наценка по умолчанию (%)',
-            defaultMarkupHint:
-              'Автоматически подставляется для новых товаров (не меняет существующие товары)',
             wholesaleDiscount: 'Оптовая скидка (%)',
             wholesaleDiscountHint: 'Процент скидки для оптовой группы. 0 отключает.',
             vipDiscount: 'VIP-скидка (%)',

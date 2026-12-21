@@ -201,7 +201,9 @@ export function ProductsListPage() {
   const [bulkValueKind, setBulkValueKind] = useState<'price' | null>(null);
   const [bulkValue, setBulkValue] = useState('');
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
-  const [bulkMarkupInput, setBulkMarkupInput] = useState('50');
+  // No implicit markup: the operator types the percentage explicitly (the old
+  // pre-filled global default of 50 would silently re-price selected rows).
+  const [bulkMarkupInput, setBulkMarkupInput] = useState('');
   const [bulkMarkupError, setBulkMarkupError] = useState<string | null>(null);
   const [editingCell, setEditingCell] = useState<{
     id: string;
@@ -326,10 +328,11 @@ export function ProductsListPage() {
   const csvProfitWarnings = useMemo(() => {
     if (!canSeeCost || !csvValidationResult) return [];
     const finance = resolveFinanceSettings(settingsQuery.data);
-    const defaultMarkup = settingsQuery.data?.defaultMarkupPercent ?? 50;
     return csvValidationResult.validRows
       .map((row) => {
-        const markup = row.markupPercent ?? defaultMarkup;
+        // Neutral per-product default: no global markup exists anymore, so a
+        // CSV row without its own markup previews at 0%.
+        const markup = row.markupPercent ?? 0;
         const cost =
           row.cost && row.cost > 0
             ? row.cost

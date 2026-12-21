@@ -308,7 +308,6 @@ export function SettingsPage() {
         facebook: '',
         telegram: '',
       },
-      defaultMarkupPercent: 50,
       wholesaleDiscountPercent: 0,
       vipDiscountPercent: 0,
       wholesaleMinOrderValue: 0,
@@ -503,7 +502,6 @@ export function SettingsPage() {
           facebook: s.socialLinks.facebook ?? '',
           telegram: s.socialLinks.telegram ?? '',
         },
-        defaultMarkupPercent: s.defaultMarkupPercent ?? 50,
         wholesaleDiscountPercent: s.wholesaleDiscountPercent ?? 0,
         vipDiscountPercent: s.vipDiscountPercent ?? 0,
         wholesaleMinOrderValue: s.wholesaleMinOrderValue ?? 0,
@@ -1243,33 +1241,6 @@ export function SettingsPage() {
         title={t('admin.settings.pricing.title')}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <FieldWrapper
-            htmlFor="settings-default-markup"
-            label={t('admin.settings.pricing.defaultMarkup')}
-            hint={t('admin.settings.pricing.defaultMarkupHint')}
-            error={
-              errors.defaultMarkupPercent?.message
-                ? t(errors.defaultMarkupPercent.message)
-                : undefined
-            }
-            required
-          >
-            <div className="relative">
-              <Input
-                id="settings-default-markup"
-                type="number"
-                min={0}
-                max={500}
-                step="0.1"
-                {...register('defaultMarkupPercent', { valueAsNumber: true })}
-                className="pr-8 font-sans tabular-nums"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
-                %
-              </span>
-            </div>
-          </FieldWrapper>
-
           <FieldWrapper
             htmlFor="settings-vat-rate"
             label={t('adminExtra.vatRateLabel')}

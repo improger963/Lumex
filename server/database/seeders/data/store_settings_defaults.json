@@ -200,7 +200,6 @@
                 "timezone": "Asia/Yerevan"
             }
         },
-        "defaultMarkupPercent": 50,
         "delivery": {
             "timezone": "Asia/Yerevan",
             "cutoffTime": "17:00",

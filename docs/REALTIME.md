@@ -98,7 +98,7 @@ ever publishes topics the subscriber is allowed to receive:
 
 **Strict Manager Exclusions on `admin` topic**:
 - `user.changed` is **blocked** from both subscription delivery and publishing for non-admins.
-- `settings.changed` with `topic: 'admin'` or `changedFields` containing `audit`, `backup`, `secrets`, or `defaultMarkupPercent` is **filtered out** for managers.
+- `settings.changed` with `topic: 'admin'` or `changedFields` containing `audit`, `backup`, or `secrets` is **filtered out** for managers.
 - Events marked `hint.adminOnly === true` are **never** delivered to managers.
 
 ---

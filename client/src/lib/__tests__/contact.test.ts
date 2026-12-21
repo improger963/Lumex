@@ -27,7 +27,6 @@ function makeSettings(
     workingHours: { hy: 'Երկ–Շբթ 09:00–19:00', ru: 'Пн–Сб 09:00–19:00' },
     regions: [{ id: 'yerevan', name: { hy: 'Երևան', ru: 'Ереван' }, shippingCost: 0 }],
     socialLinks: {},
-    defaultMarkupPercent: 50,
     communication: {
       telegram: { enabled: true, username: '@lumex_am' },
       viber: { enabled: true, number: '+374 91 55 44 33' },

@@ -64,7 +64,9 @@ final class EngagementContractTest extends TestCase
             ->assertOk()->json();
 
         $this->assertArrayHasKey('finance', $body);
-        $this->assertArrayHasKey('defaultMarkupPercent', $body);
+        // Global markup is gone: pricing is per-product, so the admin document
+        // must not carry a store-wide default anymore.
+        $this->assertArrayNotHasKey('defaultMarkupPercent', $body);
         $this->assertSame(1, (int) $body['version']);
     }
 
@@ -78,8 +80,9 @@ final class EngagementContractTest extends TestCase
             'expectedVersion' => 1,
         ])->assertOk()->assertJsonPath('storeName.hy', 'Lumex Storefront')->assertJsonPath('version', 2);
 
-        // Out of range is refused at the edge (422 with a field error) and again by the
-        // service; either way the knob must not be written and the version must not move.
+        // The global markup knob no longer exists: a save that still sends it is
+        // refused as an unknown settings key (422), the version must not move and
+        // nothing may be audited for a refused write.
         $this->actingAs($admin)->putJson('/api/v1/admin/settings/store', [
             'defaultMarkupPercent' => 900,
             'expectedVersion' => 2,

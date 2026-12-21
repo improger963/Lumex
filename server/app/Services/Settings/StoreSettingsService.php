@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Two hard rules hold:
  *   1. Cost and margin inputs are admin-only. `publicView()` strips `finance`
- *      and `defaultMarkupPercent` so a storefront request can never leak them.
+ *      (and any legacy `defaultMarkupPercent`) so a storefront request can
+ *      never leak them.
  *   2. Tax stays in one place. When the owner's finance tax mode/rate change,
  *      the active default TaxConfiguration is updated to match, because that row
  *      (not this document) is what PricingEngine's TaxResolver quotes with. A
@@ -73,6 +74,8 @@ final class StoreSettingsService
     public function publicView(): array
     {
         $doc = $this->document();
+        // `defaultMarkupPercent` no longer exists, but a legacy stored document
+        // may still carry it — strip it here so the storefront can never read it.
         unset($doc['finance'], $doc['defaultMarkupPercent']);
 
         return $doc;
@@ -86,9 +89,7 @@ final class StoreSettingsService
      */
     public function updateStore(array $payload, User $actor, ?int $expectedVersion = null): array
     {
-        $markup = $payload['defaultMarkupPercent'] ?? null;
-
-        return $this->mutate($actor, $expectedVersion, function (array $previous) use ($payload, $markup): array {
+        return $this->mutate($actor, $expectedVersion, function (array $previous) use ($payload): array {
             $next = $payload;
             unset($next['expectedVersion'], $next['version'], $next['updatedAt']);
             $next = array_merge($previous, $next);
@@ -133,16 +134,6 @@ final class StoreSettingsService
             if ($derivedHours !== null) {
                 $next['workingHours'] = $derivedHours;
             }
-
-            // 0–500 stays a hard refusal (not a silent clamp): the form has no
-            // business accepting a markup the owner did not type. Same code the
-            // storefront already special-cases.
-            if ($markup !== null && (! is_numeric($markup) || $markup < 0 || $markup > 500)) {
-                throw new ApiException(400, 'INVALID_MARKUP', 'Default markup must be between 0 and 500');
-            }
-            $next['defaultMarkupPercent'] = $markup === null
-                ? ($previous['defaultMarkupPercent'] ?? 50)
-                : (float) $markup;
 
             // The store form does not own the finance block; dropping it would
             // silently zero every profit KPI. When it does send one, it is
@@ -370,10 +361,10 @@ final class StoreSettingsService
             auditMeta: [
                 'permission' => $permission,
                 'before' => array_intersect_key($previous, array_flip([
-                    'vatRate', 'freeShippingThreshold', 'defaultMarkupPercent', 'version',
+                    'vatRate', 'freeShippingThreshold', 'version',
                 ])),
                 'after' => array_intersect_key($next, array_flip([
-                    'vatRate', 'freeShippingThreshold', 'defaultMarkupPercent', 'version',
+                    'vatRate', 'freeShippingThreshold', 'version',
                 ])),
             ],
         ));
@@ -424,6 +415,11 @@ final class StoreSettingsService
         $merged = $this->mergeStored($defaults, array_diff_key($doc, ['version' => 1, 'updatedAt' => 1]));
         $merged['version'] = (int) ($doc['version'] ?? 1);
         $merged['updatedAt'] = $doc['updatedAt'] ?? ($defaults['updatedAt'] ?? now()->toIso8601String());
+
+        // Pricing is per-product now: a legacy stored `defaultMarkupPercent` is
+        // dropped on every read so no screen or consumer can pick it up again,
+        // and the next save persists the document without it.
+        unset($merged['defaultMarkupPercent']);
 
         // An absent finance block still resolves to the shipped defaults so the
         // profit screens never divide by an undefined input.

@@ -630,7 +630,6 @@ export type StoreSettings = {
     telegram?: string;
   };
   communication?: CommunicationChannelSettings;
-  defaultMarkupPercent?: number;
   /** Run C: percentage discount applied to logged-in customers whose linked
    *  CustomerRecord has group='wholesale'. Undefined or 0 disables the tier. */
   wholesaleDiscountPercent?: number;
@@ -650,7 +649,7 @@ export type StoreSettings = {
   version?: number;
 };
 
-export type PublicStoreSettings = Omit<StoreSettings, 'finance' | 'defaultMarkupPercent'>;
+export type PublicStoreSettings = Omit<StoreSettings, 'finance'>;
 
 export type WishlistEntry = {
   id: string; // `${ownerKey}:${productId}`

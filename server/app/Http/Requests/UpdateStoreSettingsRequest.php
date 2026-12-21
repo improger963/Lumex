@@ -18,8 +18,9 @@ use Illuminate\Foundation\Http\FormRequest;
  *      rebuild, the VAT mirror) belongs to StoreSettingsService — one authority,
  *      never two (§4).
  *
- * `defaultMarkupPercent` is a cost input: admin-only, 0-500, and refused rather
- * than clamped, matching the INVALID_MARKUP code the storefront already handles.
+ * There is no global default markup: pricing is per-product (cost + markup +
+ * base price), so `defaultMarkupPercent` is no longer an accepted key — a save
+ * that still sends it is refused as unknown instead of silently ignored.
  */
 final class UpdateStoreSettingsRequest extends FormRequest
 {
@@ -37,7 +38,7 @@ final class UpdateStoreSettingsRequest extends FormRequest
             'storeName', 'tagline', 'contactPhone', 'contactEmail', 'address', 'workingHours',
             'regions', 'shippingMethods', 'pickupEnabled', 'enabledPaymentMethods', 'freeShippingThreshold',
             'defaultLowStockThreshold', 'vatRate', 'socialLinks', 'communication',
-            'defaultMarkupPercent', 'wholesaleDiscountPercent', 'vipDiscountPercent',
+            'wholesaleDiscountPercent', 'vipDiscountPercent',
             'volumeTiers', 'wholesaleMinOrderValue', 'delivery', 'finance', 'expectedVersion',
         ];
     }
@@ -62,7 +63,6 @@ final class UpdateStoreSettingsRequest extends FormRequest
             'contactEmail' => ['sometimes', 'string', 'email:rfc', 'max:190'],
             'freeShippingThreshold' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'defaultLowStockThreshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
-            'defaultMarkupPercent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:500'],
             'vatRate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'wholesaleDiscountPercent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'vipDiscountPercent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],

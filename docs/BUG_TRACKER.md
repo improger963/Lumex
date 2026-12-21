@@ -1738,6 +1738,122 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## BUG-018 — Product editor showed a decimal ratio as a percentage and hid live promotions
+
+- **Severity:** P1 (the confidential pricing block misreported markup by 100×, and the
+  "Акция և զեղչ" section never displayed an actually active campaign).
+- **Reported:** in `/admin/products/{id}`, markup rendered as `1.5` instead of `150%`
+  (cost 80 000 / base 200 000 AMD must read **+150%**, gross profit 120 000, margin 60%),
+  and a live promotion (e.g. product 13, campaign «Hatuk gin», fixed −85 000 AMD) was
+  invisible in the editor.
+- **Root cause 1 — ratio instead of percentage (`client/src/services/http/catalog.ts`).**
+  `toAdminProduct()` derived `markupPercent` as
+  `Math.round(((price − cost) / cost) * 100) / 100` — the trailing `/ 100` collapsed the
+  percentage into a decimal **ratio** (1.5), contradicting the documented contract
+  (`types.ts`: "80 means +80% over cost") and `computeMarkupFromPrice()` (returns 150).
+  Every consumer of the admin product (editor init, products list, CSV profit warnings)
+  inherited the wrong scale.
+- **Root cause 2 — undefined pricing source (`client/src/app/admin/ProductFormPage.tsx`).**
+  The pricing section read `productQuery.data?.pricing`, but neither `toAdminProduct()`
+  nor `ProductResource` ever attaches a `pricing` summary — the value was always
+  `undefined`, so `summaryActive` was always false and the promotion row/badges could
+  never render. The authoritative resolution (`GET /admin/pricing/product-discounts`,
+  `AdminProductDiscountController` → `PricingEngine::priceCatalog`) already carries the
+  campaign name (`discount.name`, hy/ru), the engine's `discountAmount`/`discountPercent`
+  and the `pricing` summary; the editor simply never called it.
+- **Fixes (no new engines, no duplicate calculations; stored prices untouched):**
+  1. `toAdminProduct()` now computes
+     `Math.round(((price − cost) / cost) * 100 * 10) / 10` — a true percentage with one
+     decimal, matching `computeMarkupFromPrice()`. Read-only derivation: the editor
+     submits `price`/`cost` from their own fields and never recomputes stored prices
+     from markup, so persistence is unchanged.
+  2. The editor now runs `api.adminGetDiscounts({ q: id })` under
+     `queryKeys.admin.discountsList({ q: id })` (inside the `admin.discounts` family,
+     so `discountChanged`/`pricingChanged`/`promoRuleChanged` invalidate it after any
+     promotion change), picks the exact-product row by id, and feeds
+     `discount.name` (localized) + `pricing` into the existing section. The active
+     promotion row now shows the **campaign name** (fallback: generic source label),
+     a new row shows the **actual discount amount and percentage**
+     (`computed-discount-amount`), and final price / post-discount profit / margin keep
+     their existing engine-derived flow.
+- **Scope note:** the worklist covers product-targeted campaigns (`Product::promotions()`
+  filters `target_type = Product`) — the pre-existing architectural boundary; all live
+  promotions are product-targeted. Category/brand winners fall back to the generic
+  source label.
+- **Verification (live API + live MySQL, dev stack :8000/:3000):**
+  - `AdminProductDiscountController::index?q=13` → base 200 000, cost 80 000,
+    marginPercent **60**, campaign «Hatuk gin», discountAmount **85 000**,
+    discountPercent **43**, effectivePrice **115 000**, status active (promotion 17).
+  - Public `GET /pricing/price?type=product&id=13` and `POST /pricing/quote` (qty 2 →
+    unitFinal 115 000, discount 170 000) return the **same** engine values — editor,
+    worklist, catalog overlay, PDP, cart and checkout share one source of truth.
+  - Task example holds: cost 80 000 / base 200 000 → markup **150%**, profit **120 000**,
+    margin **60%**. Stored DB values re-read unchanged (`base=20000000`, `cost=8000000`).
+  - Gates: `tsc --noEmit` clean, `check-guards` 28 rules PASS, Vitest **485/485**,
+    server Pricing filter **10 passed / 81 assertions** (server code untouched).
+  - Rendered admin login check not executed: no documented admin password exists and
+    resetting credentials is prohibited; the editor's data path was verified through the
+    real controller and live endpoints instead.
+- **Status:** FIX IMPLEMENTED, machine-verified. Awaiting operator VERIFIED.
+
+---
+
+## V1 pricing refinement — global default markup removed; pricing is per-product
+
+- **Scope:** operator-requested refinement (not a defect): the store-wide
+  `defaultMarkupPercent` knob contradicted independent per-product pricing and was
+  removed end-to-end. Percentage correctness (BUG-018) and editor promotion sync
+  (BUG-018) were already in place and were re-verified unchanged.
+- **Removed (after confirming every consumer was migrated):**
+  1. *Server:* `UpdateStoreSettingsRequest` (allowed key + rule + doc note);
+     `StoreSettingsService::updateStore()` markup write path and its `INVALID_MARKUP`
+     refusal; audit-meta field lists; `store_settings_defaults.json` seed key.
+     `publicView()` keeps a defensive `unset` and `hydrate()` strips a legacy stored
+     key on every read, so the live document (which still carries it) can never leak
+     it and the next settings save persists it away — no data reset, no recalculation.
+  2. *Client:* `SettingsPage` pricing field + defaults/mapping; `validation.ts`
+     settings schema; `types.ts` (`StoreSettings`, `PublicStoreSettings`); the editor
+     effect that applied the global default to new products; `ProductsListPage` CSV
+     profit-warning fallback and the bulk-markup dialog's implicit `50` pre-fill
+     (now empty — the operator types an explicit percentage); realtime restricted-field
+     list; hy/ru `defaultMarkup`/`defaultMarkupHint` translations (parity kept).
+  3. *Tests/docs:* `EngagementContractTest` (admin doc must not carry the key; a save
+     still sending it is refused as an unknown key with no version move); API_CONTRACT,
+     REALTIME, SYNC_MATRIX updated.
+- **Independent per-product pricing (kept as-is, verified):** each product carries its
+  own cost, markup percentage and base selling price; wholesale/VIP stay per-SKU
+  overrides. New products default to a neutral 0% markup. Bidirectional entry already
+  exists: markup ⇄ selling price sync live in the editor (both directions clamp 0–500,
+  `step="0.1"` for decimal input), and reverse-price mode derives markup from a target
+  price via `computeMarkupFromPrice()`. Cost visibility stays behind
+  `products.costPrice`/`canViewCostPrice`.
+- **Variant compatibility:** `ProductVariant.price_delta_minor` is a signed AMD-luma
+  delta off the product base price — independent per-product cost/markup/base pricing
+  stays compatible with a future variant-level pricing redesign; no variant changes made.
+- **Verification (live API + live MySQL + running Vite, dev stack :8000/:3000):**
+  - Stored settings document still carries the legacy key (untouched); `document()`
+    and `publicView()` strip it; `GET /api/v1/settings` returns no
+    `defaultMarkupPercent` and no `finance`.
+  - A settings save sending `defaultMarkupPercent` is refused with
+    `Unknown settings key: defaultMarkupPercent`; version and audit log unmoved.
+  - Product money untouched: product 13 `base=20000000 cost=8000000` (unchanged);
+    catalog totals re-read from MySQL (15 products, sums match pre-change state).
+  - Promotion sync intact: worklist/`GET /pricing/price`/`POST /pricing/quote` for
+    product 13 still resolve base 200 000 → effective 115 000 (campaign «Hatuk gin»,
+    −85 000 / 43%), quote qty 2 → total 230 000, discount 170 000.
+  - Task example holds: cost 80 000 / selling 200 000 → markup 150%, profit 120 000,
+    margin 60% (BUG-018 fix, re-verified).
+  - Gates: server PHPUnit **347 passed / 3 338 assertions**, Pint PASS on changed
+    files; client `tsc --noEmit` clean, `check-guards` 28 rules PASS, Vitest
+    **485/485**.
+- **Remaining limitations:** the editor's defensive `INVALID_MARKUP` error-code
+  handler is now unreachable (no server path throws it) — kept as harmless dead code
+  per the no-unrelated-changes rule; category/brand-targeted promotions still fall
+  back to the generic source label in the editor (pre-existing BUG-018 boundary).
+- **Status:** IMPLEMENTED, machine-verified. Awaiting operator VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

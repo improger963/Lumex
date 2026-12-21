@@ -137,7 +137,9 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   name: { hy: '', ru: '' },
   description: { hy: '', ru: '' },
   cost: 0,
-  markupPercent: 50,
+  // Neutral per-product default: there is no global markup anymore, so a new
+  // product starts at 0% until the operator prices it (markup or selling price).
+  markupPercent: 0,
   wholesalePrice: undefined,
   vipPrice: undefined,
   originalPrice: 0,
@@ -183,6 +185,17 @@ export function ProductFormPage() {
   const discountScrolledRef = useRef(false);
 
   const productQuery = useAdminProduct(id ?? '');
+  // Authoritative per-product discount resolution: the promotions worklist runs
+  // the same PricingEngine projection as the Discounts screen, so the editor reads
+  // the campaign name and the engine's exact discount from it instead of
+  // recomputing anything client-side. The key sits under the admin.discounts
+  // family, so promotion changes (discountChanged/pricingChanged) refresh it.
+  const productDiscountsQuery = useQuery({
+    queryKey: queryKeys.admin.discountsList({ q: id }),
+    queryFn: () => api.adminGetDiscounts({ q: id }),
+    enabled: Boolean(id),
+    staleTime: 15_000,
+  });
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
@@ -366,21 +379,6 @@ export function ProductFormPage() {
   );
 
   useEffect(() => {
-    if (!isEdit && settingsQuery.data?.defaultMarkupPercent !== undefined) {
-      if (!dirtyFields.markupPercent) {
-        setValue('markupPercent', settingsQuery.data.defaultMarkupPercent, {
-          shouldDirty: false,
-        });
-      }
-    }
-  }, [
-    isEdit,
-    settingsQuery.data?.defaultMarkupPercent,
-    dirtyFields.markupPercent,
-    setValue,
-  ]);
-
-  useEffect(() => {
     if (isEdit && productQuery.data && (!form.formState.isDirty || forceReload)) {
       const p = productQuery.data;
       editingVersion.current = p.version;
@@ -531,20 +529,32 @@ export function ProductFormPage() {
   const hasValidOriginalPrice =
     Number.isFinite(watchedOriginalPrice) && watchedOriginalPrice > 0;
 
-  // Storefront prices come from the pricing engine and are already resolved on
-  // the product payload; the form only previews them and never re-applies
-  // promotions of its own.
-  const pricingSummary = productQuery.data?.pricing;
+  // Storefront prices come from the pricing engine and are already resolved
+  // server-side; the form only previews them and never re-applies promotions of
+  // its own. The worklist `q` filter can match extra rows (name/slug contain the
+  // digits), so the exact-product row is picked by id.
+  const discountRow = useMemo(() => {
+    const items = productDiscountsQuery.data?.items ?? [];
+    return items.find((item) => item.id === id) ?? null;
+  }, [productDiscountsQuery.data, id]);
+
+  const pricingSummary = discountRow?.pricing;
   const summaryActive = pricingSummary?.status === 'active';
   const summaryDiscountPercent =
     summaryActive && pricingSummary ? Math.round(pricingSummary.discountPercent) : 0;
+  // Prefer the campaign's real name from the engine; fall back to the generic
+  // source label when a broader category/brand campaign wins without a name.
+  const summaryPromotionName = discountRow?.discount?.name
+    ? getLocalized(discountRow.discount.name, lang)
+    : null;
   const summaryPromotionLabel =
-    summaryActive &&
+    summaryPromotionName ??
+    (summaryActive &&
     pricingSummary &&
     pricingSummary.source !== 'product' &&
     pricingSummary.source !== 'none'
       ? t(`admin.promotions.kind.${pricingSummary.source}`)
-      : null;
+      : null);
   const summaryBaseChanged = Boolean(
     pricingSummary &&
       hasValidOriginalPrice &&
@@ -561,6 +571,14 @@ export function ProductFormPage() {
           }).price
         : pricingSummary.effectivePrice
       : watchedOriginalPrice;
+  // The engine's actual per-unit reduction; while the operator edits the base
+  // price the live delta is shown so the preview never contradicts the price.
+  const summaryDiscountAmount =
+    summaryActive && pricingSummary
+      ? summaryBaseChanged
+        ? Math.max(0, watchedOriginalPrice - summaryFinalPrice)
+        : pricingSummary.discountAmount
+      : 0;
 
   const liveFinalPrice = summaryFinalPrice;
 
@@ -1735,11 +1753,29 @@ export function ProductFormPage() {
                             {t('admin.promotions.productSection.activePromotion')}
                           </dt>
                           <dd className="shrink-0 text-right font-sans text-small font-semibold text-ink tabular-nums">
-                            {summaryDiscountPercent > 0
-                              ? `${summaryPromotionLabel ? `${summaryPromotionLabel} · ` : ''}-${summaryDiscountPercent}%`
-                              : t('admin.promotions.productSection.none')}
+                            {summaryDiscountPercent > 0 ? (
+                              <span className="block max-w-[320px] break-words">
+                                {summaryPromotionLabel ? `${summaryPromotionLabel} · ` : ''}
+                                -{summaryDiscountPercent}%
+                              </span>
+                            ) : (
+                              t('admin.promotions.productSection.none')
+                            )}
                           </dd>
                         </div>
+                        {summaryDiscountPercent > 0 && (
+                          <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle px-3 py-2">
+                            <dt className="min-w-0 text-caption text-ink-muted">
+                              {t('admin.promotions.productSection.discount')}
+                            </dt>
+                            <dd
+                              data-testid="computed-discount-amount"
+                              className="shrink-0 font-sans text-small font-semibold text-lime-700 tabular-nums"
+                            >
+                              -{formatAmd(summaryDiscountAmount)} (-{summaryDiscountPercent}%)
+                            </dd>
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border-subtle bg-lime-50 px-3 py-2">
                           <dt className="flex min-w-0 items-center gap-2 text-caption font-semibold text-lime-700">
                             <span>{t('admin.promotions.productSection.finalPrice')}</span>

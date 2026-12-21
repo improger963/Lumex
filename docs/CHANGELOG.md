@@ -1572,3 +1572,41 @@ deletion; nothing was removed on appearance alone.
 - **Gates after cleanup**: `tsc --noEmit` clean, `check-guards` 28 rules PASS,
   vitest 485/485 across 42 files, phpunit 347 tests / 3338 assertions, live
   stack healthy (`:3000` 200, catalog 200) and audit stage s1 24/24 PASS.
+
+## 2026-12-22 — Final cleanup polish: bounded dev log rotation, obsolete delivery artifacts
+
+Follow-up to the safe-project cleanup. Three scoped items, each verified
+against the running stack; no business logic, migration or documentation
+deliverable was touched.
+
+- **Bounded daily development log rotation (7-day retention)** — `server/.env`
+  and `server/.env.example` switch the dev stack from the unbounded `single`
+  channel to the built-in `daily` channel (`LOG_STACK=daily`,
+  `LOG_DAILY_DAYS=7`). Monolog's `RotatingFileHandler` then writes
+  `laravel-YYYY-MM-DD.log` and prunes beyond 7 files. `LOG_LEVEL` stays at
+  `debug`, so error and security records are still written and retained inside
+  the window. Verified live: a dated file was created on the next request and
+  the old single `laravel.log` stopped growing; `config('logging.channels.*')`
+  resolves to `stack → daily`, `days=7`, `level=debug`. Resident `queue` /
+  `reverb` workers adopt the rotation on their next restart (jobs persist, so a
+  restart is safe whenever convenient); the web tier picks it up per request.
+- **Obsolete delivery artifacts removed** — `ProductDeliveryBlock.tsx` had zero
+  importers (the product page renders delivery inline through
+  `useProductDeliveryEstimate` / `useDeliveryRangeLabel`, untouched), and
+  `run-delivery-e2e.mjs` was outdated twice over: it drove the removed
+  component plus a `pdp-delivery-panel` trigger that exists in no source file,
+  and it read the deleted IndexedDB mock layer with demo credentials, so it
+  cannot run against the real HTTP backend. Both plus the `test:e2e:delivery`
+  npm script were removed. Working delivery (PDP estimate, catalog chips, cart /
+  checkout promised dates, `lib/delivery`, `useDelivery`) is unchanged.
+- **`client/metadata.json` removed** — an AI-scaffold descriptor
+  (`requestFramePermissions`) with no reference anywhere in the repo, not served
+  from `public/` and not read by Vite.
+- **Audit credentials / session cookies** remain excluded from version control:
+  they live under `server/.run/` (ignored by the root `.run/` rule) and no
+  credential-bearing file is tracked.
+- **Gates after the change**: `tsc --noEmit` clean, `check-guards` 28 rules PASS,
+  vitest 485/485 across 42 files, live catalog 200 and the rotation probe
+  confirmed. (The other Playwright scripts — `run-e2e.mjs`, `run-sync-e2e.mjs`,
+  `test-responsive.mjs`, `verify-ux.mjs` — are similarly mock-era but were left
+  untouched as out of scope.)

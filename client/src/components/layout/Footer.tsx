@@ -34,7 +34,7 @@ export function Footer() {
   const { data: settings } = useStoreSettings();
   const { navigation } = useNavigation();
   const { siteInfo } = useSiteInfo();
-  const { brandName, legalName, taxId } = useSiteBrand();
+  const { brandName, tagline, legalName, taxId } = useSiteBrand();
   const tr = useContentTranslator();
   const [subscribed, setSubscribed] = useState(false);
   const [openSection, setOpenSection] = useState<'catalog' | 'info' | 'contact' | null>('contact');
@@ -62,7 +62,6 @@ export function Footer() {
     }
   };
 
-  const tagline = settings ? getLocalized(settings.tagline, lang) : t('brand.tagline');
   const address = settings ? getLocalized(settings.address, lang) : t('footer.address');
   const rawPhone = settings?.contactPhone || t('footer.phone');
   const phone = formatPhone(rawPhone);

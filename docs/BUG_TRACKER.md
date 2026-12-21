@@ -858,3 +858,90 @@ gates. Final manual acceptance stays with the operator.
   - PHP formatting and `git diff --check` clean. Current changes are automated-tested;
     the live checks above belong to the earlier backend fix, not this reopened UI pass.
 - **Status:** FIXED (reopened requirement implemented; automated verified).
+
+---
+
+## BUG-014 — Duplicate CMS controls, disconnected placements, and empty-content resurrection
+
+- **Severity:** P2 (administrative values can save without affecting their intended
+  storefront placement, or explicitly cleared content can return).
+- **Scope:** Confirmed gaps in `docs/ADMIN_CONTROL_AUDIT.md`; identity, homepage/
+  hero, banners, content UX, SEO, and CMS configuration integrity only.
+- **Root causes:**
+  1. Brand/tagline were editable in both Settings and Site Info; Footer consumed
+     only the Settings tagline. Site Info/SEO also both edited the default OG image.
+  2. Carousel and fallback hero had different editing locations; inline home
+     benefits/CTA fields could shadow their dedicated CMS records.
+  3. Four administratively selectable banner placements had no consumer: catalog,
+     category, cart, checkout. Home already rendered banners.
+  4. Ambiguous CMS names, raw media UUID fields, missing placement explanations,
+     and unvalidated manual SEO paths made ineffective controls hard to identify.
+  5. Truthy fallbacks conflated missing and empty content; Laravel's default
+     middleware converted empty CMS strings to null; item schedule boundaries
+     were not fully reflected in public cache expiry; reseeding could recreate
+     deleted demo pages/media.
+- **Implemented fixes:**
+  1. Site Info is the identity editor; Settings links there and preserves loaded
+     legacy values on save. Explicit brand/tagline source adoption preserves
+     historical resolution until the operator chooses, including conflicting
+     stored values. Footer uses the shared resolved CMS tagline after adoption.
+     Logo/favicon use `MediaPickerField`. OG editing is centralized in SEO with
+     legacy fallback/adoption and explicit clearing.
+  2. `/admin/content/slider` contains both carousel and fallback-hero editing,
+     retaining the existing records and their independent locking/publication/
+     history. Home edits nonhero ordering/visibility, not hero copy. Fallback
+     artwork is configurable; no enabled fallback means no fallback hero.
+  3. Benefits/CTA editors explicitly adopt retained inline values or their own
+     values; Home links to those editors. No home data is automatically rewritten.
+     Empty adopted values win. Hidden adopted benefits keep only a fixed empty
+     authority shape, never unpublished copy or revived legacy inline content.
+  4. Shared `CmsBannerSlot` connects catalog/category/cart/checkout; Home reuses
+     its presentation. Publication, enabled state, windows, and descending
+     priority apply. Checkout is a compact inline note without modal/animation/
+     promotion badge. Legacy missing placements remain saveable without being
+     guessed; unsupported explicit placements and reversed windows are rejected.
+  5. CMS hub has the five requested groups, unique editing destinations,
+     Armenian/Russian terminology, storefront placement hints, and preview links.
+     Existing per-kind permissions remain; fallback hero still needs homeBuilder.
+  6. SEO path syntax and duplicate validation exist on client/server with existing
+     route suggestions. `usePageSeo` is the sole metadata writer; exact overrides,
+     empty descriptions/images/templates, hreflang, and publication are preserved.
+  7. CMS-scoped middleware preserves empty strings; existing validation remains
+     the security boundary. Empty lists/copy/pages/URLs/media no longer restore
+     demo defaults. Disabled home slots suppress automatic banners. Scheduled
+     daily-offer empty fields clear base values. Item boundaries invalidate cached
+     content even with rounded subsecond TTLs. Defaults seed only a fresh CMS.
+- **Preserved guarantees:** Existing API paths, keys, records, legacy compatibility
+  fields, optimistic versions, history, publication/scheduling, cache invalidation,
+  and ContentEvent/Reverb dispatch. No migration, live-data reconciliation,
+  competing engine, storefront redesign, or pricing/inventory/finance/security
+  business-logic changes. Build-generated live-catalog sitemap differences excluded.
+- **Verification (this implementation pass):**
+  - Client: full Vitest **432 passed / 41 files**; TypeScript clean; guards
+    **28 rules passed**; production Vite build passed.
+  - Server: full PHPUnit **330 passed / 2,770 assertions** on isolated SQLite.
+    `ContentContractTest`: **18 tests / 233 assertions**, covering invalid/duplicate
+    SEO, five placements/windows/priority, legacy payload compatibility, item-cache
+    boundaries/draft exclusion, source adoption/empty round-trip, hidden adopted
+    benefits, daily-offer empty overrides, reseeding, authorization, locking,
+    lifecycle/history, and media access.
+  - Frontend regressions cover empty identity, media-picker controls, five hub
+    groups, removed duplicate home controls, ordered fallback heroes, four new
+    banner slots/compact checkout, empty home/category/banner selections,
+    dedicated CTA/benefits, and cleared SEO metadata.
+  - `pint --dirty --test`: passed on six touched PHP files. `git diff --check`: clean.
+- **Remaining gaps / acceptance limits:**
+  - No browser/live verification in this pass. Operator acceptance should exercise
+    authenticated save/publish, favicon/media loading, responsive Armenian/Russian
+    placements, and two-tab Reverb updates. SQLite tests do not prove live MySQL
+    concurrency or Reverb connectivity.
+  - Legacy disagreements intentionally await explicit operator adoption. Existing
+    draft home records are preserved, not automatically reconciled.
+  - SEO validates syntax/duplicates, not existence of every manually entered
+    dynamic record; product paths remain manually enterable without product-list
+    suggestions. Existing preview links are published storefront links, not a new
+    full-site visual draft-preview panel.
+  - Category banners remain a shared placement, not per-category targeting.
+    Existing Vite chunk-size warning is outside this CMS scope.
+- **Status:** FIXED (confirmed scoped gaps implemented and automated-verified;
+  live/manual acceptance remains with the operator).

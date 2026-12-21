@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
-import { DEFAULT_BRAND_NAME, DEFAULT_TITLE_TEMPLATE, formatBrandTitle } from '../lib/seo';
+import { DEFAULT_BRAND_NAME, DEFAULT_TITLE_TEMPLATE, formatBrandTitle } from '../lib/brand';
 import { resolveLocalized, resolveLocalizedRichText } from '../lib/richText';
 import { api } from '../services/apiClient';
 import { useUiStore } from '../store/uiStore';
@@ -57,16 +57,14 @@ export function useContentLang(): Locale {
 }
 
 /**
- * Returns a resolver that applies the content fallback chain (requested locale
- * → other locale → seed default → '') for the active language. Components use
- * this instead of reading `.hy`/`.ru` directly so a missing translation can
- * never surface as a raw key, "undefined" or an empty string.
+ * Resolves the requested locale, then the other locale. Technical defaults apply
+ * only to missing values; explicitly empty authored copy stays empty.
  */
 export function useContentTranslator() {
   const lang = useContentLang();
   return useCallback(
     (value: LocalizedString | undefined | null, seedDefault?: string): string =>
-      resolveLocalized(value, lang, seedDefault),
+      resolveLocalized(value, lang, value == null ? seedDefault : ''),
     [lang],
   );
 }
@@ -150,7 +148,7 @@ export function useHeroContent() {
   const { data, isLoading } = useSiteContent();
   const hero = useMemo<HeroBlock | null>(() => {
     const blocks = data?.home.blocks ?? [];
-    const found = blocks.find((block) => block.kind === 'hero' && block.enabled);
+    const found = [...blocks].sort((a, b) => a.order - b.order).find((block) => block.kind === 'hero' && block.enabled);
     return found && found.kind === 'hero' ? found : null;
   }, [data]);
   return { hero, isLoading };
@@ -309,11 +307,12 @@ export function useSiteBrand() {
   const settings = settingsQuery.data;
 
   const settingsName = resolveLocalized(settings?.storeName, lang, '');
-  const brandName = resolveLocalized(
-    siteInfo?.brandName,
-    lang,
-    settingsName || DEFAULT_BRAND_NAME,
-  );
+  const brandName = siteInfo?.brandNameSource === 'cms'
+    ? resolveLocalized(siteInfo.brandName, lang, '')
+    : resolveLocalized(siteInfo?.brandName, lang, settingsName || DEFAULT_BRAND_NAME);
+  const tagline = siteInfo?.taglineSource === 'cms'
+    ? resolveLocalized(siteInfo.tagline, lang, '')
+    : resolveLocalized(settings?.tagline, lang, '');
   const legalName = resolveLocalized(siteInfo?.legalName, lang, brandName);
   const logoUrl = siteInfo?.logoMediaId
     ? mediaUrls?.[siteInfo.logoMediaId]?.url ?? null
@@ -328,10 +327,17 @@ export function useSiteBrand() {
 
   return {
     brandName,
+    tagline,
     legalName,
     taxId: siteInfo?.taxId?.trim() || '',
     logoUrl,
     titleTemplate,
+    seoDefaults: seo,
+    defaultOgImageUrl: (() => {
+      // An explicit empty SEO id clears the image; legacy Site Info is fallback-only.
+      const id = seo?.ogImageMediaId ?? siteInfo?.ogImageMediaId;
+      return id === undefined ? undefined : (mediaUrls?.[id]?.url ?? '');
+    })(),
     formatTitle,
   };
 }
@@ -340,8 +346,8 @@ export function useSiteBrand() {
  * Legal/informational page override.
  *
  * Returns the published CMS title + resolved rich-text body when a page record
- * carries editor content; returns `null` when the record is missing or empty so
- * the caller keeps rendering the bundled `legalContent` fallback verbatim.
+ * exists, including an explicitly empty body. Only a missing published record
+ * permits the caller's bundled legal fallback.
  */
 export function useCmsPageOverride(slug: string) {
   const { page, isLoading } = usePage(slug);
@@ -351,7 +357,6 @@ export function useCmsPageOverride(slug: string) {
     if (!page) return null;
     const nodes = resolveLocalizedRichText(page.body, lang);
     const title = tr(page.title, '');
-    if (!title && nodes.length === 0) return null;
     return { title, nodes, lang, page };
   }, [page, lang, tr, isLoading]);
 }

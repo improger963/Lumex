@@ -1,4 +1,10 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { MediaPickerField } from './MediaPickerField';
+import { Button } from '../../ui/button';
+import { useCategories } from '../../../hooks/useCategories';
+import { useBanners, useHomeContent } from '../../../hooks/useContent';
+import { Input } from '../../ui/input';
 import { AlertTriangle } from 'lucide-react';
 import { AddRowButton, ItemShell, LocalizedField, NumberField, Section, TextField, ToggleField } from './contentFields';
 import { DailyOfferEditor } from './DailyOfferEditor';
@@ -12,6 +18,7 @@ import type {
   BannersContent,
   BenefitItem,
   BenefitsContent,
+  BenefitsBlock,
   ContentDataByKind,
   ContentKind,
   DailyOfferContent,
@@ -30,6 +37,14 @@ import type {
 } from '../../../services/types';
 
 const L = (): LocalizedString => ({ hy: '', ru: '' });
+
+function toLocalDateTime(value?: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function uid(prefix: string): string {
   const rnd =
@@ -162,12 +177,14 @@ function NavigationEditor({ value, onChange }: { value: NavigationContent; onCha
 
 // ------------------------------------------------------------------- HOME
 
-function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: HomeBlock) => void }) {
+export function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: HomeBlock) => void }) {
   const { t } = useTranslation();
   switch (block.kind) {
     case 'hero':
       return (
         <>
+          <MediaPickerField id={`hero-image-${block.id}`} label={t('admin.cms.field.image')} value={block.imageMediaId} onChange={(imageMediaId) => update({ ...block, imageMediaId: imageMediaId ?? '' })} />
+          <ToggleField id={`hero-bundled-${block.id}`} label={t('admin.cms.hero.bundledImage')} checked={block.bundledImageEnabled ?? true} onChange={(bundledImageEnabled) => update({ ...block, bundledImageEnabled })} />
           <LocalizedField idPrefix={`hero-eyebrow-${block.id}`} label={t('admin.cms.field.eyebrow')} value={block.eyebrow ?? L()} onChange={(eyebrow) => update({ ...block, eyebrow })} />
           <LocalizedField idPrefix={`hero-headline-${block.id}`} label={t('admin.cms.field.headline')} value={block.headline} onChange={(headline) => update({ ...block, headline })} />
           <LocalizedField idPrefix={`hero-subtext-${block.id}`} label={t('admin.cms.field.subtext')} value={block.subtext} onChange={(subtext) => update({ ...block, subtext })} multiline />
@@ -175,6 +192,8 @@ function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: H
             <LocalizedField idPrefix={`hero-cta-${block.id}`} label={t('admin.cms.field.buttonLabel')} value={block.primaryCta.label} onChange={(label) => update({ ...block, primaryCta: { ...block.primaryCta, label } })} />
             <TextField id={`hero-ctaurl-${block.id}`} label={t('admin.cms.field.buttonUrl')} value={block.primaryCta.url} onChange={(url) => update({ ...block, primaryCta: { ...block.primaryCta, url } })} mono />
           </div>
+          <LocalizedField idPrefix={`hero-secondary-${block.id}`} label={t('admin.cms.hero.secondaryCta')} value={block.secondaryCta?.label ?? L()} onChange={(label) => update({ ...block, secondaryCta: { url: block.secondaryCta?.url ?? '', label } })} />
+          <TextField id={`hero-secondary-url-${block.id}`} label={t('admin.cms.field.buttonUrl')} value={block.secondaryCta?.url ?? ''} onChange={(url) => update({ ...block, secondaryCta: { label: block.secondaryCta?.label ?? L(), url } })} mono />
         </>
       );
     case 'productRail':
@@ -200,20 +219,18 @@ function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: H
         </>
       );
     case 'categoryTiles':
+      return <CategoryTilesFields block={block} update={update} />;
     case 'brandsRow':
     case 'testimonials':
       return (
         <LocalizedField idPrefix={`blk-title-${block.id}`} label={t('admin.cms.field.title')} value={block.title ?? L()} onChange={(title) => update({ ...block, title })} />
       );
     case 'benefits':
-      return <p className="text-caption text-ink-muted">{t('admin.cms.home.benefitsHint')}</p>;
     case 'darkCta':
-      return (
-        <>
-          <LocalizedField idPrefix={`cta-title-${block.id}`} label={t('admin.cms.field.title')} value={block.title ?? L()} onChange={(title) => update({ ...block, title })} />
-          <LocalizedField idPrefix={`cta-text-${block.id}`} label={t('admin.cms.field.text')} value={block.text ?? L()} onChange={(text) => update({ ...block, text })} multiline />
-        </>
-      );
+      return <div className="space-y-2">
+        <p className="text-caption text-ink-muted">{t('admin.cms.home.contentManagedHere')}</p>
+        <Link to={`/admin/content/${block.kind === 'benefits' ? 'benefits' : 'cta'}`} className="inline-flex min-h-11 items-center text-lime-700 underline">{t(`admin.cms.kinds.${block.kind === 'benefits' ? 'benefits' : 'cta'}`)}</Link>
+      </div>;
     case 'newsletter':
     case 'callback':
       return (
@@ -230,7 +247,7 @@ function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: H
         </>
       );
     case 'bannerStrip':
-      return <p className="text-caption text-ink-muted">{t('admin.cms.home.bannerHint')}</p>;
+      return <BannerStripFields block={block} update={update} />;
     case 'richText':
       return <p className="text-caption text-ink-muted">{t('admin.cms.home.richHint')}</p>;
     default:
@@ -238,23 +255,51 @@ function HomeBlockFields({ block, update }: { block: HomeBlock; update: (next: H
   }
 }
 
+function CategoryTilesFields({ block, update }: { block: Extract<HomeBlock, { kind: 'categoryTiles' }>; update: (next: HomeBlock) => void }) {
+  const { t } = useTranslation();
+  const categories = useCategories();
+  return <div className="space-y-3">
+    <LocalizedField idPrefix={`blk-title-${block.id}`} label={t('admin.cms.field.title')} value={block.title ?? L()} onChange={(title) => update({ ...block, title })} />
+    <ToggleField id={`categories-auto-${block.id}`} label={t('admin.cms.home.autoCategories')} checked={block.categoryIds === undefined} onChange={(automatic) => update({ ...block, categoryIds: automatic ? undefined : [] })} />
+    {block.categoryIds !== undefined && (categories.data ?? []).map((category) => <ToggleField key={category.id} id={`category-${block.id}-${category.id}`} label={category.name.hy || category.name.ru} checked={block.categoryIds!.includes(category.id)} onChange={(selected) => update({ ...block, categoryIds: selected ? [...block.categoryIds!, category.id] : block.categoryIds!.filter((id) => id !== category.id) })} />)}
+  </div>;
+}
+
+function BannerStripFields({ block, update }: { block: Extract<HomeBlock, { kind: 'bannerStrip' }>; update: (next: HomeBlock) => void }) {
+  const { t } = useTranslation();
+  const { banners } = useBanners('home');
+  return <div className="space-y-3">
+    <p className="text-caption text-ink-muted">{t('admin.cms.home.bannerHint')}</p>
+    <Link to="/admin/content/banners" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.banners')}</Link>
+    <ToggleField id={`banners-all-${block.id}`} label={t('admin.cms.home.allBanners')} checked={block.useAllBanners ?? false} onChange={(useAllBanners) => update({ ...block, useAllBanners })} />
+    {!block.useAllBanners && banners.map((banner) => <ToggleField key={banner.id} id={`banner-${block.id}-${banner.id}`} label={banner.title.hy || banner.title.ru || banner.id} checked={block.bannerIds.includes(banner.id)} onChange={(selected) => update({ ...block, bannerIds: selected ? [...block.bannerIds, banner.id] : block.bannerIds.filter((id) => id !== banner.id) })} />)}
+    <p className="text-caption text-ink-muted">{t('admin.cms.home.emptySelection')}</p>
+  </div>;
+}
+
 function HomeEditor({ value, onChange }: { value: HomeContent; onChange: (n: HomeContent) => void }) {
   const { t } = useTranslation();
-  const blocks = value.blocks;
-  const setBlocks = (next: HomeBlock[]) => onChange({ blocks: next });
+  const blocks = [...value.blocks].sort((a, b) => a.order - b.order);
+  const setBlocks = (next: HomeBlock[]) => onChange({ ...value, blocks: next.map((block, order) => ({ ...block, order })) });
+  const sections = blocks.filter((block) => block.kind !== 'hero');
   return (
     <Section title={t('admin.cms.home.blocks')} description={t('admin.cms.home.blocksHint')}>
-      {blocks.map((block, index) => {
+      <Link to="/admin/content/slider" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.hero.managedHere')}</Link>
+      {sections.map((block, index) => {
         const update = (next: HomeBlock) =>
-          setBlocks(blocks.map((b, i) => (i === index ? next : b)));
+          setBlocks(blocks.map((b) => (b.id === block.id ? next : b)));
         return (
           <ItemShell
             key={block.id}
             index={index}
-            count={blocks.length}
+            count={sections.length}
             title={t(`admin.cms.block.${block.kind}`)}
-            onMove={(from, to) => setBlocks(moveItem(blocks, from, to))}
-            onRemove={(i) => setBlocks(blocks.filter((_, idx) => idx !== i))}
+            onMove={(from, to) => {
+              const moved = moveItem(sections, from, to);
+              let i = 0;
+              setBlocks(blocks.map((b) => b.kind === 'hero' ? b : moved[i++]));
+            }}
+            onRemove={() => setBlocks(blocks.filter((b) => b.id !== block.id))}
           >
             <ToggleField id={`blk-en-${block.id}`} label={t('admin.cms.field.enabled')} checked={block.enabled} onChange={(enabled) => update({ ...block, enabled })} />
             <HomeBlockFields block={block} update={update} />
@@ -269,6 +314,7 @@ function HomeEditor({ value, onChange }: { value: HomeContent; onChange: (n: Hom
 
 function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (n: BannersContent) => void }) {
   const { t } = useTranslation();
+  const categories = useCategories();
   const items = value.items;
   const set = (next: Banner[]) => onChange({ items: next });
   const update = (index: number, patch: Partial<Banner>) =>
@@ -333,7 +379,17 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
               <NumberField id={`bn-prio-${index}`} label={t('admin.cms.field.priority')} value={banner.priority} onChange={(priority) => update(index, { priority })} />
               <TextField id={`bn-link-${index}`} label={t('admin.cms.field.link')} value={banner.link ?? ''} onChange={(link) => update(index, { link })} mono />
             </div>
-            <TextField id={`bn-img-${index}`} label={t('admin.cms.field.image')} value={banner.imageMediaId ?? ''} onChange={(imageMediaId) => update(index, { imageMediaId })} mono hint={t('admin.cms.field.mediaIdHint')} />
+            <p className="text-caption text-ink-muted">{t(`admin.cms.bannerHints.${banner.placement}`)}</p>
+            <Link to={banner.placement === 'home' ? '/' : banner.placement === 'category' ? (categories.data?.[0] ? `/category/${categories.data[0].slug}` : '/catalog') : `/${banner.placement}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.viewStore')}</Link>
+            <MediaPickerField id={`bn-img-${index}`} label={t('admin.cms.field.image')} value={banner.imageMediaId} onChange={(imageMediaId) => update(index, { imageMediaId: imageMediaId ?? '' })} />
+            <div className="grid gap-3 md:grid-cols-2">
+              {(['startsAt', 'endsAt'] as const).map((field) => (
+                <div key={field} className="space-y-2">
+                  <label htmlFor={`bn-${field}-${index}`} className="text-small">{t(`admin.cms.field.${field}`)}</label>
+                  <Input id={`bn-${field}-${index}`} type="datetime-local" value={toLocalDateTime(banner[field])} onChange={(event) => update(index, { [field]: event.target.value ? new Date(event.target.value).toISOString() : '' })} />
+                </div>
+              ))}
+            </div>
             <ProductPickerField
               id={`bn-promo-${index}`}
               label={t('admin.cms.banner.promotionLink')}
@@ -370,11 +426,24 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
 function BenefitsEditor({ value, onChange }: { value: BenefitsContent; onChange: (n: BenefitsContent) => void }) {
   const { t } = useTranslation();
   const items = value.items;
-  const set = (patch: Partial<BenefitsContent>) => onChange({ ...value, ...patch });
+  const { home } = useHomeContent();
+  const legacyBlocks = (home?.blocks ?? []).filter((block): block is BenefitsBlock => block.kind === 'benefits' && (block.title !== undefined || block.items !== undefined));
+  const needsChoice = value.contentSource !== 'standalone' && legacyBlocks.length > 0;
+  const set = (patch: Partial<BenefitsContent>) => onChange({ ...value, ...patch, contentSource: 'standalone' });
   const update = (index: number, patch: Partial<BenefitItem>) =>
     set({ items: items.map((b, i) => (i === index ? { ...b, ...patch } : b)) });
   return (
     <div className="space-y-5">
+      {needsChoice && <div role="status" className="space-y-3 rounded-control border border-status-warning/30 p-3">
+        <p className="text-small">{t('admin.cms.home.legacyConflict')}</p>
+        {legacyBlocks.map((block) => <div key={block.id} className="space-y-2">
+          <p className="whitespace-pre-wrap text-caption">HY: {block.title?.hy}<br />RU: {block.title?.ru}</p>
+          {(block.items ?? []).map((item) => <p key={item.id} className="whitespace-pre-wrap text-caption">HY: {item.title.hy} · {item.text.hy}<br />RU: {item.title.ru} · {item.text.ru}</p>)}
+          <Button type="button" variant="secondary" onClick={() => set({ contentSource: 'standalone', title: block.title ?? value.title, items: block.items ?? value.items })}>{t('admin.cms.home.adoptInline')}</Button>
+        </div>)}
+        <Button type="button" variant="secondary" onClick={() => set({ contentSource: 'standalone' })}>{t('admin.cms.identity.useCms')}</Button>
+      </div>}
+      <fieldset disabled={needsChoice} className="space-y-5">
       <Section title={t('admin.cms.kinds.benefits')}>
         <LocalizedField idPrefix="ben-title" label={t('admin.cms.field.title')} value={value.title ?? L()} onChange={(title) => set({ title })} />
       </Section>
@@ -403,6 +472,7 @@ function BenefitsEditor({ value, onChange }: { value: BenefitsContent; onChange:
           </ItemShell>
         ))}
       </Section>
+      </fieldset>
     </div>
   );
 }

@@ -7,11 +7,24 @@ import {
   isPubliclyEffective,
   isRecordEffective,
   isValidContentData,
+  isSeoOverridePath,
+  STOREFRONT_SEO_PATHS,
   nextScheduleBoundary,
   pageKey,
   summarizeContentDiff,
   type CompletenessIssue,
 } from '../contentRules';
+
+describe('SEO override pathname validation', () => {
+  it('accepts every existing static storefront suggestion and record paths', () => {
+    for (const path of [...STOREFRONT_SEO_PATHS, '/category/drills', '/brand/bosch', '/product/gsr-12v', '/page/about']) {
+      expect(isSeoOverridePath(path)).toBe(true);
+    }
+  });
+  it.each(['', 'catalog', '//example.com', 'https://example.com/catalog', '/catalog?sort=price', '/catalog#top', '/catalog/', '/a/../b', '/a%2fb', '/a b', `/${'x'.repeat(500)}`])('rejects ambiguous or invalid path %s', (path) => {
+    expect(isSeoOverridePath(path)).toBe(false);
+  });
+});
 
 const NOW = Date.parse('2026-06-01T12:00:00.000Z');
 const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();

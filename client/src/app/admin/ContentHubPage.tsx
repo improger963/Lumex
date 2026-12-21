@@ -29,43 +29,46 @@ type HubEntry = {
 };
 
 type HubGroup = {
-  id: 'site' | 'merchandising' | 'library';
+  id: 'identity' | 'merchandising' | 'navigation' | 'seo' | 'library';
   titleKey: string;
   entries: HubEntry[];
 };
 
 const HUB_GROUPS: HubGroup[] = [
   {
-    id: 'site',
-    titleKey: 'admin.cms.groups.site',
-    entries: [
-      { segment: 'site-info', titleKey: 'siteInfo', capability: 'content.siteInfo', recordKind: 'siteInfo' },
-      { segment: 'navigation', titleKey: 'navigation', capability: 'content.navigation', recordKind: 'navigation' },
-      { segment: 'home', titleKey: 'home', capability: 'content.homeBuilder', recordKind: 'home' },
-      { segment: 'pages', titleKey: 'pages', capability: 'content.pages', recordKind: 'page' },
-      { segment: 'legal', titleKey: 'legal', capability: 'content.legal', recordKind: 'consent' },
-      { segment: 'seo', titleKey: 'seo', capability: 'content.seo', recordKind: 'seo' },
-    ],
+    id: 'identity', titleKey: 'admin.cms.groups.identity',
+    entries: [{ segment: 'site-info', titleKey: 'siteInfo', capability: 'content.siteInfo', recordKind: 'siteInfo' }],
   },
   {
-    id: 'merchandising',
-    titleKey: 'admin.cms.groups.merchandising',
+    id: 'merchandising', titleKey: 'admin.cms.groups.merchandising',
     entries: [
+      { segment: 'home', titleKey: 'home', capability: 'content.homeBuilder', recordKind: 'home' },
       { segment: 'slider', titleKey: 'slider', capability: 'content.merchandising', recordKind: 'heroSlides' },
       { segment: 'daily-offer', titleKey: 'dailyOffer', capability: 'content.merchandising', recordKind: 'dailyOffer' },
       { segment: 'banners', titleKey: 'banners', capability: 'content.banners', recordKind: 'banners' },
       { segment: 'announcement', titleKey: 'announcement', capability: 'content.announcement', recordKind: 'announcement' },
       { segment: 'benefits', titleKey: 'benefits', capability: 'content.benefits', recordKind: 'benefits' },
       { segment: 'cta', titleKey: 'cta', capability: 'content.cta', recordKind: 'cta' },
+    ],
+  },
+  {
+    id: 'navigation', titleKey: 'admin.cms.groups.navigation',
+    entries: [
+      { segment: 'navigation', titleKey: 'navigation', capability: 'content.navigation', recordKind: 'navigation' },
+      { segment: 'pages', titleKey: 'pages', capability: 'content.pages', recordKind: 'page' },
       { segment: 'faq', titleKey: 'faq', capability: 'content.faq', recordKind: 'faq' },
     ],
   },
   {
-    id: 'library',
-    titleKey: 'admin.cms.groups.library',
+    id: 'seo', titleKey: 'admin.cms.groups.seo',
     entries: [
-      { segment: 'media', titleKey: 'media', capability: 'content.media', icon: ImageIcon },
+      { segment: 'seo', titleKey: 'seo', capability: 'content.seo', recordKind: 'seo' },
+      { segment: 'legal', titleKey: 'legal', capability: 'content.legal', recordKind: 'consent' },
     ],
+  },
+  {
+    id: 'library', titleKey: 'admin.cms.groups.library',
+    entries: [{ segment: 'media', titleKey: 'media', capability: 'content.media', icon: ImageIcon }],
   },
 ];
 
@@ -233,6 +236,7 @@ export function ContentHubPage() {
                         <p className="break-words text-small font-semibold text-ink">
                           {t(`admin.cms.kinds.${entry.titleKey}`)}
                         </p>
+                        <p className="mt-1 text-caption text-ink-muted">{t(`admin.cms.hints.${entry.titleKey}`)}</p>
                         <div className="mt-1">{renderMeta(entry)}</div>
                       </div>
                     </div>

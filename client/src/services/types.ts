@@ -1767,8 +1767,11 @@ export type LocalizedRichText = {
 
 export type SiteInfoContent = {
   brandName: LocalizedString;
+  brandNameSource?: 'cms';
   legalName?: LocalizedString;
   tagline: LocalizedString;
+  /** Missing on legacy records: preserve the previously published Settings tagline. */
+  taglineSource?: 'cms';
   description: LocalizedString;
   /** Armenian tax id — ՀՎՀՀ. */
   taxId?: string;
@@ -1810,6 +1813,8 @@ export type HeroBlock = {
   primaryCta: { label: LocalizedString; url: string };
   secondaryCta?: { label: LocalizedString; url: string };
   imageMediaId?: string;
+  /** Legacy blocks retain bundled artwork until explicitly disabled. */
+  bundledImageEnabled?: boolean;
 };
 
 export type CategoryTilesBlock = {
@@ -1867,6 +1872,8 @@ export type BannerStripBlock = {
   enabled: boolean;
   order: number;
   bannerIds: string[];
+  /** Explicit opt-in to all live home banners; an empty selection stays empty. */
+  useAllBanners?: boolean;
 };
 
 export type DarkCtaBlock = {
@@ -1946,12 +1953,16 @@ export type HomeContent = {
 
 /** Standalone Benefits content (also editable outside the Home builder). */
 export type BenefitsContent = {
+  /** Explicit adoption of this record instead of legacy inline home overrides. */
+  contentSource?: 'standalone';
   title?: LocalizedString;
   items: BenefitItem[];
 };
 
 /** Standalone Dark CTA band content. */
 export type CtaContent = {
+  /** Explicit adoption of this record instead of legacy inline home overrides. */
+  contentSource?: 'standalone';
   title: LocalizedString;
   text: LocalizedString;
   button: { label: LocalizedString; url: string };

@@ -5,6 +5,10 @@ import { ArrowLeft } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ContentEditorShell } from '../../components/admin/content/ContentEditorShell';
 import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
+import { HomeBlockFields } from '../../components/admin/content/ContentStructuredForms';
+import { AddRowButton, ItemShell, Section, ToggleField } from '../../components/admin/content/contentFields';
+import { can } from '../../lib/permissions';
+import { useAuthStore } from '../../store/authStore';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { ErrorState } from '../../components/common/ErrorState';
 import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
@@ -13,6 +17,8 @@ import { SINGLETON_CONTENT_KEYS } from '../../lib/contentRules';
 import type {
   ContentDataByKind,
   ContentKind,
+  HomeContent,
+  HeroBlock,
 } from '../../services/types';
 
 type EditorConfig = {
@@ -89,9 +95,55 @@ const EDITOR_SEGMENTS: Record<string, EditorConfig> = {
   },
 };
 
+/** Keep the legacy home record and its lifecycle; only its hero fields are edited here. */
+function HeroFallbackEditor() {
+  const { t } = useTranslation();
+  const query = useContentRecord(SINGLETON_CONTENT_KEYS.home);
+  const record = query.data;
+  const [draft, setDraft] = useState<HomeContent | null>(null);
+  useEffect(() => { if (record) setDraft(record.data as HomeContent); }, [record]);
+  const dirty = Boolean(record && draft && JSON.stringify(draft) !== JSON.stringify(record.data));
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  if (query.isLoading) return <SparkSpinner size={22} />;
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
+  if (!record || !draft) return <p>{t('admin.cms.notFound')}</p>;
+  const orderedBlocks = [...draft.blocks].sort((a, b) => a.order - b.order);
+  const heroes = orderedBlocks.filter((block): block is HeroBlock => block.kind === 'hero');
+  return (
+    <Section title={t('admin.cms.hero.fallback')} description={t('admin.cms.hero.fallbackHint')}>
+      <ContentEditorShell record={record} draft={draft} dirty={dirty} stickySave={false}>
+        {heroes.map((hero, index) => (
+          <ItemShell key={hero.id} index={index} count={heroes.length} title={t('admin.cms.hero.fallback')}
+            onMove={(from, to) => {
+              const next = [...heroes];
+              const [moved] = next.splice(from, 1);
+              next.splice(to, 0, moved);
+              let i = 0;
+              setDraft({ ...draft, blocks: orderedBlocks.map((b, order) => ({ ...(b.kind === 'hero' ? next[i++] : b), order })) });
+            }}
+            onRemove={() => setDraft({ ...draft, blocks: draft.blocks.filter((b) => b.id !== hero.id) })}>
+            <ToggleField id={`fallback-enabled-${hero.id}`} label={t('admin.cms.field.enabled')} checked={hero.enabled} onChange={(enabled) => setDraft({ ...draft, blocks: draft.blocks.map((b) => b.id === hero.id ? { ...hero, enabled } : b) })} />
+            <HomeBlockFields block={hero} update={(next) => setDraft({ ...draft, blocks: draft.blocks.map((b) => b.id === hero.id ? next : b) })} />
+          </ItemShell>
+        ))}
+        <AddRowButton label={t('admin.cms.addRow')} onClick={() => setDraft({ ...draft, blocks: [...draft.blocks, {
+          id: crypto.randomUUID(), kind: 'hero', enabled: heroes.length === 0, order: draft.blocks.length,
+          headline: { hy: '', ru: '' }, subtext: { hy: '', ru: '' }, primaryCta: { label: { hy: '', ru: '' }, url: '' }, bundledImageEnabled: false,
+        }] })} />
+      </ContentEditorShell>
+    </Section>
+  );
+}
+
 export function ContentEditorPage() {
   const { kind: segment } = useParams<{ kind: string }>();
   const { t } = useTranslation();
+  const role = useAuthStore((s) => s.role);
   const config = segment ? EDITOR_SEGMENTS[segment] : undefined;
   const recordQuery = useContentRecord(config?.key);
   const record = recordQuery.data ?? null;
@@ -145,6 +197,8 @@ export function ContentEditorPage() {
       subtitle={t('admin.cms.editorHint')}
       actions={backLink}
     >
+      {config.kind === 'heroSlides' && <p className="text-small text-ink-muted">{t('admin.cms.hero.precedence')}</p>}
+      <p className="text-caption text-ink-muted">{t(`admin.cms.hints.${config.titleKey}`)}</p>
       <InlineProgressTrack active={recordQuery.isFetching && !recordQuery.isLoading} />
       {recordQuery.isLoading ? (
         <div className="flex justify-center py-12">
@@ -166,6 +220,7 @@ export function ContentEditorPage() {
           />
         </ContentEditorShell>
       )}
+      {config.kind === 'heroSlides' && can(role, 'content.homeBuilder') && <HeroFallbackEditor />}
     </AdminPage>
   );
 }

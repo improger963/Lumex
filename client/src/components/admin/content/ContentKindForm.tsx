@@ -1,4 +1,13 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { MediaPickerField } from './MediaPickerField';
+import { useStoreSettings } from '../../../hooks/useStoreSettings';
+import { useContentList, useHomeContent, useSiteInfo } from '../../../hooks/useContent';
+import { useCategories } from '../../../hooks/useCategories';
+import { useBrands } from '../../../hooks/useBrands';
+import { isSeoOverridePath, STOREFRONT_SEO_PATHS } from '../../../lib/contentRules';
 import { AddRowButton, ItemShell, LocalizedField, Section, TextField, ToggleField } from './contentFields';
 import { DEFAULT_TITLE_TEMPLATE } from '../../../lib/brand';
 import { StructuredContentForm } from './ContentStructuredForms';
@@ -8,6 +17,7 @@ import type {
   ContentDataByKind,
   ContentKind,
   CtaContent,
+  DarkCtaBlock,
   SeoDefaultsContent,
   SiteInfoContent,
 } from '../../../services/types';
@@ -21,16 +31,32 @@ type FormProps<K extends ContentKind> = {
 
 function SiteInfoEditor({ value, onChange }: FormProps<'siteInfo'>) {
   const { t } = useTranslation();
+  const { data: settings } = useStoreSettings();
   const v = value as SiteInfoContent;
   const set = (patch: Partial<SiteInfoContent>) => onChange({ ...v, ...patch });
   return (
     <div className="space-y-5">
       <Section title={t('admin.cms.siteInfo.identity')}>
+        <p className="text-small text-ink-muted">{t('admin.cms.identity.settingsHint')}</p>
+        {settings && (['brandName', 'tagline'] as const).map((field) => {
+          const legacy = field === 'brandName' ? settings.storeName : settings.tagline;
+          const differs = JSON.stringify(v[field]) !== JSON.stringify(legacy);
+          return (differs || (field === 'tagline' && v.taglineSource !== 'cms')) ? (
+            <div key={field} role="status" className="space-y-2 rounded-control border border-status-warning/30 p-3">
+              <p className="text-small">{t('admin.cms.identity.conflict', { field: t(`admin.cms.field.${field}`) })}</p>
+              <p className="whitespace-pre-wrap text-caption">HY: {legacy.hy}<br />RU: {legacy.ru}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" onClick={() => set(field === 'brandName' ? { brandName: legacy, brandNameSource: 'cms' } : { tagline: legacy, taglineSource: 'cms' })}>{t('admin.cms.identity.adoptLegacy')}</Button>
+                <Button type="button" variant="secondary" onClick={() => set(field === 'brandName' ? { brandNameSource: 'cms' } : { taglineSource: 'cms' })}>{t('admin.cms.identity.useCms')}</Button>
+              </div>
+            </div>
+          ) : null;
+        })}
         <LocalizedField
           idPrefix="site-brand"
           label={t('admin.cms.field.brandName')}
           value={v.brandName}
-          onChange={(brandName) => set({ brandName })}
+          onChange={(brandName) => set({ brandName, brandNameSource: 'cms' })}
           required
         />
         <LocalizedField
@@ -43,7 +69,7 @@ function SiteInfoEditor({ value, onChange }: FormProps<'siteInfo'>) {
           idPrefix="site-tagline"
           label={t('admin.cms.field.tagline')}
           value={v.tagline}
-          onChange={(tagline) => set({ tagline })}
+          onChange={(tagline) => set({ tagline, taglineSource: 'cms' })}
         />
         <LocalizedField
           idPrefix="site-description"
@@ -69,10 +95,11 @@ function SiteInfoEditor({ value, onChange }: FormProps<'siteInfo'>) {
           onChange={(copyright) => set({ copyright })}
         />
       </Section>
-      <Section title={t('admin.cms.siteInfo.media')} description={t('admin.cms.field.mediaIdHint')}>
-        <TextField id="site-logo" label={t('admin.cms.field.logo')} value={v.logoMediaId ?? ''} onChange={(logoMediaId) => set({ logoMediaId })} mono />
-        <TextField id="site-favicon" label={t('admin.cms.field.favicon')} value={v.faviconMediaId ?? ''} onChange={(faviconMediaId) => set({ faviconMediaId })} mono />
-        <TextField id="site-og" label={t('admin.cms.field.ogImage')} value={v.ogImageMediaId ?? ''} onChange={(ogImageMediaId) => set({ ogImageMediaId })} mono />
+      <Section title={t('admin.cms.siteInfo.media')}>
+        <MediaPickerField id="site-logo" label={t('admin.cms.field.logo')} value={v.logoMediaId} onChange={(logoMediaId) => set({ logoMediaId: logoMediaId ?? '' })} />
+        <MediaPickerField id="site-favicon" label={t('admin.cms.field.favicon')} value={v.faviconMediaId} onChange={(faviconMediaId) => set({ faviconMediaId: faviconMediaId ?? '' })} previewClassName="aspect-square" />
+        <p className="text-caption text-ink-muted">{t('admin.cms.identity.ogHint')}</p>
+        <Link to="/admin/content/seo" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.seo')}</Link>
       </Section>
     </div>
   );
@@ -81,9 +108,21 @@ function SiteInfoEditor({ value, onChange }: FormProps<'siteInfo'>) {
 function CtaEditor({ value, onChange }: FormProps<'cta'>) {
   const { t } = useTranslation();
   const v = value as CtaContent;
-  const set = (patch: Partial<CtaContent>) => onChange({ ...v, ...patch });
+  const { home } = useHomeContent();
+  const legacyBlocks = (home?.blocks ?? []).filter((block): block is DarkCtaBlock => block.kind === 'darkCta' && (block.title !== undefined || block.text !== undefined || block.button !== undefined));
+  const needsChoice = v.contentSource !== 'standalone' && legacyBlocks.length > 0;
+  const set = (patch: Partial<CtaContent>) => onChange({ ...v, ...patch, contentSource: 'standalone' });
   return (
     <Section title={t('admin.cms.kinds.cta')}>
+      {needsChoice && <div role="status" className="space-y-3 rounded-control border border-status-warning/30 p-3">
+        <p className="text-small">{t('admin.cms.home.legacyConflict')}</p>
+        {legacyBlocks.map((block) => <div key={block.id} className="space-y-2">
+          <p className="whitespace-pre-wrap text-caption">HY: {block.title?.hy} · {block.text?.hy} · {block.button?.label.hy}<br />RU: {block.title?.ru} · {block.text?.ru} · {block.button?.label.ru}<br />{block.button?.url}</p>
+          <Button type="button" variant="secondary" onClick={() => set({ contentSource: 'standalone', title: block.title ?? v.title, text: block.text ?? v.text, button: block.button ?? v.button })}>{t('admin.cms.home.adoptInline')}</Button>
+        </div>)}
+        <Button type="button" variant="secondary" onClick={() => set({ contentSource: 'standalone' })}>{t('admin.cms.identity.useCms')}</Button>
+      </div>}
+      <fieldset disabled={needsChoice} className="space-y-3">
       <ToggleField id="cta-enabled" label={t('admin.cms.field.enabled')} checked={v.enabled} onChange={(enabled) => set({ enabled })} />
       <LocalizedField idPrefix="cta-title" label={t('admin.cms.field.title')} value={v.title} onChange={(title) => set({ title })} />
       <LocalizedField idPrefix="cta-text" label={t('admin.cms.field.text')} value={v.text} onChange={(text) => set({ text })} multiline />
@@ -91,6 +130,7 @@ function CtaEditor({ value, onChange }: FormProps<'cta'>) {
         <LocalizedField idPrefix="cta-btn" label={t('admin.cms.field.buttonLabel')} value={v.button.label} onChange={(label) => set({ button: { ...v.button, label } })} />
         <TextField id="cta-url" label={t('admin.cms.field.buttonUrl')} value={v.button.url} onChange={(url) => set({ button: { ...v.button, url } })} mono />
       </div>
+      </fieldset>
     </Section>
   );
 }
@@ -173,6 +213,16 @@ function ConsentEditor({ value, onChange }: FormProps<'consent'>) {
 function SeoEditor({ value, onChange }: FormProps<'seo'>) {
   const { t } = useTranslation();
   const v = value as SeoDefaultsContent;
+  const { siteInfo } = useSiteInfo();
+  const pages = useContentList('page');
+  const categories = useCategories();
+  const brands = useBrands();
+  const suggestions = [...new Set([
+    ...STOREFRONT_SEO_PATHS,
+    ...(categories.data ?? []).map((category) => `/category/${category.slug}`),
+    ...(brands.data ?? []).map((brand) => `/brand/${brand.slug}`),
+    ...(pages.data ?? []).flatMap((page) => page.key.startsWith('page:') ? [`/page/${page.key.slice(5)}`, `/legal/${page.key.slice(5)}`] : []),
+  ])];
   const set = (patch: Partial<SeoDefaultsContent>) => onChange({ ...v, ...patch });
   const move = (from: number, to: number) => {
     const next = [...v.overrides];
@@ -185,18 +235,25 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
       <Section title={t('admin.cms.kinds.seo')}>
         <TextField id="seo-template" label={t('admin.cms.field.titleTemplate')} value={v.titleTemplate} onChange={(titleTemplate) => set({ titleTemplate })} hint={DEFAULT_TITLE_TEMPLATE} mono />
         <LocalizedField idPrefix="seo-desc" label={t('admin.cms.field.defaultDescription')} value={v.defaultDescription} onChange={(defaultDescription) => set({ defaultDescription })} multiline />
-        <TextField id="seo-og" label={t('admin.cms.field.ogImage')} value={v.ogImageMediaId ?? ''} onChange={(ogImageMediaId) => set({ ogImageMediaId })} mono />
+        {siteInfo?.ogImageMediaId && siteInfo.ogImageMediaId !== v.ogImageMediaId && (
+          <div role="status" className="space-y-2 rounded-control border border-status-warning/30 p-3">
+            <p className="text-small">{t('admin.cms.seo.legacyImageHint')}</p>
+            <Button type="button" variant="secondary" onClick={() => set({ ogImageMediaId: siteInfo.ogImageMediaId })}>{t('admin.cms.identity.adoptLegacy')}</Button>
+          </div>
+        )}
+        <MediaPickerField id="seo-og" label={t('admin.cms.field.ogImage')} value={v.ogImageMediaId ?? siteInfo?.ogImageMediaId} onChange={(ogImageMediaId) => set({ ogImageMediaId: ogImageMediaId ?? '' })} />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <TextField id="seo-hreflang-hy" label={t('admin.cms.field.hreflangHy')} value={v.hreflang.hy} onChange={(hy) => set({ hreflang: { ...v.hreflang, hy } })} mono />
           <TextField id="seo-hreflang-ru" label={t('admin.cms.field.hreflangRu')} value={v.hreflang.ru} onChange={(ru) => set({ hreflang: { ...v.hreflang, ru } })} mono />
         </div>
       </Section>
+      <datalist id="seo-storefront-paths">{suggestions.map((path) => <option key={path} value={path} />)}</datalist>
       <Section
         title={t('admin.cms.field.overrides')}
         actions={
           <AddRowButton
             label={t('admin.cms.addRow')}
-            onClick={() => set({ overrides: [...v.overrides, { path: '/', title: L(), description: L() }] })}
+            onClick={() => set({ overrides: [...v.overrides, { path: suggestions.find((path) => !v.overrides.some((override) => override.path === path)) ?? '', title: L(), description: L() }] })}
           />
         }
       >
@@ -212,7 +269,11 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
               onMove={move}
               onRemove={(i) => set({ overrides: v.overrides.filter((_, idx) => idx !== i) })}
             >
-              <TextField id={`seo-path-${index}`} label={t('admin.cms.field.path')} value={o.path} onChange={(path) => set({ overrides: v.overrides.map((x, idx) => (idx === index ? { ...x, path } : x)) })} mono />
+              <label htmlFor={`seo-path-${index}`} className="text-small font-medium">{t('admin.cms.field.path')}</label>
+              <Input id={`seo-path-${index}`} list="seo-storefront-paths" value={o.path} aria-invalid={!isSeoOverridePath(o.path) || v.overrides.some((x, idx) => idx !== index && x.path === o.path)} onChange={(event) => set({ overrides: v.overrides.map((x, idx) => idx === index ? { ...x, path: event.target.value } : x) })} className="font-mono" />
+              <p className="text-caption text-ink-muted">{t('admin.cms.seo.pathHint')}</p>
+              {(!isSeoOverridePath(o.path) || v.overrides.some((x, idx) => idx !== index && x.path === o.path)) && <p role="alert" className="text-caption text-status-danger">{t('admin.cms.seo.pathInvalid')}</p>}
+              {isSeoOverridePath(o.path) && <Link to={o.path} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.viewStore')}</Link>}
               <LocalizedField idPrefix={`seo-otitle-${index}`} label={t('admin.cms.field.title')} value={o.title ?? L()} onChange={(title) => set({ overrides: v.overrides.map((x, idx) => (idx === index ? { ...x, title } : x)) })} />
               <LocalizedField idPrefix={`seo-odesc-${index}`} label={t('admin.cms.field.description')} value={o.description ?? L()} onChange={(description) => set({ overrides: v.overrides.map((x, idx) => (idx === index ? { ...x, description } : x)) })} multiline rows={2} />
             </ItemShell>

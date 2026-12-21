@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -37,6 +36,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EditorialHeader } from '../common/EditorialHeader';
+import { BannerLink, BannerList } from '../common/CmsBannerSlot';
 import { ErrorState } from '../common/ErrorState';
 import { LumexImage } from '../common/LumexImage';
 import { ViewportReveal } from '../common/MotionPrimitives';
@@ -61,14 +61,13 @@ import {
   useFaq,
   useMediaMap,
   useSections,
+  useHomeContent,
 } from '../../hooks/useContent';
 import { useBestSellers, useProducts, useProductsByIds } from '../../hooks/useProducts';
-import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { planRail } from '../../lib/merchandising';
-import { resolveCatalogPricing } from '../../lib/pricing';
 import { invalidateDomain } from '../../lib/queryKeys';
-import { isExternalUrl, resolveLocalizedRichText, safeUrl } from '../../lib/richText';
+import { resolveLocalizedRichText } from '../../lib/richText';
 import { getCategoryStudioImage, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -123,34 +122,6 @@ function groupHomeSections(sections: HomeBlock[]): RenderUnit[] {
     }
   }
   return units;
-}
-
-function BannerLink({
-  href,
-  className,
-  children,
-}: {
-  href?: string;
-  className: string;
-  children: React.ReactNode;
-}) {
-  const clean = href?.trim();
-  if (!clean) {
-    return <div className={className}>{children}</div>;
-  }
-  const safe = safeUrl(clean);
-  if (isExternalUrl(safe)) {
-    return (
-      <a href={safe} target="_blank" rel="noopener noreferrer" className={className}>
-        {children}
-      </a>
-    );
-  }
-  return (
-    <Link to={safe} className={className}>
-      {children}
-    </Link>
-  );
 }
 
 function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; brandsById: Record<string, Brand> }) {
@@ -247,39 +218,6 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
         )}
       </ViewportReveal>
     </Section>
-  );
-}
-
-/**
- * Live discount badge for a banner linked to a centralized promotion. The
- * percentage is derived from the resolved catalog price, never from banner copy,
- * so an expired campaign disappears on its own.
- */
-function BannerPromotionBadge({ productId }: { productId: string }) {
-  const wholesaleTier = useWholesaleTier();
-  const query = useProductsByIds([productId], true);
-  const product = query.data?.[0];
-  const resolved = product ? resolveCatalogPricing(product, Date.now(), wholesaleTier) : null;
-  const endsAt = resolved?.pricing.endsAt;
-  const [, setExpiryTick] = useState(0);
-
-  useEffect(() => {
-    if (!endsAt) return;
-    const remaining = Date.parse(endsAt) - Date.now();
-    if (!Number.isFinite(remaining) || remaining <= 0) return;
-    const timer = window.setTimeout(
-      () => setExpiryTick((tick) => tick + 1),
-      Math.min(remaining + 1_000, 2_147_000_000),
-    );
-    return () => window.clearTimeout(timer);
-  }, [endsAt]);
-
-  if (!resolved || resolved.discountStatus !== 'active') return null;
-  if (resolved.pricing.basePrice <= resolved.price) return null;
-  return (
-    <span className="inline-flex w-fit items-center rounded-small bg-lime-100 px-2.5 py-1 font-sans text-caption font-bold text-ink tabular-nums">
-      -{Math.round(resolved.discountPercent)}%
-    </span>
   );
 }
 
@@ -412,52 +350,15 @@ export function HomeBelowFold() {
     dragStateRef.current.active = false;
   };
 
-  const hasExplicitBannerBlock = sections.some((b) => b.kind === 'bannerStrip');
+  const { home } = useHomeContent();
+  // Disabled slots still own visibility: never resurrect their banners via auto placement.
+  const hasExplicitBannerBlock = home?.blocks.some((b) => b.kind === 'bannerStrip') ?? false;
 
   const renderBannerStrip = (bannerList: Banner[], keyPrefix: string) => {
     if (bannerList.length === 0) return null;
     return (
       <Section key={keyPrefix} className="bg-bg-page">
-        <div className={cn('grid grid-cols-1 gap-5', bannerList.length > 1 && 'md:grid-cols-2')}>
-          {bannerList.map((banner) => {
-            const mediaUrl = banner.imageMediaId
-              ? mediaMap[banner.imageMediaId]?.url
-              : undefined;
-            const title = tr(banner.title);
-            const subtitle = tr(banner.text);
-            return (
-              <BannerLink
-                key={banner.id}
-                href={banner.link}
-                className="group relative isolate flex min-h-64 items-end overflow-hidden rounded-hero bg-surface-dark p-6 text-white sm:min-h-80 sm:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
-              >
-                {mediaUrl && <div aria-hidden="true" className="absolute inset-0 -z-10">
-                  <LumexImage src={mediaUrl} alt="" width={2400} height={800} sizes="(max-width: 767px) 100vw, 1280px" className="h-full w-full" imgClassName="transition-transform duration-(--motion-image) group-hover:scale-[1.03] motion-reduce:transform-none" />
-                  {(title || subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/90 via-surface-dark/50 to-transparent" />}
-                </div>}
-                <div className="max-w-lg space-y-3">
-                  {banner.promotionProductId && (
-                    <BannerPromotionBadge productId={banner.promotionProductId} />
-                  )}
-                  <p className="text-balance font-heading text-section font-bold text-white">
-                    {title}
-                  </p>
-                  {subtitle && (
-                    <p className="text-pretty text-body text-ink-inverse-secondary">
-                      {subtitle}
-                    </p>
-                  )}
-                  {banner.link && (
-                    <span className="inline-flex min-h-11 items-center gap-2 border-b border-lime-300 pt-1 text-small font-semibold text-white">
-                      <span>{t('common.viewAll')}</span>
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-              </BannerLink>
-            );
-          })}
-        </div>
+        <BannerList banners={bannerList} />
       </Section>
     );
   };
@@ -471,7 +372,7 @@ export function HomeBelowFold() {
     switch (block.kind) {
       case 'categoryTiles': {
         const categories =
-          block.categoryIds && block.categoryIds.length > 0
+          block.categoryIds !== undefined
             ? allCategories.filter((c) => block.categoryIds!.includes(c.id))
             : rootCategories.slice(0, 8);
         if (!categoriesQuery.isLoading && !categoriesQuery.isError && categories.length === 0) return null;
@@ -655,10 +556,9 @@ export function HomeBelowFold() {
         );
 
       case 'benefits': {
-        const sourceItems =
-          block.items && block.items.length > 0
-            ? block.items
-            : benefits?.items ?? [];
+        const sourceItems = benefits?.contentSource === 'standalone'
+          ? benefits.items
+          : block.items ?? benefits?.items ?? [];
         const whyItems = sourceItems
           .filter((item) => item.enabled)
           .map((item) => ({
@@ -670,8 +570,8 @@ export function HomeBelowFold() {
           .filter((item) => item.title.length > 0 || item.desc.length > 0);
         if (whyItems.length === 0) return null;
         const benefitsTitle = tr(
-          block.title,
-          tr(benefits?.title, t('home.why.title')),
+          benefits?.contentSource === 'standalone' ? benefits.title : block.title ?? benefits?.title,
+          t('home.why.title'),
         );
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
@@ -709,10 +609,9 @@ export function HomeBelowFold() {
       }
 
       case 'bannerStrip': {
-        const chosen =
-          block.bannerIds.length > 0
-            ? banners.filter((b) => block.bannerIds.includes(b.id))
-            : banners;
+        const chosen = block.useAllBanners
+          ? banners
+          : banners.filter((b) => block.bannerIds.includes(b.id));
         return renderBannerStrip(chosen, unit.key);
       }
 
@@ -830,14 +729,13 @@ export function HomeBelowFold() {
 
       case 'darkCta': {
         if (!cta) return null;
-        const ctaTitle = tr(block.title, tr(cta.title, t('home.ctaBanner.title')));
-        const ctaText = tr(block.text, tr(cta.text, t('home.ctaBanner.subtitle')));
-        const ctaBtnLabel = tr(
-          block.button?.label,
-          tr(cta.button.label, t('home.ctaBanner.button')),
-        );
-        const ctaUrl =
-          block.button?.url?.trim() || cta.button.url?.trim() || '/catalog';
+        const dedicated = cta.contentSource === 'standalone';
+        const ctaTitle = tr(dedicated ? cta.title : block.title ?? cta.title);
+        const ctaText = tr(dedicated ? cta.text : block.text ?? cta.text);
+        const ctaButton = dedicated ? cta.button : block.button ?? cta.button;
+        const ctaBtnLabel = tr(ctaButton.label);
+        const ctaUrl = ctaButton.url?.trim() ?? '';
+        if (!ctaTitle && !ctaText && !ctaBtnLabel) return null;
 
         return (
           <div key={unit.key}>
@@ -863,7 +761,7 @@ export function HomeBelowFold() {
                     </p>
                   </div>
 
-                  {ctaUrl === '/catalog' ? (
+                  {ctaUrl && ctaBtnLabel && (ctaUrl === '/catalog' ? (
                     <form
                       onSubmit={handleBannerSubmit}
                       className="flex w-full flex-col gap-3 sm:flex-row sm:items-center"
@@ -898,7 +796,7 @@ export function HomeBelowFold() {
                       <span>{ctaBtnLabel}</span>
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </BannerLink>
-                  )}
+                  ))}
                 </div>
               </div>
             </Section>
@@ -917,7 +815,7 @@ export function HomeBelowFold() {
 
   return (
     <>
-      {!hasExplicitBannerBlock &&
+      {!hasExplicitBannerBlock && Boolean(home?.blocks.length) &&
         banners.length > 0 &&
         renderBannerStrip(banners, 'home-auto-banners')}
       {renderUnits.map(renderUnit)}

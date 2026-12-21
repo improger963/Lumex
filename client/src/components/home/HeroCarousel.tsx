@@ -558,7 +558,7 @@ export function HeroCarouselFallback({
   return (
     <section className="relative isolate flex h-full min-h-[380px] w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark text-white shadow-2 lg:min-h-[460px]">
       <div aria-hidden="true" className="absolute inset-0">
-        <LumexImage src={imageSrc} alt="" priority missingKind="campaign" width={2400} height={1100} sizes="(max-width: 1023px) 100vw, 1080px" className="h-full w-full" imgClassName="object-right" />
+        {imageSrc && <LumexImage src={imageSrc} alt="" priority missingKind="campaign" width={2400} height={1100} sizes="(max-width: 1023px) 100vw, 1080px" className="h-full w-full" imgClassName="object-right" />}
         <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/95 via-surface-dark/60 to-transparent" />
       </div>
       <div className="relative z-10 flex w-full flex-col justify-center gap-4 p-5 sm:p-8 lg:p-10">
@@ -573,13 +573,13 @@ export function HeroCarouselFallback({
             </p>
           )}
           <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <SlideCta
+            {primaryUrl && primaryLabel && <SlideCta
               to={primaryUrl}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-lime-400 px-5 py-2.5 text-small font-bold text-graphite-900 shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-graphite-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-graphite-900 motion-reduce:transition-none motion-reduce:transform-none"
             >
               <span className="min-w-0 break-words">{primaryLabel}</span>
               <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </SlideCta>
+            </SlideCta>}
             {secondaryUrl && secondaryLabel && (
               <SlideCta
                 to={secondaryUrl}

@@ -47,11 +47,13 @@ export function ContentEditorShell({
   draft,
   dirty,
   children,
+  stickySave = true,
 }: {
   record: ContentRecord;
   draft: ContentDataByKind[ContentKind];
   dirty: boolean;
   children: ReactNode;
+  stickySave?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const saveMutation = useSaveContentDraft();
@@ -76,6 +78,9 @@ export function ContentEditorShell({
   const errorMessage = (err: unknown): string => {
     if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') {
       return t('admin.cms.conflict');
+    }
+    if (err instanceof ApiError && err.code === 'CONTENT_INVALID') {
+      return t('admin.cms.validationError');
     }
     return t('admin.cms.actionError');
   };
@@ -180,7 +185,7 @@ export function ContentEditorShell({
             variant="ghost"
             size="sm"
             nativeButton={false}
-            render={<Link to="/" aria-label={t('admin.cms.viewStore')} />}
+            render={<Link to={record.kind === 'page' ? `/page/${record.key.slice(5)}` : record.kind === 'faq' ? '/faq' : record.kind === 'consent' ? '/legal/privacy' : '/'} target="_blank" rel="noopener noreferrer" aria-label={t('admin.cms.viewStore')} />}
             title={t('admin.cms.viewStore')}
           >
             <Eye className="size-4" aria-hidden="true" />
@@ -229,7 +234,7 @@ export function ContentEditorShell({
         {t('adminWorkspace.draftHint')} {dirty && t('adminWorkspace.saveBeforePublish')}
       </p>
       <fieldset disabled={busy} className="min-w-0">{children}</fieldset>
-      <StickySaveBar dirty={dirty} saving={busy} saveLabel={t('admin.cms.saveDraft')} onSave={() => void handleSave()} />
+      {stickySave && <StickySaveBar dirty={dirty} saving={busy} saveLabel={t('admin.cms.saveDraft')} onSave={() => void handleSave()} />}
 
       <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!busy) setScheduleOpen(open); }}>
         <DialogContent width="md" showCloseButton={!busy} className="lumex-admin-surface">

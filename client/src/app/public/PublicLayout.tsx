@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageLoader } from '../../components/common/PageLoader';
+import { BannerLink } from '../../components/common/CmsBannerSlot';
 import { PageTransition } from '../../components/common/PageTransition';
 import { FloatingContactWidget } from '../../components/communication/FloatingContactWidget';
 import { AnnouncementBar } from '../../components/layout/AnnouncementBar';
@@ -14,7 +15,6 @@ import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
 import { useCommunicationSync } from '../../hooks/useCommunication';
 import {
-  useSeoDefaults,
   useConsent,
   useContentTranslator,
   useMediaUrl,
@@ -23,24 +23,12 @@ import {
 } from '../../hooks/useContent';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { BrandProvider } from '../../lib/brandContext';
-import { resolveLocalized } from '../../lib/richText';
-import { crawlerImageUrl, truncateSeoText } from '../../lib/seo';
 import { cn } from '../../lib/utils';
 import { useRealtimeEvent } from '../../services/realtime';
 import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 const COOKIE_CONSENT_KEY = 'lumex_cookie_consent';
-
-function setHeadMeta(attr: 'name' | 'property', key: string, value: string) {
-  let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
-  if (!meta) {
-    meta = document.createElement('meta');
-    meta.setAttribute(attr, key);
-    document.head.appendChild(meta);
-  }
-  meta.content = value;
-}
 
 export function PublicLayout() {
   const { t } = useTranslation();
@@ -163,50 +151,23 @@ export function PublicLayout() {
     };
   }, [location.pathname]);
 
-  // Apply CMS SEO overrides and brand/media metadata for the current path.
-  const { seo: seoDefaults } = useSeoDefaults();
-  const defaultOgImageUrl = crawlerImageUrl(
-    useMediaUrl(seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId),
-  );
+  // Page metadata has one writer (usePageSeo); the shell only owns the favicon.
   const faviconUrl = useMediaUrl(siteInfo?.faviconMediaId);
-
   useEffect(() => {
-    setHeadMeta('property', 'og:site_name', brandName);
-
-    if (faviconUrl) {
-      let icon = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
-      if (!icon) {
-        icon = document.createElement('link');
-        icon.rel = 'icon';
-        document.head.appendChild(icon);
-      }
-      icon.href = faviconUrl;
+    let icon = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (siteInfo?.faviconMediaId !== undefined && !faviconUrl) {
+      icon?.remove();
+      return;
     }
-
-    if (defaultOgImageUrl && !location.pathname.startsWith('/product/')) {
-      setHeadMeta('property', 'og:image', defaultOgImageUrl);
-      setHeadMeta('name', 'twitter:image', defaultOgImageUrl);
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
     }
-
-    const override = seoDefaults?.overrides.find(
-      (item) => item.path === location.pathname,
-    );
-    if (!override) return;
-    const title = resolveLocalized(override.title, lang);
-    const description = resolveLocalized(override.description, lang);
-    if (title) {
-      const safeTitle = truncateSeoText(title, 60);
-      document.title = safeTitle;
-      setHeadMeta('property', 'og:title', safeTitle);
-      setHeadMeta('name', 'twitter:title', safeTitle);
-    }
-    if (description) {
-      const safeDesc = truncateSeoText(description, 155);
-      setHeadMeta('name', 'description', safeDesc);
-      setHeadMeta('property', 'og:description', safeDesc);
-      setHeadMeta('name', 'twitter:description', safeDesc);
-    }
-  }, [seoDefaults, brandName, defaultOgImageUrl, faviconUrl, location.pathname, lang]);
+    icon.href = faviconUrl ?? '/favicon.svg';
+    // A replaced PNG must not retain the bundled SVG MIME type.
+    icon.removeAttribute('type');
+  }, [faviconUrl, siteInfo?.faviconMediaId]);
 
   useRealtimeEvent('notification.new', (event) => {
     const notif = event.payload.notification;
@@ -336,17 +297,17 @@ export function PublicLayout() {
           data-fixed-layer="cookie"
           style={{ bottom: 'calc(max(var(--lumex-action-clearance, 0px), env(safe-area-inset-bottom, 0px)) + 12px)' }}
           role="region"
-          aria-label={tr(consent?.cookieBanner.title, t('trust.cookieDetails'))}
+          aria-label={tr(consent?.cookieBanner.title) || t('trust.cookieDetails')}
           className="no-print fixed right-4 left-4 z-40 mx-auto flex max-h-[55dvh] max-w-2xl flex-col gap-3 overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-caption leading-relaxed text-ink-muted">
             {tr(consent?.cookieBanner.text, t('trust.cookieText'))}{' '}
-            <Link
-              to={consent?.cookieBanner.policyLink?.trim() || '/legal/privacy'}
+            {(consent?.cookieBanner.policyLink?.trim() ?? '/legal/privacy') && <BannerLink
+              href={consent?.cookieBanner.policyLink ?? '/legal/privacy'}
               className="font-semibold text-lime-700 underline decoration-lime-700/40 underline-offset-4 hover:text-lime-700"
             >
               {t('trust.cookieDetails')}
-            </Link>
+            </BannerLink>}
           </p>
           <div className="flex shrink-0 gap-2">
             <Button
@@ -354,6 +315,7 @@ export function PublicLayout() {
               size="sm"
               variant="ghost"
               onClick={handleDeclineCookies}
+              aria-label={tr(consent?.cookieBanner.rejectLabel) || t('common.cancel')}
               className="min-h-11"
             >
               {tr(consent?.cookieBanner.rejectLabel, t('common.cancel'))}
@@ -362,6 +324,7 @@ export function PublicLayout() {
               type="button"
               size="sm"
               onClick={handleAcceptCookies}
+              aria-label={tr(consent?.cookieBanner.acceptLabel) || t('trust.cookieAccept')}
               className="min-h-11"
             >
               {tr(consent?.cookieBanner.acceptLabel, t('trust.cookieAccept'))}

@@ -50,6 +50,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
+import { CmsBannerSlot } from '../../components/common/CmsBannerSlot';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -344,6 +345,7 @@ export function CartPage() {
         </p>
       </div>
 
+      <CmsBannerSlot placement="cart" />
       {items.length === 0 ? (
         <EmptyState
           compact

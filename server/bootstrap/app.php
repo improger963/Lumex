@@ -41,6 +41,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // First-party SPA cookie authentication (Sanctum stateful guard).
         $middleware->statefulApi();
 
+        // CMS documents distinguish missing, null, and explicitly empty values.
+        // Preserve authored copy; ContentDocumentValidator remains the boundary.
+        $cmsRequest = fn (Request $request): bool => $request->is('api/v1/admin/content', 'api/v1/admin/content/*');
+        $middleware->convertEmptyStringsToNull(except: [$cmsRequest]);
+        $middleware->trimStrings(except: [$cmsRequest]);
+
         // Pure API backend: an unauthenticated caller always gets the 401 error
         // contract, never a redirect to a named web login route that does not
         // exist here (the default guest redirect would raise

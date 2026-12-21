@@ -1,4 +1,16 @@
-import { StrictMode, useEffect } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { I18nextProvider } from 'react-i18next';
+import { fireEvent } from '@testing-library/react';
+import i18n from '../lib/i18n';
+import { useContentTranslator, useHeroContent, useSiteBrand } from '../hooks/useContent';
+import { CmsBannerSlot } from '../components/common/CmsBannerSlot';
+import { HomeBelowFold } from '../components/home/HomeBelowFold';
+import { ContentKindForm } from '../components/admin/content/ContentKindForm';
+import { ContentHubPage } from '../app/admin/ContentHubPage';
+import { BrandProvider } from '../lib/brandContext';
+import { usePageSeo } from '../lib/seo';
+import type { ContentDataByKind, ContentKind, PublicSiteContent } from '../services/types';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -203,6 +215,165 @@ describe('startup and request-loop regressions (F31)', () => {
     expect(client.getQueryData(queryKeys.storeSettings)).toEqual(settings);
     expect(client.getQueryData(queryKeys.adminStoreSettings)).toHaveProperty('finance');
     publicHook.unmount(); adminHook.unmount(); client.clear();
+  });
+});
+
+describe('CMS consolidation regressions', () => {
+  const empty = { hy: '', ru: '' };
+  const copy = (text: string) => ({ hy: text, ru: text });
+  const content = (patch: Partial<PublicSiteContent> = {}): PublicSiteContent => ({
+    siteInfo: { brandName: copy('CMS Brand'), tagline: copy('CMS Tagline'), description: empty, copyright: empty },
+    navigation: { header: [], megaMenuFeatured: [], footerColumns: [], bottomNav: [] },
+    home: { blocks: [] }, banners: [], announcement: null, benefits: { items: [] }, cta: null,
+    faq: { categories: [], items: [] }, consent: { cookieBanner: { title: empty, text: empty, acceptLabel: empty, rejectLabel: empty } },
+    seo: { titleTemplate: '%s — LUMEX', defaultDescription: empty, hreflang: { hy: 'hy', ru: 'ru' }, overrides: [] },
+    pages: {}, mediaUrls: {}, ...patch,
+  });
+  function setup(data: PublicSiteContent) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    capturedClient = client;
+    client.setQueryData(queryKeys.content.public, data);
+    client.setQueryData(queryKeys.storeSettings, { storeName: copy('Legacy Brand'), tagline: copy('Legacy Tagline') });
+    client.setQueryData(queryKeys.categories, [{ id: 'category', slug: 'drills', name: copy('Visible category'), active: true }]);
+    client.setQueryData(queryKeys.brands, []);
+    client.setQueryData(queryKeys.catalogFacetsList({}), { categoryCounts: {}, brandCounts: {}, total: 0 });
+    client.setQueryData(queryKeys.media.all, []);
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}><I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/catalog']}><BrandProvider value={{ brandName: 'CMS Brand', legalName: '', taxId: '', titleTemplate: '%s — LUMEX' }}>{children}</BrandProvider></MemoryRouter></I18nextProvider></QueryClientProvider>;
+    return { client, wrapper };
+  }
+  function Editor({ kind, initial }: { kind: ContentKind; initial: ContentDataByKind[ContentKind] }) {
+    const [value, setValue] = useState(initial);
+    return <><ContentKindForm kind={kind} value={value} onChange={setValue} /><output data-testid="cms-draft">{JSON.stringify(value)}</output></>;
+  }
+  it('preserves legacy identity until explicit adoption and keeps adopted empty values empty', async () => {
+    const original = content();
+    const { client, wrapper } = setup(original);
+    const hook = renderHook(() => useSiteBrand(), { wrapper });
+    expect(hook.result.current.brandName).toBe('CMS Brand');
+    expect(hook.result.current.tagline).toBe('Legacy Tagline');
+    act(() => client.setQueryData(queryKeys.content.public, content({ siteInfo: { ...original.siteInfo, brandName: empty, brandNameSource: 'cms', tagline: empty, taglineSource: 'cms' } })));
+    await waitFor(() => expect(hook.result.current.brandName).toBe(''));
+    expect(hook.result.current.tagline).toBe('');
+  });
+  it('does not restore seed translations or disabled/unordered fallback heroes', () => {
+    const { wrapper } = setup(content({ home: { blocks: [
+      { id: 'later', kind: 'hero', enabled: true, order: 9, headline: empty, subtext: empty, primaryCta: { label: empty, url: '' } },
+      { id: 'disabled', kind: 'hero', enabled: false, order: 0, headline: empty, subtext: empty, primaryCta: { label: empty, url: '' } },
+      { id: 'first', kind: 'hero', enabled: true, order: 1, headline: empty, subtext: empty, primaryCta: { label: empty, url: '' } },
+    ] } }));
+    const hook = renderHook(() => ({ hero: useHeroContent().hero, tr: useContentTranslator() }), { wrapper });
+    expect(hook.result.current.hero?.id).toBe('first');
+    expect(hook.result.current.tr(empty, 'Demo copy')).toBe('');
+    expect(hook.result.current.tr(undefined, 'Technical fallback')).toBe('Technical fallback');
+  });
+  it.each(['catalog', 'category', 'cart', 'checkout'] as const)('renders only %s banners; checkout is compact', (placement) => {
+    const { wrapper } = setup(content({ banners: ['home', 'catalog', 'category', 'cart', 'checkout'].map((slot) => ({ id: slot, placement: slot as 'home', priority: 0, enabled: true, title: copy(`Banner ${slot}`), link: '/catalog' })) }));
+    const view = render(<CmsBannerSlot placement={placement} />, { wrapper });
+    expect(screen.getByText(`Banner ${placement}`)).toBeTruthy();
+    expect(screen.queryByText('Banner home')).toBeNull();
+    expect(view.container.querySelector('[data-cms-banner-placement]')?.getAttribute('data-cms-banner-placement')).toBe(placement);
+    expect(Boolean(view.container.querySelector('.min-h-64'))).toBe(placement !== 'checkout');
+  });
+  it.each(['empty-home', 'disabled-strip', 'empty-selection'] as const)('does not resurrect automatic home banners for %s', (mode) => {
+    const blocks: PublicSiteContent['home']['blocks'] = mode === 'empty-home' ? [] : [{ id: 'strip', kind: 'bannerStrip', order: 0, enabled: mode !== 'disabled-strip', bannerIds: [] }];
+    const { wrapper } = setup(content({ home: { blocks }, banners: [{ id: 'home', placement: 'home', priority: 0, enabled: true, title: copy('Home banner') }] }));
+    render(<HomeBelowFold />, { wrapper });
+    expect(screen.queryByText('Home banner')).toBeNull();
+  });
+  it('renders an explicitly selected home banner and no explicitly empty category selection', () => {
+    const { wrapper } = setup(content({ home: { blocks: [
+      { id: 'strip', kind: 'bannerStrip', order: 0, enabled: true, bannerIds: ['home'] },
+      { id: 'tiles', kind: 'categoryTiles', order: 1, enabled: true, categoryIds: [] },
+    ] }, banners: [{ id: 'home', placement: 'home', priority: 0, enabled: true, title: copy('Home banner') }] }));
+    render(<HomeBelowFold />, { wrapper });
+    expect(screen.getByText('Home banner')).toBeTruthy();
+    expect(screen.queryByText('Visible category')).toBeNull();
+  });
+  it('adopts dedicated CTA/benefits without changing legacy home records or reviving empty content', () => {
+    const original = content({ home: { blocks: [
+      { id: 'cta', kind: 'darkCta', order: 0, enabled: true, title: copy('Legacy CTA') },
+      { id: 'benefits', kind: 'benefits', order: 1, enabled: true, items: [{ id: 'benefit', enabled: true, icon: 'Truck', title: copy('Legacy Benefit'), text: empty }] },
+    ] }, cta: { contentSource: 'standalone', enabled: true, title: empty, text: empty, button: { label: empty, url: '' } }, benefits: { contentSource: 'standalone', title: empty, items: [] } });
+    const { client, wrapper } = setup(original);
+    render(<HomeBelowFold />, { wrapper });
+    expect(screen.queryByText('Legacy CTA')).toBeNull();
+    expect(screen.queryByText('Legacy Benefit')).toBeNull();
+    expect(client.getQueryData(queryKeys.content.public)).toEqual(original);
+  });
+  it('requires explicit CTA source choice before editing shadowed content', () => {
+    const original = content({ home: { blocks: [{ id: 'cta', kind: 'darkCta', enabled: true, order: 0, title: copy('Legacy CTA') }] } });
+    const { wrapper } = setup(original);
+    render(<Editor kind="cta" initial={{ enabled: true, title: copy('Editor CTA'), text: empty, button: { label: empty, url: '' } }} />, { wrapper });
+    const title = document.getElementById('cta-title-hy') as HTMLInputElement;
+    expect(title.closest('fieldset')?.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('admin.cms.home.adoptInline') }));
+    expect(title.value).toBe('Legacy CTA');
+    expect(title.closest('fieldset')?.disabled).toBe(false);
+    expect(JSON.parse(screen.getByTestId('cms-draft').textContent!)).toHaveProperty('contentSource', 'standalone');
+  });
+  it('organizes the CMS into five groups with unique editing destinations', () => {
+    const { client, wrapper } = setup(content());
+    client.setQueryData(queryKeys.content.list(), []);
+    client.setQueryData(queryKeys.content.completeness, []);
+    useAuthStore.setState({ role: 'admin' });
+    render(<ContentHubPage />, { wrapper });
+    for (const group of ['identity', 'merchandising', 'navigation', 'seo', 'library']) {
+      expect(screen.getByRole('heading', { name: i18n.t(`admin.cms.groups.${group}`) })).toBeTruthy();
+    }
+    const destinations = [...document.querySelectorAll('a[href^="/admin/content/"]')].map((link) => link.getAttribute('href'));
+    expect(destinations).toHaveLength(14);
+    expect(new Set(destinations).size).toBe(destinations.length);
+  });
+  it('keeps one identity editing location and uses media pickers', () => {
+    const { wrapper } = setup(content());
+    render(<Editor kind="siteInfo" initial={content().siteInfo} />, { wrapper });
+    expect(document.getElementById('site-logo-pick')?.tagName).toBe('BUTTON');
+    expect(document.getElementById('site-favicon-pick')?.tagName).toBe('BUTTON');
+    expect(screen.getByRole('link', { name: i18n.t('admin.cms.kinds.seo') }).getAttribute('href')).toBe('/admin/content/seo');
+    fireEvent.change(document.getElementById('site-tagline-hy')!, { target: { value: 'New tagline' } });
+    const draft = JSON.parse(screen.getByTestId('cms-draft').textContent!);
+    expect(draft.taglineSource).toBe('cms');
+    expect(draft.tagline.hy).toBe('New tagline');
+  });
+  it('removes hero and inline merchandising fields from the homepage builder', () => {
+    const home: PublicSiteContent['home'] = { blocks: [
+      { id: 'hero', kind: 'hero', enabled: true, order: 0, headline: copy('Hero'), subtext: empty, primaryCta: { label: empty, url: '' } },
+      { id: 'benefits', kind: 'benefits', enabled: true, order: 1, title: copy('Inline benefits'), items: [] },
+      { id: 'cta', kind: 'darkCta', enabled: true, order: 2, title: copy('Inline CTA') },
+    ] };
+    const { wrapper } = setup(content({ home }));
+    render(<Editor kind="home" initial={home} />, { wrapper });
+    expect(document.querySelector('[id^="hero-head"]')).toBeNull();
+    expect(screen.queryByDisplayValue('Inline benefits')).toBeNull();
+    expect(screen.queryByDisplayValue('Inline CTA')).toBeNull();
+    expect(document.querySelector('a[href="/admin/content/slider"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/admin/content/benefits"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/admin/content/cta"]')).toBeTruthy();
+    fireEvent.click(document.getElementById('blk-en-benefits')!);
+    const draft = JSON.parse(screen.getByTestId('cms-draft').textContent!);
+    expect(draft.blocks[0]).toEqual(home.blocks[0]);
+    expect(draft.blocks[1].enabled).toBe(false);
+  });
+  it('suggests existing SEO routes and flags invalid paths', () => {
+    const { wrapper } = setup(content());
+    render(<Editor kind="seo" initial={content().seo} />, { wrapper });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('admin.cms.addRow') }));
+    expect(document.querySelector('datalist option[value="/catalog"]')).toBeTruthy();
+    expect(document.querySelector('datalist option[value="/category/drills"]')).toBeTruthy();
+    const path = document.querySelector('input[list="seo-storefront-paths"]')!;
+    fireEvent.change(path, { target: { value: '/catalog?sort=price' } });
+    expect(path.getAttribute('aria-invalid')).toBe('true');
+  });
+  it('applies exact SEO overrides and removes explicitly cleared metadata', async () => {
+    const original = content({ seo: { titleTemplate: '%s — LUMEX', defaultDescription: copy('CMS description'), ogImageMediaId: '', hreflang: { hy: '', ru: '' }, overrides: [{ path: '/catalog', title: copy('Override title'), description: empty }] } });
+    const { client, wrapper } = setup(original);
+    renderHook(() => usePageSeo({ title: 'Catalog', description: 'Page description' }), { wrapper });
+    expect(document.title).toBe('Override title');
+    expect(document.head.querySelector('meta[name="description"]')).toBeNull();
+    expect(document.head.querySelector('meta[property="og:image"]')).toBeNull();
+    act(() => client.setQueryData(queryKeys.content.public, content({ seo: { ...original.seo, overrides: [] } })));
+    await waitFor(() => expect(document.title).toBe('Catalog — CMS Brand'));
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('Page description');
   });
 });
 

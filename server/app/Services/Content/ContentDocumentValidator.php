@@ -4,6 +4,7 @@ namespace App\Services\Content;
 
 use App\Enums\ContentKind;
 use App\Exceptions\ApiException;
+use Illuminate\Support\Carbon;
 
 /**
  * Server-side gate for CMS payloads (V9 §1).
@@ -84,6 +85,55 @@ final class ContentDocumentValidator
 
         if ($kind === ContentKind::Page) {
             $this->assertPageShape($clean, $slug, $errors);
+        }
+
+        if ($kind === ContentKind::Seo) {
+            $seen = [];
+            $overrides = $clean['overrides'] ?? [];
+            if (! is_array($overrides) || ! array_is_list($overrides)) {
+                $errors['data.overrides'] = 'Expected a list of pathname overrides';
+                $overrides = [];
+            }
+            $hreflang = $clean['hreflang'] ?? [];
+            if (! is_array($hreflang)) {
+                $errors['data.hreflang'] = 'Expected language tags keyed by locale';
+                $hreflang = [];
+            }
+            foreach ($overrides as $index => $override) {
+                $path = is_array($override) ? ($override['path'] ?? null) : null;
+                if (! is_string($path) || ! self::isSeoOverridePath($path)) {
+                    $errors["data.overrides[{$index}].path"] = 'Use an absolute storefront pathname without a query, fragment or trailing slash';
+                } elseif (isset($seen[$path])) {
+                    $errors["data.overrides[{$index}].path"] = 'An override already exists for this pathname';
+                } else {
+                    $seen[$path] = true;
+                }
+            }
+            foreach (['hy', 'ru'] as $locale) {
+                $tag = $hreflang[$locale] ?? '';
+                if (! is_string($tag) || ($tag !== '' && preg_match('/^'.$locale.'(?:-[a-zA-Z0-9]+)*$/', $tag) !== 1)) {
+                    $errors["data.hreflang.{$locale}"] = 'Use a matching language tag or leave it empty';
+                }
+            }
+        }
+        if ($kind === ContentKind::Banners) {
+            foreach (is_array($clean['items'] ?? null) ? $clean['items'] : [] as $index => $item) {
+                if (! is_array($item) || (array_key_exists('placement', $item)
+                    && ! in_array($item['placement'], ['home', 'catalog', 'category', 'cart', 'checkout'], true))) {
+                    $errors["data.items[{$index}].placement"] = 'Choose a supported storefront placement';
+
+                    continue;
+                }
+                if (! empty($item['startsAt']) && ! empty($item['endsAt'])) {
+                    try {
+                        if (Carbon::parse($item['endsAt'])->lte(Carbon::parse($item['startsAt']))) {
+                            $errors["data.items[{$index}].endsAt"] = 'End must be after start';
+                        }
+                    } catch (\Throwable) {
+                        $errors["data.items[{$index}].endsAt"] = 'Use a valid schedule window';
+                    }
+                }
+            }
         }
 
         if ($errors !== []) {
@@ -510,6 +560,12 @@ final class ContentDocumentValidator
         if ($slug !== null && $stored !== $slug) {
             $errors['slug'] = "Payload slug must match the record key (page:{$slug})";
         }
+    }
+
+    public static function isSeoOverridePath(string $value): bool
+    {
+        return $value === '/' || (strlen($value) <= 500
+            && preg_match('#^/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+$#D', $value) === 1);
     }
 
     public function isSlug(string $value): bool

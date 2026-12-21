@@ -52,7 +52,7 @@ export function HomePage() {
   const { offer } = useDailyOffer();
   const { siteInfo } = useSiteInfo();
   const { seo: seoDefaults } = useSeoDefaults();
-  const { brandName } = useSiteBrand();
+  const { brandName, logoUrl } = useSiteBrand();
   const tr = useContentTranslator();
   const lang = useUiStore((s) => s.lang) as Locale;
 
@@ -60,7 +60,7 @@ export function HomePage() {
   // automatic discount. Auto mode prefers a live discount before the replacement.
   // With no eligible product, the carousel takes the full width.
   const { product: offerProduct, loading: offerLoading, displayOffer } = useDailyOfferProduct(offer);
-  const fallbackImage = useMediaUrl(hero?.imageMediaId) || STUDIO_HERO_IMAGE;
+  const fallbackImage = useMediaUrl(hero?.imageMediaId) ?? (hero && hero.bundledImageEnabled !== false ? STUDIO_HERO_IMAGE : '');
   const showOffer = Boolean(offer) && (offerLoading || Boolean(offerProduct));
   const showCarousel = carouselConfig.enabled && slides.length > 0;
 
@@ -69,15 +69,15 @@ export function HomePage() {
   const fallbackHeadline = tr(hero?.headline, t('home.banner.title'));
   const fallbackSubtext = tr(hero?.subtext, t('home.banner.subtitle'));
   const fallbackPrimaryLabel = tr(hero?.primaryCta.label, t('home.hero.ctaCatalog'));
-  const fallbackPrimaryUrl = hero?.primaryCta.url?.trim() || '/catalog';
+  const fallbackPrimaryUrl = hero?.primaryCta.url?.trim() ?? '';
   const fallbackSecondaryLabel = tr(hero?.secondaryCta?.label, t('home.banner.cta'));
   const fallbackSecondaryUrl =
-    hero?.secondaryCta?.url?.trim() || '/catalog?discounted=true';
+    hero?.secondaryCta?.url?.trim() ?? '';
 
   const seoOgMediaUrl = useMediaUrl(
-    seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId,
+    seoDefaults?.ogImageMediaId ?? siteInfo?.ogImageMediaId,
   );
-  const resolvedOgImg = seoOgMediaUrl || STUDIO_HERO_IMAGE;
+  const resolvedOgImg = seoOgMediaUrl ?? '';
 
   const canonical = resolveCanonicalUrl('/', lang);
   const siteUrl = `${PRODUCTION_ORIGIN}/`;
@@ -93,7 +93,7 @@ export function HomePage() {
       buildOrganizationJsonLd({
         name: brandName,
         url: siteUrl,
-        logo: `${siteUrl}favicon.svg`,
+        logo: logoUrl ?? '',
         telephone: settings?.contactPhone,
         email: settings?.contactEmail,
         sameAs,
@@ -113,7 +113,7 @@ export function HomePage() {
         primaryImage: resolvedOgImg,
       }),
     ];
-  }, [brandName, canonical, siteUrl, settings, lang, t, resolvedOgImg]);
+  }, [brandName, logoUrl, canonical, siteUrl, settings, lang, t, resolvedOgImg]);
 
   usePageSeo({
     title: t('pages.homeSeoTitle'),
@@ -155,7 +155,7 @@ export function HomePage() {
                   className="lumex-shimmer h-[380px] w-full rounded-hero bg-surface-soft lg:h-[460px]"
                 />
               </>
-            ) : (
+            ) : hero ? (
               <HeroCarouselFallback
                 imageSrc={fallbackImage}
                 eyebrow={fallbackEyebrow}
@@ -167,7 +167,7 @@ export function HomePage() {
                 secondaryLabel={fallbackSecondaryLabel}
                 secondaryUrl={fallbackSecondaryUrl}
               />
-            )}
+            ) : <h1 className="sr-only">{t('pages.homeSeoTitle')}</h1>}
           </div>
 
           {showOffer && displayOffer && (

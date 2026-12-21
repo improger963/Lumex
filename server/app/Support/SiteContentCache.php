@@ -32,7 +32,22 @@ final class SiteContentCache
 
     public function rememberPublic(int $ttl, \Closure $resolver): mixed
     {
-        return $this->cache->remember(self::PUBLIC_KEY.$this->version(), $ttl, $resolver);
+        $key = self::PUBLIC_KEY.$this->version();
+        $content = $this->cache->get($key);
+        $boundary = is_array($content) ? ($content['nextScheduleChangeAt'] ?? null) : null;
+        // A boundary request must not receive the previously filtered aggregate,
+        // even when the cache backend rounds expiration to whole seconds.
+        if ($content !== null && ($boundary === null || $boundary > now()->getTimestampMs())) {
+            return $content;
+        }
+        $content = $resolver();
+        $boundary = is_array($content) ? ($content['nextScheduleChangeAt'] ?? null) : null;
+        if ($boundary !== null) {
+            $ttl = min($ttl, max(1, (int) ceil(($boundary - now()->getTimestampMs()) / 1000)));
+        }
+        $this->cache->put($key, $content, max(1, $ttl));
+
+        return $content;
     }
 
     /** Drop the cached public aggregate (called after every committed change). */

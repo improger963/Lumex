@@ -54,6 +54,7 @@ import { ApiError, type Locale, type PublicProduct } from '../../services/types'
 import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { CmsBannerSlot } from '../../components/common/CmsBannerSlot';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -905,6 +906,7 @@ export function CheckoutPage() {
         />
       </div>
 
+      <CmsBannerSlot placement="checkout" />
       {/* Mobile / Tablet Collapsible Order Summary Accordion */}
       <div className="overflow-hidden rounded-card border border-border-default bg-surface-muted lg:hidden">
         <button

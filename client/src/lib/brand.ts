@@ -17,11 +17,11 @@ export const DEFAULT_TITLE_TEMPLATE = `%s — ${DEFAULT_BRAND_NAME}`;
 const TRAILING_BRAND_SEGMENT = /\s*[—–|·•]\s*([^—–|·•]{1,80})$/u;
 
 export function resolveBrandName(brandName?: string | null): string {
-  return (brandName ?? '').trim() || DEFAULT_BRAND_NAME;
+  return brandName == null ? DEFAULT_BRAND_NAME : brandName.trim();
 }
 
 export function resolveTitleTemplate(titleTemplate?: string | null): string {
-  return (titleTemplate ?? '').trim() || DEFAULT_TITLE_TEMPLATE;
+  return titleTemplate == null ? DEFAULT_TITLE_TEMPLATE : titleTemplate.trim();
 }
 
 export function formatBrandTitle(
@@ -32,6 +32,8 @@ export function formatBrandTitle(
   const brand = resolveBrandName(brandName);
   const tpl = resolveTitleTemplate(template);
   const cleanTitle = pageTitle.replace(/\s+/g, ' ').trim();
+  if (!tpl) return '';
+  if (!brand) return cleanTitle;
   if (!cleanTitle) return brand;
   const applied = tpl.includes('%s')
     ? tpl.replace(/%s/g, cleanTitle)
@@ -57,6 +59,7 @@ export function resolveBrandTitle(
   brandName?: string | null,
   titleTemplate?: string | null,
 ): string {
+  if (titleTemplate != null && !titleTemplate.trim()) return '';
   const brand = resolveBrandName(brandName);
   const lowerBrand = brand.toLocaleLowerCase();
   const cleanTitle = pageTitle.replace(/\s+/g, ' ').trim();

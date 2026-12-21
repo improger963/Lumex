@@ -4,6 +4,8 @@ import type { Locale } from '../services/types';
 import { useUiStore } from '../store/uiStore';
 import { resolveBrandTitle } from './brand';
 import { useBrand } from './brandContext';
+import { useSiteBrand } from '../hooks/useContent';
+import { resolveLocalized } from './richText';
 import {
   GOOGLE_SITE_VERIFICATION,
   PRODUCTION_ORIGIN,
@@ -481,7 +483,16 @@ export function usePageSeo({
   // Tracked so filter/pagination changes re-evaluate the robots directive
   // even when the canonical URL itself is unchanged.
   const { pathname, search } = useLocation();
-  const resolvedTitle = resolveBrandTitle(title, brand.brandName, brand.titleTemplate);
+  const { seoDefaults, defaultOgImageUrl } = useSiteBrand();
+  const override = seoDefaults?.overrides?.find((item) => item.path === pathname);
+  const overrideTitle = override?.title == null ? undefined : resolveLocalized(override.title, lang, '');
+  const resolvedTitle = overrideTitle ?? resolveBrandTitle(title, brand.brandName, brand.titleTemplate);
+  const resolvedDescription = override?.description != null
+    ? resolveLocalized(override.description, lang, '')
+    : description ?? (seoDefaults ? resolveLocalized(seoDefaults.defaultDescription, lang, '') : undefined);
+  const socialImage = ogImage ?? defaultOgImageUrl;
+  const alternateHy = seoDefaults?.hreflang?.hy ?? 'hy';
+  const alternateRu = seoDefaults?.hreflang?.ru ?? 'ru';
   const resolvedSiteName = siteName?.trim() || brand.brandName;
   const resolvedCanonical = resolveCanonicalUrl(canonical, lang);
   const { htmlLang, ogLocale, ogLocaleAlternate } = getLocaleTags(lang);
@@ -514,8 +525,8 @@ export function usePageSeo({
     const currentUrl = buildCanonicalUrl(pathname, search, lang);
 
     const safeTitle = truncateSeoText(resolvedTitle, MAX_TITLE_LEN);
-    const safeDesc = description
-      ? truncateSeoText(description, MAX_DESCRIPTION_LEN)
+    const safeDesc = resolvedDescription
+      ? truncateSeoText(resolvedDescription, MAX_DESCRIPTION_LEN)
       : undefined;
 
     document.title = safeTitle;
@@ -529,6 +540,8 @@ export function usePageSeo({
       GOOGLE_SITE_VERIFICATION || undefined,
     );
 
+    // Remove previous locale tags too when an administrator changes or clears them.
+    document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => link.remove());
     const existingCanonical = document.head.querySelector<HTMLLinkElement>(
       'link[rel="canonical"]',
     );
@@ -545,8 +558,8 @@ export function usePageSeo({
           target.pathname,
           target.search,
         );
-        upsertAlternateLink('hy', alternates.hy);
-        upsertAlternateLink('ru', alternates.ru);
+        if (/^hy(?:-[a-zA-Z0-9]+)*$/.test(alternateHy)) upsertAlternateLink(alternateHy, alternates.hy);
+        if (/^ru(?:-[a-zA-Z0-9]+)*$/.test(alternateRu)) upsertAlternateLink(alternateRu, alternates.ru);
         upsertAlternateLink('x-default', alternates['x-default']);
       } else {
         upsertAlternateLink('hy', undefined);
@@ -560,8 +573,9 @@ export function usePageSeo({
       upsertAlternateLink('x-default', undefined);
     }
 
-    const resolvedOgImage =
-      crawlerImageUrl(ogImage) ?? `${PRODUCTION_ORIGIN}${DEFAULT_SOCIAL_IMAGE_PATH}`;
+    const resolvedOgImage = socialImage === undefined
+      ? `${PRODUCTION_ORIGIN}${DEFAULT_SOCIAL_IMAGE_PATH}`
+      : crawlerImageUrl(socialImage) ?? undefined;
     const usingDefaultCard =
       resolvedOgImage === `${PRODUCTION_ORIGIN}${DEFAULT_SOCIAL_IMAGE_PATH}`;
 
@@ -581,7 +595,7 @@ export function usePageSeo({
       'og:image:height',
       usingDefaultCard ? SOCIAL_IMAGE_HEIGHT : undefined,
     );
-    upsertMeta('property', 'og:image:alt', safeTitle);
+    upsertMeta('property', 'og:image:alt', resolvedOgImage ? safeTitle : undefined);
     upsertMeta('property', 'og:locale', ogLocale);
     upsertMeta('property', 'og:locale:alternate', ogLocaleAlternate);
 
@@ -589,7 +603,7 @@ export function usePageSeo({
     upsertMeta('name', 'twitter:title', safeTitle);
     upsertMeta('name', 'twitter:description', safeDesc);
     upsertMeta('name', 'twitter:image', resolvedOgImage);
-    upsertMeta('name', 'twitter:image:alt', safeTitle);
+    upsertMeta('name', 'twitter:image:alt', resolvedOgImage ? safeTitle : undefined);
 
     if (ogType === 'product' && productPriceAmount !== undefined) {
       upsertMeta('property', 'product:price:amount', String(productPriceAmount));
@@ -619,11 +633,13 @@ export function usePageSeo({
   }, [
     resolvedTitle,
     resolvedSiteName,
-    description,
+    resolvedDescription,
     resolvedCanonical,
     robots,
     ogType,
-    ogImage,
+    socialImage,
+    alternateHy,
+    alternateRu,
     productPriceAmount,
     productPriceCurrency,
     schemaKey,

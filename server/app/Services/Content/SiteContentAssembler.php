@@ -70,6 +70,12 @@ final class SiteContentAssembler
         $dailyOffer = $this->payload($byKey, ContentKind::DailyOffer);
         $banners = $this->payload($byKey, ContentKind::Banners);
         $benefits = $this->payload($byKey, ContentKind::Benefits);
+        if ($benefits === null && $records->contains(fn (ContentRecord $record) => $record->key === 'benefits'
+            && $record->kind === ContentKind::Benefits && ($record->data['contentSource'] ?? null) === 'standalone')) {
+            // Retain the explicitly selected authority, never its unpublished copy.
+            // Hiding the dedicated record must not revive retained inline home data.
+            $benefits = ['items' => [], 'contentSource' => 'standalone'];
+        }
         $faq = $this->payload($byKey, ContentKind::Faq);
         $navigation = $this->payload($byKey, ContentKind::Navigation);
         $home = $this->payload($byKey, ContentKind::Home);
@@ -88,7 +94,8 @@ final class SiteContentAssembler
             'banners' => $this->liveBanners($banners['items'] ?? null, $nowMs),
             'heroSlides' => $this->liveHeroSlides($heroSlides, $nowMs),
             'dailyOffer' => $dailyOffer !== null ? $this->resolveDailyOffer($dailyOffer, $nowMs) : null,
-            'announcement' => ($announcement !== null && ($announcement['enabled'] ?? false) === true)
+            'announcement' => ($announcement !== null && ($announcement['enabled'] ?? false) === true
+                && $this->withinWindow($announcement['startsAt'] ?? null, $announcement['endsAt'] ?? null, $nowMs))
                 ? $announcement
                 : null,
             'benefits' => $benefits ?? ['items' => []],
@@ -282,7 +289,7 @@ final class SiteContentAssembler
         $winner = $candidates[0]['entry'] ?? null;
 
         if (is_array($winner)) {
-            $productId = isset($winner['productId']) && $winner['productId'] !== '' ? $winner['productId'] : ($record['productId'] ?? null);
+            $productId = array_key_exists('productId', $winner) ? $winner['productId'] : ($record['productId'] ?? null);
             $mode = ($record['mode'] ?? 'auto') === 'hidden'
                 ? 'hidden'
                 : ($productId !== null && $productId !== '' ? 'manual' : ($record['mode'] ?? 'auto'));
@@ -292,7 +299,7 @@ final class SiteContentAssembler
             $merged['productId'] = $productId;
 
             foreach (['imageMediaId', 'imageUrl', 'label', 'heading', 'note', 'ctaLabel'] as $field) {
-                if (isset($winner[$field]) && $winner[$field] !== '' && $winner[$field] !== null) {
+                if (array_key_exists($field, $winner)) {
                     $merged[$field] = $winner[$field];
                 }
             }
@@ -340,9 +347,36 @@ final class SiteContentAssembler
             ];
         }
 
-        $next = ContentStatus::nextBoundary($windows, $now);
+        $boundary = ContentStatus::nextBoundary($windows, $now);
+        $next = $boundary !== null ? (int) $boundary->getTimestampMs() : null;
+        $nowMs = (int) $now->getTimestampMs();
+        foreach ($records as $record) {
+            // Private/draft schedules must never leak through the public aggregate.
+            if (! $record->isVisibleAt($now)) {
+                continue;
+            }
+            $data = $record->data;
+            $items = match ($record->kind) {
+                ContentKind::Banners => $data['items'] ?? [],
+                ContentKind::HeroSlides => ($data['enabled'] ?? false) ? ($data['slides'] ?? []) : [],
+                ContentKind::DailyOffer => ($data['enabled'] ?? false) ? array_merge([$data], $data['scheduled'] ?? []) : [],
+                ContentKind::Announcement => [$data],
+                default => [],
+            };
+            foreach ($items as $item) {
+                if (! is_array($item) || ($item['enabled'] ?? false) !== true) {
+                    continue;
+                }
+                foreach (['startsAt', 'endsAt'] as $field) {
+                    $at = $this->epochMs($item[$field] ?? null);
+                    if ($at !== null && $at > $nowMs && ($next === null || $at < $next)) {
+                        $next = $at;
+                    }
+                }
+            }
+        }
 
-        return $next !== null ? (int) $next->getTimestampMs() : null;
+        return $next;
     }
 
     // -------------------------------------------------------------- plumbing

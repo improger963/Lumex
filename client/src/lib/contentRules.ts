@@ -47,6 +47,18 @@ export const SINGLETON_CONTENT_KEYS: Record<
   seo: 'seo',
 };
 
+/** Existing static storefront routes; dynamic records are suggested by the editor. */
+export const STOREFRONT_SEO_PATHS = [
+  '/', '/catalog', '/brands', '/search', '/wishlist', '/compare', '/faq',
+  '/cart', '/checkout', '/contact', '/track-order',
+  '/legal/privacy', '/legal/terms', '/legal/returns', '/legal/delivery',
+] as const;
+
+/** Exact pathname only: no hosts, query strings, fragments, empty/dot segments or encoding. */
+export function isSeoOverridePath(path: string): boolean {
+  return path === '/' || (path.length <= 500 && /^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+$/.test(path));
+}
+
 /** Builds the stable key for a page record from its slug. */
 export function pageKey(slug: string): string {
   return `page:${slug}`;

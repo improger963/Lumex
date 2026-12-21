@@ -299,8 +299,9 @@ const dayInputSchema = z
   .max(365, { message: 'delivery.admin.rangeInvalid' });
 
 export const settingsFormSchema = z.object({
-  storeName: localizedStringSchema,
-  tagline: localizedStringSchema,
+  // Legacy identity is retained in API records, but edited only through CMS.
+  storeName: z.object({ hy: z.string(), ru: z.string() }),
+  tagline: z.object({ hy: z.string(), ru: z.string() }),
   contactPhone: phoneSchema,
   contactEmail: emailSchema,
   address: localizedStringSchema,

@@ -13,8 +13,8 @@ describe('brand constants', () => {
     expect(DEFAULT_TITLE_TEMPLATE).toBe('%s — LUMEX');
   });
 
-  it('falls back to the seeded brand when the admin value is blank', () => {
-    expect(resolveBrandName('')).toBe(DEFAULT_BRAND_NAME);
+  it('defaults only missing brand values and preserves explicit emptiness', () => {
+    expect(resolveBrandName('')).toBe('');
     expect(resolveBrandName(undefined)).toBe(DEFAULT_BRAND_NAME);
     expect(resolveBrandName('  ACME  ')).toBe('ACME');
   });
@@ -68,6 +68,15 @@ describe('resolveBrandTitle', () => {
 
   it('keeps a product name that contains a separator intact besides the brand', () => {
     expect(resolveBrandTitle('Bosch GSR — 12V')).toBe('Bosch GSR — 12V — LUMEX');
+  });
+});
+
+describe('explicit empty identity and SEO configuration', () => {
+  it('does not revive a bundled brand suffix or a cleared title template', () => {
+    expect(resolveBrandTitle('Catalog — LUMEX', '')).toBe('Catalog');
+    expect(formatBrandTitle('Catalog', undefined, '')).toBe('Catalog');
+    expect(formatBrandTitle('Catalog', '', 'ACME')).toBe('');
+    expect(resolveBrandTitle('ACME', 'ACME', '')).toBe('');
   });
 });
 

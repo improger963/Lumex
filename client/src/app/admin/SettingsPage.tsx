@@ -495,9 +495,7 @@ export function SettingsPage() {
         })),
         pickupEnabled: s.shippingMethods?.find((method) => method.id === 'pickup')?.enabled ?? false,
         enabledPaymentMethods:
-          s.enabledPaymentMethods && s.enabledPaymentMethods.length > 0
-            ? s.enabledPaymentMethods
-            : PAYMENT_METHODS.map((m) => m.id),
+          s.enabledPaymentMethods ?? PAYMENT_METHODS.map((m) => m.id),
         defaultLowStockThreshold: s.defaultLowStockThreshold ?? 5,
         vatRate: s.vatRate ?? 20,
         socialLinks: {
@@ -550,10 +548,7 @@ export function SettingsPage() {
             start: s.communication?.businessHours?.start ?? '09:00',
             end: s.communication?.businessHours?.end ?? '19:00',
             workDays:
-              s.communication?.businessHours?.workDays &&
-              s.communication.businessHours.workDays.length > 0
-                ? s.communication.businessHours.workDays
-                : [1, 2, 3, 4, 5, 6],
+              s.communication?.businessHours?.workDays ?? [1, 2, 3, 4, 5, 6],
             timezone:
               s.communication?.businessHours?.timezone ?? 'Asia/Yerevan',
           },
@@ -593,6 +588,9 @@ export function SettingsPage() {
       setSavedBypass(true);
       await updateMutation.mutateAsync({
         ...values,
+        // Read-only compatibility fields must never be changed by this form.
+        storeName: settingsQuery.data!.storeName,
+        tagline: settingsQuery.data!.tagline,
         // BUG-011: the form no longer owns the hours text — the server
         // regenerates it from the schedule on every save. Echo the loaded
         // projection back so the document shape stays complete.
@@ -701,43 +699,10 @@ export function SettingsPage() {
         title={t('admin.settings.sections.storeInfo')}
       >
         <SettingsGroup title={t('admin.settings.groups.brand')}>
-          <BilingualInput
-            idPrefix="store-name"
-            labelHy={t('admin.settings.fields.storeNameHy')}
-            labelRu={t('admin.settings.fields.storeNameRu')}
-            registerHy={register('storeName.hy')}
-            registerRu={register('storeName.ru')}
-            errorHy={
-              errors.storeName?.hy?.message
-                ? t(errors.storeName.hy.message)
-                : undefined
-            }
-            errorRu={
-              errors.storeName?.ru?.message
-                ? t(errors.storeName.ru.message)
-                : undefined
-            }
-            required
-          />
-
-          <BilingualInput
-            idPrefix="store-tagline"
-            labelHy={t('admin.settings.fields.taglineHy')}
-            labelRu={t('admin.settings.fields.taglineRu')}
-            registerHy={register('tagline.hy')}
-            registerRu={register('tagline.ru')}
-            errorHy={
-              errors.tagline?.hy?.message
-                ? t(errors.tagline.hy.message)
-                : undefined
-            }
-            errorRu={
-              errors.tagline?.ru?.message
-                ? t(errors.tagline.ru.message)
-                : undefined
-            }
-            required
-          />
+          <p className="text-small text-ink-muted">{t('admin.cms.identity.settingsHint')}</p>
+          <Link to="/admin/content/site-info" className="inline-flex min-h-11 items-center font-semibold text-lime-700 underline">
+            {t('admin.cms.kinds.siteInfo')}
+          </Link>
         </SettingsGroup>
 
         <SettingsGroup title={t('admin.settings.groups.contact')}>

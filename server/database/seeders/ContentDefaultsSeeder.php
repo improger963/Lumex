@@ -38,6 +38,13 @@ final class ContentDefaultsSeeder extends Seeder
 
     public function run(): void
     {
+        // Bootstrap once. Deleted pages/artwork and explicit empty records on an
+        // established store are operator decisions, not missing demo fixtures.
+        if (ContentRecord::query()->where('key', 'site-info')->exists()) {
+            $this->command?->info('Content defaults already initialized; existing configuration preserved.');
+
+            return;
+        }
         $source = database_path('seeders/data/content_defaults.json');
 
         if (! is_file($source)) {

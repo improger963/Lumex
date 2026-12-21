@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CmsBannerSlot } from '../../components/common/CmsBannerSlot';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { ErrorState } from '../../components/common/ErrorState';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
@@ -168,6 +169,7 @@ export function CategoryPage() {
         </>
       ) : null}
 
+      {category && <CmsBannerSlot placement="category" />}
       <CatalogBrowser
         lockedCategorySlug={slug}
         onTotalChange={setTotal}

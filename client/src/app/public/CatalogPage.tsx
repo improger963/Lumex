@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CmsBannerSlot } from '../../components/common/CmsBannerSlot';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
 import { buildItemListJsonLd, resolveCanonicalUrl, usePageSeo } from '../../lib/seo';
@@ -69,6 +70,7 @@ export function CatalogPage() {
         </div>
       </div>
 
+      <CmsBannerSlot placement="catalog" />
       <CatalogBrowser onSeoDataChange={handleSeoDataChange} onTotalChange={setTotal} />
     </div>
   );

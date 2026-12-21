@@ -159,16 +159,16 @@ export function DailyOfferCard({
   }, [resolvedPrice]);
 
   const name = product ? getLocalized(product.name, lang) : '';
-  const heading = tr(offer.heading) || t('home.offer.title');
-  const label = tr(offer.label) || t('home.offer.label');
-  const ctaLabel = tr(offer.ctaLabel) || t('home.offer.cta');
+  const heading = tr(offer.heading, t('home.offer.title'));
+  const label = tr(offer.label, t('home.offer.label'));
+  const ctaLabel = tr(offer.ctaLabel, t('home.offer.cta'));
   const note = tr(offer.note);
 
   const imageSrc = useMemo(() => {
-    if (promoImageUrl) return promoImageUrl;
-    if (offer.imageUrl) return offer.imageUrl;
+    if (offer.imageMediaId !== undefined) return promoImageUrl ?? '';
+    if (offer.imageUrl !== undefined) return offer.imageUrl;
     return product?.images.map(resolveStudioImageSrc).find((image) => image.trim()) ?? '';
-  }, [promoImageUrl, offer.imageUrl, product]);
+  }, [promoImageUrl, offer.imageMediaId, offer.imageUrl, product]);
 
   if (loading) {
     return (
@@ -318,7 +318,7 @@ export function DailyOfferCard({
             </Button>
             <Link
               to={productUrl}
-              aria-label={`${ctaLabel}: ${name}`}
+              aria-label={ctaLabel ? `${ctaLabel}: ${name}` : name}
               title={ctaLabel}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-[border-color,color,transform] duration-(--motion-button) hover:border-lime-700 hover:text-lime-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transform-none"
             >

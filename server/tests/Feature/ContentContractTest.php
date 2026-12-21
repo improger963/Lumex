@@ -10,6 +10,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Content\ContentEngine;
+use App\Support\SiteContentCache;
 use Database\Seeders\ContentDefaultsSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -146,6 +147,156 @@ final class ContentContractTest extends TestCase
         $this->assertSame(22, ContentRecord::query()->count());
         $this->assertSame(7, (int) ContentRecord::query()->where('key', 'site-info')->value('version'));
         $this->assertSame(12, MediaAsset::query()->count());
+    }
+
+    public function test_reseeding_does_not_restore_deleted_pages_media_or_empty_configuration(): void
+    {
+        $this->seed(ContentDefaultsSeeder::class);
+        ContentRecord::query()->where('key', 'home')->update(['data' => json_encode(['blocks' => []])]);
+        $page = ContentRecord::query()->where('kind', 'page')->firstOrFail();
+        $pageKey = $page->key;
+        $page->delete();
+        $asset = MediaAsset::query()->firstOrFail();
+        $assetId = $asset->uuid;
+        $asset->delete();
+
+        $this->seed(ContentDefaultsSeeder::class);
+
+        $this->assertSame(20, ContentRecord::query()->count());
+        $this->assertSame(11, MediaAsset::query()->count());
+        $this->assertNull(ContentRecord::query()->where('key', $pageKey)->first());
+        $this->assertNull(MediaAsset::query()->where('uuid', $assetId)->first());
+        $this->assertSame([], $this->getJson('/api/v1/site/content')->assertOk()->json('home.blocks'));
+    }
+
+    public function test_seo_override_validation_rejects_invalid_duplicate_and_malformed_paths_without_writing(): void
+    {
+        $admin = $this->admin();
+        $this->seedRecord('seo', 'seo', ['titleTemplate' => '%s', 'overrides' => []]);
+        $invalid = ['', 'catalog', '//example.com', 'https://example.com/catalog', '/catalog?sort=price', '/catalog#top', '/catalog/', '/a/../b', '/a%2fb', '/a b'];
+        foreach ($invalid as $path) {
+            $this->actingAs($admin)->putJson('/api/v1/admin/content/seo', [
+                'data' => ['overrides' => [['path' => $path]]], 'expectedVersion' => 1,
+            ])->assertStatus(422)->assertJsonPath('code', 'CONTENT_INVALID');
+        }
+        foreach ([['overrides' => 'bad'], ['overrides' => ['path' => '/catalog']], ['hreflang' => 'bad'], ['hreflang' => ['hy' => 'ru']], ['overrides' => [['path' => '/catalog'], ['path' => '/catalog']]]] as $data) {
+            $this->actingAs($admin)->putJson('/api/v1/admin/content/seo', ['data' => $data, 'expectedVersion' => 1])
+                ->assertStatus(422)->assertJsonPath('code', 'CONTENT_INVALID');
+        }
+        $this->assertSame(1, ContentRecord::query()->where('key', 'seo')->firstOrFail()->version);
+        $this->actingAs($admin)->putJson('/api/v1/admin/content/seo', [
+            'data' => ['titleTemplate' => '', 'overrides' => [['path' => '/'], ['path' => '/category/drills'], ['path' => '/brand/bosch'], ['path' => '/page/about']], 'hreflang' => ['hy' => '', 'ru' => 'ru-RU']],
+            'expectedVersion' => 1,
+        ])->assertOk()->assertJsonPath('version', 2);
+    }
+
+    public function test_banner_validation_and_public_projection_preserve_all_placements_priority_and_windows(): void
+    {
+        $admin = $this->admin();
+        $this->seedRecord('banners', 'banners', ['items' => []]);
+        foreach ([['items' => 'bad'], ['items' => [['placement' => 'unknown']]], ['items' => [['placement' => 'home', 'startsAt' => '2026-01-02T00:00:00Z', 'endsAt' => '2026-01-01T00:00:00Z']]]] as $data) {
+            $this->actingAs($admin)->putJson('/api/v1/admin/content/banners', ['data' => $data])
+                ->assertStatus(422)->assertJsonPath('code', 'CONTENT_INVALID');
+        }
+        $items = [];
+        foreach (['home', 'catalog', 'category', 'cart', 'checkout'] as $priority => $placement) {
+            $items[] = ['id' => $placement, 'placement' => $placement, 'enabled' => true, 'priority' => $priority, 'title' => ['hy' => $placement, 'ru' => $placement]];
+        }
+        $items[] = ['id' => 'disabled', 'placement' => 'catalog', 'enabled' => false, 'priority' => 99];
+        $items[] = ['id' => 'future', 'placement' => 'catalog', 'enabled' => true, 'startsAt' => now()->addDay()->toIso8601String()];
+        $items[] = ['id' => 'expired', 'placement' => 'catalog', 'enabled' => true, 'endsAt' => now()->subDay()->toIso8601String()];
+        $this->actingAs($admin)->putJson('/api/v1/admin/content/banners', ['data' => ['items' => $items], 'expectedVersion' => 1])
+            ->assertOk()->assertJsonPath('version', 2);
+        $this->assertSame([], $this->getJson('/api/v1/site/content')->assertOk()->json('banners'));
+        $this->actingAs($admin)->postJson('/api/v1/admin/content/banners/publish', ['expectedVersion' => 2])->assertOk();
+        $this->assertSame(['checkout', 'cart', 'category', 'catalog', 'home'], array_column($this->getJson('/api/v1/site/content')->assertOk()->json('banners'), 'id'));
+    }
+
+    public function test_legacy_banner_without_placement_can_be_saved_without_rewriting_it(): void
+    {
+        $admin = $this->admin();
+        $data = ['items' => [['id' => 'legacy', 'enabled' => true, 'title' => ['hy' => 'Legacy', 'ru' => 'Legacy']]]];
+        $this->seedRecord('banners', 'banners', $data, 'published');
+        $this->actingAs($admin)->putJson('/api/v1/admin/content/banners', ['data' => $data, 'expectedVersion' => 1])
+            ->assertOk()->assertJsonPath('data', $data);
+        $this->assertArrayNotHasKey('placement', ContentRecord::query()->where('key', 'banners')->firstOrFail()->data['items'][0]);
+    }
+
+    public function test_hidden_adopted_benefits_never_restore_inline_home_copy_or_leak_draft_copy(): void
+    {
+        $admin = $this->admin();
+        $home = $this->seedRecord('home', 'home', ['blocks' => [['id' => 'legacy', 'kind' => 'benefits', 'items' => [['title' => ['hy' => 'Inline', 'ru' => 'Inline']]]]]], 'published');
+        $this->seedRecord('benefits', 'benefits', ['contentSource' => 'standalone', 'items' => [['title' => ['hy' => 'Private copy', 'ru' => 'Private copy']]]], 'published');
+        $this->actingAs($admin)->postJson('/api/v1/admin/content/benefits/unpublish', ['expectedVersion' => 1])->assertOk();
+        $public = $this->getJson('/api/v1/site/content')->assertOk();
+        $public->assertJsonPath('benefits', ['items' => [], 'contentSource' => 'standalone']);
+        $this->assertStringNotContainsString('Private copy', $public->getContent());
+        $this->assertSame($home->data, $home->fresh()->data);
+        $this->actingAs($admin)->postJson('/api/v1/admin/content/benefits/schedule', [
+            'publishAt' => now()->addDay()->toIso8601String(), 'expectedVersion' => 2,
+        ])->assertOk();
+        $this->getJson('/api/v1/site/content')->assertOk()->assertJsonPath('benefits.items', [])->assertJsonPath('benefits.contentSource', 'standalone');
+    }
+
+    public function test_item_schedule_boundary_refreshes_cached_public_content_without_a_write(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $start = now()->addMilliseconds(500);
+        $end = now()->addMilliseconds(1500);
+        $this->seedRecord('banners', 'banners', ['items' => [[
+            'id' => 'scheduled', 'placement' => 'cart', 'enabled' => true,
+            'startsAt' => $start->toISOString(), 'endsAt' => $end->toISOString(),
+        ]]], 'published');
+        $this->seedRecord('announcement', 'announcement', [
+            'enabled' => true, 'text' => ['hy' => 'Notice', 'ru' => 'Notice'],
+            'startsAt' => $start->toISOString(), 'endsAt' => $end->toISOString(),
+        ], 'published');
+        $this->seedRecord('hero-slides', 'heroSlides', ['enabled' => true, 'slides' => [[
+            'id' => 'private-future', 'enabled' => true, 'startsAt' => now()->addMilliseconds(100)->toISOString(),
+        ]]], 'draft');
+        $first = $this->getJson('/api/v1/site/content')->assertOk();
+        $first->assertJsonPath('banners', [])->assertJsonPath('announcement', null);
+        $this->assertSame($start->getTimestampMs(), $first->json('nextScheduleChangeAt'));
+        $this->travelTo($start->copy()->addMilliseconds(1));
+        $live = $this->getJson('/api/v1/site/content')->assertOk();
+        $live->assertJsonPath('banners.0.id', 'scheduled')->assertJsonPath('announcement.enabled', true);
+        $this->assertSame($end->getTimestampMs(), $live->json('nextScheduleChangeAt'));
+        $this->travelTo($end->copy()->addMilliseconds(1));
+        $this->getJson('/api/v1/site/content')->assertOk()->assertJsonPath('banners', [])->assertJsonPath('announcement', null);
+        $this->travelBack();
+    }
+
+    public function test_source_adoption_and_explicit_empty_values_round_trip_without_modifying_other_records(): void
+    {
+        $admin = $this->admin();
+        $home = $this->seedRecord('home', 'home', ['blocks' => [['id' => 'legacy', 'kind' => 'darkCta', 'title' => ['hy' => 'Legacy', 'ru' => 'Legacy']]]], 'published');
+        $this->seedRecord('site-info', 'siteInfo', ['brandName' => ['hy' => 'Published', 'ru' => 'Published']], 'published');
+        $data = ['brandNameSource' => 'cms', 'taglineSource' => 'cms', 'brandName' => ['hy' => '', 'ru' => ''], 'tagline' => ['hy' => '', 'ru' => ''], 'logoMediaId' => '', 'faviconMediaId' => ''];
+        $this->actingAs($admin)->putJson('/api/v1/admin/content/site-info', ['data' => $data, 'expectedVersion' => 1])->assertOk();
+        $public = $this->getJson('/api/v1/site/content')->assertOk()->json('siteInfo');
+        $this->assertSame('', $public['brandName']['hy']);
+        $this->assertSame('', $public['logoMediaId']);
+        $this->assertSame('cms', $public['taglineSource']);
+        $this->seedRecord('cta', 'cta', ['enabled' => true, 'contentSource' => 'standalone', 'title' => ['hy' => '', 'ru' => ''], 'text' => ['hy' => '', 'ru' => ''], 'button' => ['label' => ['hy' => '', 'ru' => ''], 'url' => '']], 'published');
+        $this->assertSame($home->data, $home->fresh()->data);
+        $this->assertSame(1, $home->fresh()->version);
+        app(SiteContentCache::class)->forgetPublic();
+        $this->getJson('/api/v1/site/content')->assertOk()->assertJsonPath('cta.contentSource', 'standalone')->assertJsonPath('cta.button.url', '');
+    }
+
+    public function test_daily_offer_scheduled_empty_fields_do_not_resurrect_base_content(): void
+    {
+        $this->seedRecord('daily-offer', 'dailyOffer', [
+            'enabled' => true, 'mode' => 'auto', 'productId' => 'legacy-product', 'imageMediaId' => 'legacy-art', 'imageUrl' => '/legacy.webp',
+            'heading' => ['hy' => 'Legacy', 'ru' => 'Legacy'], 'note' => ['hy' => 'Legacy', 'ru' => 'Legacy'],
+            'scheduled' => [['id' => 'empty', 'enabled' => true, 'priority' => 1, 'productId' => '', 'imageMediaId' => '', 'imageUrl' => '', 'heading' => ['hy' => '', 'ru' => '']]],
+        ], 'published');
+        $offer = $this->getJson('/api/v1/site/content')->assertOk()->json('dailyOffer');
+        $this->assertSame('', $offer['productId']);
+        $this->assertSame('', $offer['imageMediaId']);
+        $this->assertSame('', $offer['imageUrl']);
+        $this->assertSame(['hy' => '', 'ru' => ''], $offer['heading']);
+        $this->assertSame(['hy' => 'Legacy', 'ru' => 'Legacy'], $offer['note']);
     }
 
     public function test_public_aggregate_excludes_drafts_and_private_media(): void

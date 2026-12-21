@@ -81,7 +81,7 @@ final class AdminPromotionController extends Controller
     {
         $this->authorize('view', $promotion);
 
-        $promotion->load(['translations', 'targets', 'conditions', 'benefits']);
+        $promotion->loadRuleSet();
 
         return response()->json(['promotion' => PromotionResource::make($promotion)->resolve($request)]);
     }
@@ -95,7 +95,7 @@ final class AdminPromotionController extends Controller
         $result = $this->upsert->handle($actor, $request->payload());
 
         return response()->json([
-            'promotion' => PromotionResource::make($result['promotion'])->resolve($request),
+            'promotion' => $this->resource($result['promotion'], $request),
             'created' => (bool) $result['created'],
         ], 201);
     }
@@ -109,7 +109,7 @@ final class AdminPromotionController extends Controller
         $result = $this->upsert->handle($actor, $request->payload(), $promotion);
 
         return response()->json([
-            'promotion' => PromotionResource::make($result['promotion'])->resolve($request),
+            'promotion' => $this->resource($result['promotion'], $request),
             'created' => (bool) $result['created'],
         ]);
     }
@@ -128,7 +128,7 @@ final class AdminPromotionController extends Controller
             $request->input('expectedVersion'),
         );
 
-        return response()->json(['promotion' => PromotionResource::make($updated)->resolve($request)]);
+        return response()->json(['promotion' => $this->resource($updated, $request)]);
     }
 
     public function destroy(Request $request, Promotion $promotion): JsonResponse
@@ -140,5 +140,16 @@ final class AdminPromotionController extends Controller
         $this->delete->handle($actor, $promotion, $request->input('expectedVersion'));
 
         return response()->json(['deleted' => true]);
+    }
+
+    /**
+     * A write must answer with the rules it actually stored (BUG-017): the Discounts
+     * worklist, the campaign editor and the promo-rule screen all read `targets` and
+     * `benefits` back out of this projection, and PromotionResource can only render
+     * relations that are already loaded.
+     */
+    private function resource(Promotion $promotion, Request $request): array
+    {
+        return PromotionResource::make($promotion->loadRuleSet())->resolve($request);
     }
 }

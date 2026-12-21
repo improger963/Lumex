@@ -1041,8 +1041,17 @@ function assertNoRefusals(
  * duplicate logic the backend already owns, so they are refused loudly rather
  * than approximated. Commercial availability/delivery settings live on the
  * product endpoint and are written through the same audited sparse PATCH.
+ *
+ * `discount` is deliberately not on `ProductBulkPatch` any more, so the list is
+ * checked against the untyped shape: a caller that still sends one gets a refusal
+ * instead of a silently empty write body (BUG-017).
  */
-const FOREIGN_PATCH_FIELDS: Array<keyof ProductBulkPatch> = ['stock', 'discount'];
+const FOREIGN_PATCH_FIELDS = ['stock', 'discount'] as const;
+
+function foreignPatchFields(patch: ProductBulkPatch): string[] {
+  const raw = patch as Record<string, unknown>;
+  return FOREIGN_PATCH_FIELDS.filter((key) => raw[key] !== undefined);
+}
 
 function resolveStatus(patch: ProductBulkPatch, before: AdminProduct): 'draft' | 'published' | 'archived' | null {
   if (patch.archived === true) return 'archived';
@@ -1058,6 +1067,18 @@ async function applyBulkPatch(
   patch: ProductBulkPatch,
   expectedVersion?: number,
 ): Promise<AdminProduct> {
+  // Guarded here as well as in adminPatchProducts: the staged-operation engine reaches
+  // this function directly, and a dropped field must surface as a per-row refusal
+  // rather than a 200 with an empty body (BUG-017).
+  const foreign = foreignPatchFields(patch);
+  if (foreign.length > 0) {
+    throw new ApiError(
+      501,
+      'NOT_IMPLEMENTED',
+      `Bulk changes to ${foreign.join(', ')} are owned by the inventory, promotion and delivery engines`,
+    );
+  }
+
   const body: ProductPatchBody = {};
   if (typeof patch.price === 'number') body.price = patch.price;
   if (patch.categoryId !== undefined) body.categoryId = toId(patch.categoryId) ?? null;
@@ -1095,7 +1116,7 @@ async function applyBulkPatch(
 
 /** Bulk patch across many products, applied one audited write at a time. */
 export async function adminPatchProducts(ids: string[], patch: ProductBulkPatch): Promise<AdminProduct[]> {
-  const foreign = FOREIGN_PATCH_FIELDS.filter((key) => patch[key] !== undefined);
+  const foreign = foreignPatchFields(patch);
   if (foreign.length > 0) {
     throw new ApiError(
       501,

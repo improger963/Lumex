@@ -88,6 +88,21 @@ class Promotion extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Hydrate the rule set that was just written.
+     *
+     * PromotionResource renders `targets` / `conditions` / `benefits` only when the
+     * relations are already loaded (Model::shouldBeStrict() forbids lazy loads), so a
+     * write response that skips this hands the operator `null` rule rows back for a
+     * campaign that really was saved — the client then cannot confirm the persisted
+     * discount at all (BUG-017). `setTranslations()` unsets the translation relation
+     * to observe its own write, so it has to be (re)loaded here too.
+     */
+    public function loadRuleSet(): static
+    {
+        return $this->load(['translations', 'targets', 'conditions', 'benefits']);
+    }
+
     /** Lifecycle state including the effective window (§17). */
     public function effectiveStatus(?\DateTimeInterface $at = null): PromotionStatus
     {

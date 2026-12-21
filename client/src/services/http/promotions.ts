@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import { request, requestAllPages } from './client';
 import { toAdminProduct } from './catalog';
+import { ApiError } from '../types';
 import {
   createCoupon,
   createPromotion,
@@ -100,6 +101,32 @@ function ruleFromPromotion(promo: BackendPromotion): PromoRule | null {
 }
 
 /**
+ * Stored discount terms → the promotion fields that persist them.
+ *
+ * One mapping for both write shapes (category/brand rules and product campaigns) so
+ * a benefit or lifecycle flag can never mean two things. `status` carries operator
+ * intent only — window arithmetic stays on the server (§17). An archived campaign
+ * is deliberately still mapped here: the server refuses to archive through a field
+ * edit (ALREADY_ARCHIVED), and that refusal must surface rather than be pre-empted.
+ */
+function applyDiscountTerms(body: PromotionPayload, discount: ProductDiscount): void {
+  body.status = discount.archived
+    ? 'archived'
+    : discount.draft
+      ? 'draft'
+      : discount.active
+        ? 'active'
+        : 'paused';
+  body.benefits =
+    discount.type === 'percent'
+      ? [{ type: 'percent', percent: Number(discount.value) }]
+      : [{ type: 'fixed', amount: Number(discount.value) }];
+  if (discount.name) body.title = discount.name;
+  body.startsAt = discount.startsAt ?? null;
+  body.endsAt = discount.endsAt ?? null;
+}
+
+/**
  * Client rule → the promotion payload the server persists.
  *
  * Keys the caller did not send are omitted, never defaulted: the row toggle on the
@@ -114,23 +141,7 @@ function toPromotionPayload(payload: Partial<PromoRulePayload>): PromotionPayloa
     body.targets = [{ type: payload.targetType, id: payload.targetId }];
   }
 
-  const discount = payload.discount;
-  if (discount) {
-    body.status = discount.archived
-      ? 'archived'
-      : discount.draft
-        ? 'draft'
-        : discount.active
-          ? 'active'
-          : 'paused';
-    body.benefits =
-      discount.type === 'percent'
-        ? [{ type: 'percent', percent: Number(discount.value) }]
-        : [{ type: 'fixed', amount: Number(discount.value) }];
-    if (discount.name) body.title = discount.name;
-    body.startsAt = discount.startsAt ?? null;
-    body.endsAt = discount.endsAt ?? null;
-  }
+  if (payload.discount) applyDiscountTerms(body, payload.discount);
 
   if (payload.expectedVersion !== undefined) {
     body.expectedVersion = Number(payload.expectedVersion);
@@ -174,6 +185,123 @@ export function deletePromoRule(id: string): Promise<void> {
  */
 export function setPromoRuleActive(id: string, active: boolean): Promise<void> {
   return transitionPromotion(id, active ? 'activate' : 'pause').then(() => undefined);
+}
+
+/* ---------------------------- product campaigns --------------------------- */
+
+export type ProductCampaignInput = {
+  /** Products the campaign covers — one promotion carries every member. */
+  productIds: string[];
+  discount: ProductDiscount;
+  /** Server promotion to patch; absent means a new campaign is created. */
+  campaignId?: string;
+  /** Promotion version (not the product version) for optimistic concurrency. */
+  expectedVersion?: number;
+};
+
+export type ProductCampaignSaveResult = {
+  campaignId: string;
+  created: boolean;
+  /** Stored status, exactly as the server recorded it. */
+  status: string;
+  /** Window-derived state the caller reports to the operator (§17). */
+  effectiveStatus: string;
+  /** Products the saved campaign really targets. */
+  productIds: string[];
+  /** Benefit the server stored, so the caller never echoes its own input. */
+  benefit: { type: string; value: number } | null;
+};
+
+/**
+ * Project the campaign the server just answered with.
+ *
+ * Everything the caller reports to the operator comes out of this row: the stored
+ * status, the window-derived state (§17), the members that are really targeted and the
+ * benefit that is really stored. `requested` is only a fallback for a response whose
+ * relations were not rendered, so a missing read can never turn into an invented price.
+ */
+function campaignResult(
+  saved: BackendPromotion,
+  created: boolean,
+  requested: string[],
+): ProductCampaignSaveResult {
+  const targeted = (saved.targets ?? [])
+    .filter((t) => !t.exclude && t.type === 'product' && t.id != null)
+    .map((t) => String(t.id));
+  const line = (saved.benefits ?? []).find((b) => b.type === 'percent' || b.type === 'fixed');
+
+  return {
+    campaignId: saved.id,
+    created,
+    status: saved.status ?? 'draft',
+    effectiveStatus: saved.effectiveStatus ?? saved.status ?? 'draft',
+    productIds: targeted.length > 0 ? targeted : requested,
+    benefit: line
+      ? {
+          type: line.type,
+          value: line.type === 'percent' ? Number(line.percent ?? 0) : Number(line.amount ?? 0),
+        }
+      : null,
+  };
+}
+
+/**
+ * Save a product-level campaign through the promotion engine.
+ *
+ * A product discount IS a promotion whose non-exclusion targets include that product
+ * (see AdminProductDiscountController) — there is no `products.discount` column, and
+ * the catalog write path has no seam for one, so sending `discount` on a product patch
+ * used to be accepted and silently dropped: the editor reported success while nothing
+ * was stored (BUG-017). This is the only product-discount writer.
+ *
+ * `UpsertPromotion` replaces the whole rule set, so `targets` and `benefits` are always
+ * sent together; the response is read back from the server's own projection rather than
+ * from the input, so the caller can state what actually exists.
+ */
+export async function saveProductCampaign(
+  input: ProductCampaignInput,
+): Promise<ProductCampaignSaveResult> {
+  const productIds = Array.from(new Set(input.productIds.filter(Boolean)));
+
+  if (productIds.length === 0) {
+    // An empty target list would delete every target from an existing campaign.
+    throw new ApiError(422, 'TARGET_REQUIRED', 'A product campaign needs at least one product');
+  }
+
+  const body: PromotionPayload = {
+    targets: productIds.map((id) => ({ type: 'product', id })),
+  };
+  applyDiscountTerms(body, input.discount);
+
+  if (typeof input.expectedVersion === 'number') {
+    body.expectedVersion = input.expectedVersion;
+  }
+
+  const res = input.campaignId
+    ? await updatePromotion(input.campaignId, body)
+    : await createPromotion(body);
+
+  return campaignResult(res.promotion, Boolean(res.created), productIds);
+}
+
+/** Lifecycle verbs the server state machine accepts (§17). */
+export type CampaignTransition = 'schedule' | 'activate' | 'pause' | 'archive';
+
+/**
+ * Move a campaign through `TransitionPromotion` instead of rewriting its rule set.
+ *
+ * The state machine validates the prerequisites of each verb (a campaign with no
+ * window cannot be activated) and writes the lifecycle audit row; a status carried on
+ * a field edit skips both, so lifecycle intents belong here (BUG-017).
+ */
+export async function transitionProductCampaign(
+  campaignId: string,
+  action: CampaignTransition,
+  expectedVersion?: number,
+): Promise<ProductCampaignSaveResult> {
+  const res = await transitionPromotion(campaignId, action, expectedVersion);
+
+  return campaignResult(res.promotion, false, []);
 }
 
 /* --------------------------------- coupons -------------------------------- */
@@ -344,9 +472,13 @@ export function fetchProductDiscounts(
  * Per-row outcome of a bulk lifecycle call. `ids` are product ids; the server resolves
  * each to the campaign the worklist is showing and refuses a row it cannot move,
  * reporting the machine reason instead of aborting the batch.
+ *
+ * The engine answers with the projected rows it re-read after the write, so the caller
+ * can state how many discounts actually changed instead of assuming every selection
+ * moved (BUG-017).
  */
 export type BulkDiscountResult = {
-  updated: number;
+  updated: string[];
   failed: Array<{ id: string; reason: string }>;
 };
 
@@ -360,10 +492,16 @@ function bulkDiscount(
   action: 'activate' | 'deactivate' | 'remove',
   ids: string[],
 ): Promise<BulkDiscountResult> {
-  return request<BulkDiscountResult>('/admin/pricing/product-discounts/bulk', {
+  return request<{
+    updated: Array<{ id?: string | number }>;
+    failed: Array<{ id: string; reason: string }>;
+  }>('/admin/pricing/product-discounts/bulk', {
     method: 'POST',
     body: { ids: ids.map(Number), action },
-  });
+  }).then((res) => ({
+    updated: (res.updated ?? []).map((row) => String(row.id ?? '')),
+    failed: res.failed ?? [],
+  }));
 }
 
 export function bulkSetDiscountsActive(ids: string[], active: boolean): Promise<BulkDiscountResult> {

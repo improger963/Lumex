@@ -270,6 +270,13 @@ export function PromotionEditor({
       );
       return false;
     }
+    // The engine stores a campaign label per locale and refuses an untranslated
+    // campaign on create (CONTENT_REQUIRED), so the form requires the same thing
+    // instead of letting the save fail with a generic error (BUG-017).
+    if (!record && !nameHy.trim()) {
+      setErrorKey('admin.promotions.editor.errors.nameRequired');
+      return false;
+    }
     const startsAt = fromYerevanInputValue(startInput);
     const endsAt = fromYerevanInputValue(endInput);
     if (!terms) {
@@ -308,9 +315,7 @@ export function PromotionEditor({
     const startsAt = fromYerevanInputValue(startInput);
     const endsAt = fromYerevanInputValue(endInput);
     const campaignId =
-      record?.kind === 'product' && record.id.startsWith('promo-')
-        ? record.id
-        : `promo-${Date.now()}`;
+      record?.kind === 'product' ? record.id : `promo-${Date.now()}`;
     return {
       type: terms?.type ?? 'percent',
       value,
@@ -353,28 +358,45 @@ export function PromotionEditor({
     };
 
     try {
+      const discount = buildDiscount(mode, terms.value);
+
       if (kind === 'product') {
         // A campaign stores the same terms on every member product. The fixed
         // amount is identical, so every product is validated against its base.
-        const discount = buildDiscount(mode, terms.value);
-        await saveProductMutation.mutateAsync({
-          members: memberProducts.map((product) => ({
-            id: product.id,
-            version: product.version,
-          })),
+        const saved = await saveProductMutation.mutateAsync({
+          productIds: memberProducts.map((product) => product.id),
           discount,
+          ...(record?.kind === 'product'
+            ? {
+                campaign: {
+                  id: record.id,
+                  ...(typeof record.version === 'number' ? { version: record.version } : {}),
+                },
+              }
+            : {}),
         });
+
+        // Worded from what the engine reports back, not from what was typed: the
+        // server decides whether the window already opened (§17), and the count is
+        // the campaign's own target list after the write.
+        toast.success(
+          saved.status === 'draft'
+            ? t('admin.promotions.toast.draftSaved')
+            : saved.effectiveStatus === 'scheduled'
+              ? t('admin.promotions.toast.scheduled')
+              : t('admin.promotions.toast.savedCount', { count: saved.productIds.length }),
+        );
       } else {
-        const discount = buildDiscount(mode, terms.value);
         await saveRule(discount);
+        toast.success(
+          mode === 'draft'
+            ? t('admin.promotions.toast.draftSaved')
+            : startsAt && new Date(startsAt).getTime() > Date.now()
+              ? t('admin.promotions.toast.scheduled')
+              : t('admin.promotions.toast.saved'),
+        );
       }
-      toast.success(
-        mode === 'draft'
-          ? t('admin.promotions.toast.draftSaved')
-          : startsAt && new Date(startsAt).getTime() > Date.now()
-            ? t('admin.promotions.toast.scheduled')
-            : t('admin.promotions.toast.saved'),
-      );
+
       onOpenChange(false);
       onSaved();
     } catch (error) {

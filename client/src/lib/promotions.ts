@@ -450,3 +450,29 @@ export function promotionRecordName(
   if (record.name && (record.name.hy || record.name.ru)) return record.name;
   return fallback;
 }
+
+export type BulkDiscountOutcome = {
+  /** Everything the operator selected actually moved. */
+  kind: 'applied' | 'partial' | 'noop';
+  changed: number;
+  refused: number;
+};
+
+/**
+ * Classifies a bulk lifecycle reply so the screen reports the saved result.
+ *
+ * The engine answers with the rows it re-read after the write plus a machine reason
+ * per refused row, so "success" can only mean "these rows actually changed". Treating
+ * the call itself as success let a fully refused batch toast as if it had applied
+ * (BUG-017).
+ */
+export function describeBulkDiscountOutcome(result: {
+  updated: readonly unknown[];
+  failed: readonly unknown[];
+}): BulkDiscountOutcome {
+  const changed = result.updated.length;
+  const refused = result.failed.length;
+  if (changed === 0) return { kind: 'noop', changed, refused };
+  if (refused > 0) return { kind: 'partial', changed, refused };
+  return { kind: 'applied', changed, refused };
+}

@@ -58,7 +58,7 @@ final class AdminDailyOfferController extends Controller
     {
         $this->authorize('view', $dailyOffer);
 
-        $dailyOffer->load(['translations', 'targets', 'conditions', 'benefits']);
+        $dailyOffer->loadRuleSet();
 
         return response()->json(['dailyOffer' => PromotionResource::make($dailyOffer)->resolve($request)]);
     }
@@ -72,7 +72,7 @@ final class AdminDailyOfferController extends Controller
         $result = $this->upsert->handle($actor, $request->payload());
 
         return response()->json([
-            'dailyOffer' => PromotionResource::make($result['promotion'])->resolve($request),
+            'dailyOffer' => PromotionResource::make($result['promotion']->loadRuleSet())->resolve($request),
             'created' => (bool) $result['created'],
         ], 201);
     }
@@ -86,7 +86,7 @@ final class AdminDailyOfferController extends Controller
         $result = $this->upsert->handle($actor, $request->payload(), $dailyOffer);
 
         return response()->json([
-            'dailyOffer' => PromotionResource::make($result['promotion'])->resolve($request),
+            'dailyOffer' => PromotionResource::make($result['promotion']->loadRuleSet())->resolve($request),
             'created' => (bool) $result['created'],
         ]);
     }
@@ -104,7 +104,7 @@ final class AdminDailyOfferController extends Controller
             $request->input('expectedVersion'),
         );
 
-        return response()->json(['dailyOffer' => PromotionResource::make($updated)->resolve($request)]);
+        return response()->json(['dailyOffer' => PromotionResource::make($updated->loadRuleSet())->resolve($request)]);
     }
 
     public function destroy(Request $request, Promotion $dailyOffer): JsonResponse

@@ -1847,6 +1847,7 @@ export const resources = {
             'Գտեք ապրանքը և սեղմեք՝ զեղչի կարգավորումները բացելու համար',
           activatedToast: 'Զեղչը ակտիվացվեց',
           deactivatedToast: 'Զեղչը անջատվեց',
+          partialToast: '{{changed}} թարմացվեց, {{refused}} Ձախողված',
           confirmDeleteTitle: 'Ջնջե՞լ զեղչը',
           confirmDeleteDesc:
             'Ընտրված {{count}} ապրանքի զեղչը կհեռացվի, և գինը կվերադառնա հիմնական գնին։',
@@ -1959,6 +1960,7 @@ export const resources = {
             draftSaved: 'Սևագիրը պահպանվեց',
             scheduled: 'Ակցիան պլանավորված է',
             saved: 'Ակցիան պահպանվեց',
+            savedCount: 'Ակցիան պահպանվեց {{count}} ապրանքի համար',
             paused: 'Ակցիան դադարեցվեց',
             resumed: 'Ակցիան վերսկսվեց',
             finished: 'Ակցիան ավարտվեց',
@@ -2038,6 +2040,7 @@ export const resources = {
             errors: {
               noProducts: 'Ընտրեք առնվազն մեկ ապրանք',
               noTarget: 'Ընտրեք կատեգորիա կամ ապրանքանիշ',
+              nameRequired: 'Ակցիայի անունը պարտադիր է',
               invalidValue: 'Նշեք վավեր զեղչ',
               invalidFixed: 'Զեղչի գումարը չի կարող գերազանցել ապրանքի գինը',
               endBeforeStart: 'Ավարտը պետք է լինի սկզբից հետո',
@@ -6202,6 +6205,7 @@ export const resources = {
             'Найдите товар и нажмите на него, чтобы перейти к настройке скидки',
           activatedToast: 'Скидка активирована',
           deactivatedToast: 'Скидка отключена',
+          partialToast: 'Изменено {{changed}}, отклонено {{refused}}',
           confirmDeleteTitle: 'Удалить скидку?',
           confirmDeleteDesc:
             'Скидка будет удалена у {{count}} выбранных товаров, а цена вернётся к исходной.',
@@ -6314,6 +6318,7 @@ export const resources = {
             draftSaved: 'Черновик сохранён',
             scheduled: 'Акция запланирована',
             saved: 'Акция сохранена',
+            savedCount: 'Акция сохранена для {{count}} товаров',
             paused: 'Акция приостановлена',
             resumed: 'Акция возобновлена',
             finished: 'Акция завершена',
@@ -6393,6 +6398,7 @@ export const resources = {
             errors: {
               noProducts: 'Выберите хотя бы один товар',
               noTarget: 'Выберите категорию или бренд',
+              nameRequired: 'Укажите название акции',
               invalidValue: 'Укажите корректную скидку',
               invalidFixed: 'Сумма скидки не может превышать цену товара',
               endBeforeStart: 'Окончание должно быть позже начала',

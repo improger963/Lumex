@@ -16,6 +16,8 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
+import { describeBulkDiscountOutcome } from '../../lib/promotions';
+import type { BulkDiscountResult } from '../../services/http/promotions';
 import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { cn, formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -168,17 +170,39 @@ export function DiscountsPage() {
     [items, selectedIds],
   );
 
+  /**
+   * Reports the engine's per-row outcome instead of the intent.
+   *
+   * `product-discounts/bulk` answers with the rows it re-read plus a machine reason for
+   * every refusal (a campaign without a window cannot be activated, a product may have
+   * lost its discount in the meantime), so a batch that moved nothing can no longer
+   * toast as if the whole selection did (BUG-017).
+   */
+  const reportBulk = (result: BulkDiscountResult, active: boolean) => {
+    const outcome = describeBulkDiscountOutcome(result);
+    if (outcome.kind === 'applied') {
+      toast.success(
+        t(active ? 'admin.discounts.activatedToast' : 'admin.discounts.deactivatedToast'),
+      );
+      return;
+    }
+    toast.warning(
+      t('admin.discounts.partialToast', {
+        changed: outcome.changed,
+        refused: outcome.refused,
+      }),
+    );
+  };
+
   const handleToggleSingle = async (product: AdminProduct) => {
     const nextActive = !(product.discount?.active ?? false);
     try {
-      await bulkToggleMutation.mutateAsync({
-        ids: [product.id],
-        active: nextActive,
-      });
-      toast.success(
-        nextActive
-          ? t('admin.discounts.activatedToast')
-          : t('admin.discounts.deactivatedToast'),
+      reportBulk(
+        await bulkToggleMutation.mutateAsync({
+          ids: [product.id],
+          active: nextActive,
+        }),
+        nextActive,
       );
     } catch {
       toast.error(t('common.error'));
@@ -188,12 +212,7 @@ export function DiscountsPage() {
   const handleBulkToggle = async (active: boolean) => {
     if (selectedIds.length === 0) return;
     try {
-      await bulkToggleMutation.mutateAsync({ ids: selectedIds, active });
-      toast.success(
-        active
-          ? t('admin.discounts.activatedToast')
-          : t('admin.discounts.deactivatedToast'),
-      );
+      reportBulk(await bulkToggleMutation.mutateAsync({ ids: selectedIds, active }), active);
       setRowSelection({});
     } catch {
       toast.error(t('common.error'));
@@ -203,8 +222,19 @@ export function DiscountsPage() {
   const handleConfirmDelete = async () => {
     if (!deleteTargets || deleteTargets.length === 0) return;
     try {
-      await bulkDeleteMutation.mutateAsync(deleteTargets.map((p) => p.id));
-      toast.success(t('toast.discountDeleted'));
+      const outcome = describeBulkDiscountOutcome(
+        await bulkDeleteMutation.mutateAsync(deleteTargets.map((p) => p.id)),
+      );
+      if (outcome.kind === 'applied') {
+        toast.success(t('toast.discountDeleted'));
+      } else {
+        toast.warning(
+          t('admin.discounts.partialToast', {
+            changed: outcome.changed,
+            refused: outcome.refused,
+          }),
+        );
+      }
       setDeleteTargets(null);
       setRowSelection({});
     } catch {

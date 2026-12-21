@@ -84,7 +84,10 @@ function toDisplayDiscount(promo: BackendPromotion): ProductDiscount {
     active: effective === 'active',
     draft: effective === 'draft',
     archived: effective === 'archived',
-    campaignId: promo.reference ?? promo.id,
+    // The promotion's own id, so every screen keys a campaign the same way: the
+    // Discounts worklist reports `campaignId` as the promotion id too, and a patch
+    // has to address the row the engine can find (BUG-017). `reference` is a label.
+    campaignId: promo.id,
   };
 }
 

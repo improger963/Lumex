@@ -222,6 +222,195 @@ final class DiscountContractTest extends TestCase
         $this->assertNotNull($admin->id);
     }
 
+    /**
+     * BUG-017: the campaign editor writes a discount and then reports what the engine
+     * stored, reading `targets` / `benefits` back out of the same response. A write
+     * used to answer with `null` rule rows (PromotionResource only renders loaded
+     * relations), so the operator got no confirmation of the campaign that was saved.
+     */
+    public function test_promotion_writes_answer_with_the_rule_set_they_stored(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Writeback');
+        $first = $this->publishProduct($admin, $category, 'LX-DISC-W1', 1000);
+        $second = $this->publishProduct($admin, $category, 'LX-DISC-W2', 2000);
+
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/pricing/promotions', [
+            'status' => 'active',
+            'title' => ['hy' => 'Winter', 'ru' => 'Зимняя'],
+            'targets' => [
+                ['type' => 'product', 'id' => $first],
+                ['type' => 'product', 'id' => $second],
+            ],
+            'benefits' => [['type' => 'percent', 'percent' => 20]],
+        ])->assertCreated();
+
+        $promotionId = (int) $created->json('promotion.id');
+
+        $created->assertJsonPath('created', true)
+            ->assertJsonPath('promotion.status', 'active')
+            ->assertJsonPath('promotion.effectiveStatus', 'active')
+            ->assertJsonPath('promotion.targets.0.type', 'product')
+            ->assertJsonPath('promotion.targets.0.id', (string) $first)
+            ->assertJsonPath('promotion.targets.0.exclude', false)
+            ->assertJsonPath('promotion.targets.1.id', (string) $second)
+            ->assertJsonPath('promotion.benefits.0.type', 'percent')
+            ->assertJsonPath('promotion.benefits.0.percent', 20);
+
+        // A patch answers with the terms it just replaced, not the previous ones.
+        $this->actingAs($admin)->patchJson("/api/v1/admin/pricing/promotions/{$promotionId}", [
+            'status' => 'active',
+            'title' => ['hy' => 'Winter', 'ru' => 'Зимняя'],
+            'targets' => [
+                ['type' => 'product', 'id' => $first],
+                ['type' => 'product', 'id' => $second],
+            ],
+            'benefits' => [['type' => 'percent', 'percent' => 35]],
+            'expectedVersion' => (int) $created->json('promotion.version'),
+        ])->assertOk()
+            ->assertJsonPath('created', false)
+            ->assertJsonPath('promotion.benefits.0.percent', 35)
+            ->assertJsonPath('promotion.targets.1.id', (string) $second);
+
+        // A lifecycle move is a write too, and it must keep carrying the rule set.
+        $this->actingAs($admin)->postJson("/api/v1/admin/pricing/promotions/{$promotionId}/transition", [
+            'action' => 'pause',
+        ])->assertOk()
+            ->assertJsonPath('promotion.status', 'paused')
+            ->assertJsonPath('promotion.effectiveStatus', 'paused')
+            ->assertJsonPath('promotion.benefits.0.percent', 35)
+            ->assertJsonPath('promotion.targets.0.id', (string) $first);
+    }
+
+    /**
+     * The whole BUG-017 workflow through the seam the editor uses: one campaign over
+     * two products is stored in MySQL, surfaces on the Discounts worklist addressed by
+     * its promotion id, and moves the authoritative price the storefront reads.
+     */
+    public function test_a_saved_product_campaign_persists_and_reprices_the_storefront(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Campaign');
+        $first = $this->publishProduct($admin, $category, 'LX-DISC-E2E-1', 1000);
+        $second = $this->publishProduct($admin, $category, 'LX-DISC-E2E-2', 1500);
+
+        $response = $this->actingAs($admin)->postJson('/api/v1/admin/pricing/promotions', [
+            'status' => 'active',
+            'title' => ['hy' => '20%', 'ru' => '20%'],
+            'targets' => [
+                ['type' => 'product', 'id' => $first],
+                ['type' => 'product', 'id' => $second],
+            ],
+            'benefits' => [['type' => 'percent', 'percent' => 20]],
+        ])->assertCreated();
+
+        $promotionId = (int) $response->json('promotion.id');
+
+        // Rows exist and target exactly the products the operator picked.
+        $this->assertDatabaseHas('promotions', ['id' => $promotionId, 'status' => 'active', 'is_daily_offer' => false]);
+        $this->assertSame(
+            [$first, $second],
+            Promotion::query()->findOrFail($promotionId)->targets()
+                ->where('is_exclusion', false)->orderBy('id')->pluck('target_id')->all(),
+        );
+        $this->assertDatabaseHas('promotion_benefits', ['promotion_id' => $promotionId, 'type' => 'percent', 'percent' => 20]);
+
+        $worklist = $this->actingAs($admin)->getJson('/api/v1/admin/pricing/product-discounts')->assertOk();
+        $worklist->assertJsonPath('total', 2)
+            ->assertJsonPath('items.0.discount.campaignId', (string) $promotionId)
+            ->assertJsonPath('items.0.discountStatus', 'active')
+            ->assertJsonPath('items.0.originalPrice', 1000)
+            ->assertJsonPath('items.0.price', 800)
+            ->assertJsonPath('items.0.discountPercent', 20)
+            ->assertJsonPath('items.1.originalPrice', 1500)
+            ->assertJsonPath('items.1.price', 1200);
+
+        // Storefront money for both members comes from the same engine resolution.
+        foreach ([[$first, 800], [$second, 1200]] as [$id, $expected]) {
+            $this->getJson('/api/v1/pricing/price?type=product&id='.$id)
+                ->assertOk()
+                ->assertJsonPath('price.basePrice', $id === $first ? 1000 : 1500)
+                ->assertJsonPath('price.effectivePrice', $expected)
+                ->assertJsonPath('price.source', 'product')
+                ->assertJsonPath('price.status', 'active');
+        }
+
+        // Pausing the campaign takes the discount off every member at once.
+        $this->actingAs($admin)->postJson("/api/v1/admin/pricing/promotions/{$promotionId}/transition", [
+            'action' => 'pause',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/pricing/price?type=product&id='.$second)
+            ->assertOk()->assertJsonPath('price.effectivePrice', 1500);
+        $this->actingAs($admin)->getJson('/api/v1/admin/pricing/product-discounts?status=active')
+            ->assertOk()->assertJsonPath('total', 0);
+    }
+
+    /**
+     * A campaign whose window has not opened is stored, listed and reported — it is
+     * simply not reducing a price yet, and the API says so instead of staying silent.
+     */
+    public function test_a_campaign_before_its_window_is_reported_scheduled_and_undiscounted(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Upcoming');
+        $id = $this->publishProduct($admin, $category, 'LX-DISC-SCHED', 1000);
+
+        $this->actingAs($admin)->postJson('/api/v1/admin/pricing/promotions', [
+            'status' => 'active',
+            'title' => ['hy' => 'From Friday', 'ru' => 'С пятницы'],
+            'targets' => [['type' => 'product', 'id' => $id]],
+            'benefits' => [['type' => 'percent', 'percent' => 20]],
+            'startsAt' => now()->addDays(2)->toIso8601String(),
+            'endsAt' => now()->addDays(9)->toIso8601String(),
+        ])->assertCreated()
+            ->assertJsonPath('promotion.status', 'active')
+            ->assertJsonPath('promotion.effectiveStatus', 'scheduled');
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/pricing/product-discounts')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.discountStatus', 'scheduled')
+            ->assertJsonPath('items.0.discount.active', false)
+            ->assertJsonPath('items.0.price', 1000)
+            ->assertJsonPath('items.0.discountPercent', 0);
+
+        $this->getJson('/api/v1/pricing/price?type=product&id='.$id)
+            ->assertOk()
+            ->assertJsonPath('price.effectivePrice', 1000);
+
+        // PromotionEngine::pricable() only loads campaigns whose window has opened, so
+        // an upcoming one leaves no teaser on the card either — it is reported by the
+        // worklist, which is where the operator manages it.
+        $this->assertNull($this->getJson('/api/v1/pricing/price?type=product&id='.$id)->json('price.scheduled'));
+
+        // The worklist can be narrowed to what is live and to what is waiting.
+        $this->actingAs($admin)->getJson('/api/v1/admin/pricing/product-discounts?status=scheduled')
+            ->assertOk()->assertJsonPath('total', 1);
+    }
+
+    /**
+     * The catalog engine owns no discount column, so a product patch is not a discount
+     * write: it must not create or alter a campaign (BUG-017 removed that writer).
+     */
+    public function test_a_product_patch_never_creates_a_discount(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'NotAWriter');
+        $id = $this->publishProduct($admin, $category, 'LX-DISC-NOOP', 1000);
+
+        $this->actingAs($admin)->patchJson("/api/v1/admin/catalog/products/{$id}", [
+            'price' => 1000,
+            'discount' => ['type' => 'percent', 'value' => 50, 'active' => true],
+        ])->assertOk();
+
+        $this->assertSame(0, Promotion::query()->count());
+        $this->getJson('/api/v1/pricing/price?type=product&id='.$id)
+            ->assertOk()->assertJsonPath('price.effectivePrice', 1000);
+        $this->actingAs($admin)->getJson('/api/v1/admin/pricing/product-discounts')
+            ->assertOk()->assertJsonPath('total', 0);
+    }
+
     /* ------------------------------------------------------------------ */
 
     private function createProductPromotion(

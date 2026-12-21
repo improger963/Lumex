@@ -985,7 +985,6 @@ export type ProductPayload = Omit<
   markupPercent?: number;
   price?: number;
   originalPrice?: number;
-  discount?: ProductDiscount;
   variants?: ProductVariant[];
   lowStockThreshold?: number;
   expectedVersion?: number;
@@ -1001,7 +1000,11 @@ export type ProductBulkPatch = {
   brandId?: string;
   active?: boolean;
   archived?: boolean;
-  discount?: ProductDiscount | null;
+  /**
+   * No `discount`: a product discount is a promotion (Backend V5 §12), not a product
+   * column, so it is written through the promotion engine. Leaving it here let the
+   * directory stage a discount that validation silently dropped (BUG-017).
+   */
   stock?: number;
   price?: number;
   markupPercent?: number;

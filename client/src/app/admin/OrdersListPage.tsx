@@ -7,7 +7,7 @@ import type {
   VisibilityState,
 } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Columns3, Download, Eye, FileText, Rows3, Search } from 'lucide-react';
+import { Columns3, Download, FileText, Rows3, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
@@ -38,14 +38,6 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '../../components/ui/sheet';
 import {
   useAdminBulkUpdateOrderStatus,
   useAdminOrders,
@@ -160,7 +152,6 @@ export function OrdersListPage() {
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>('confirmed');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [bulkCancelReason, setBulkCancelReason] = useState('');
-  const [quickViewOrder, setQuickViewOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     const client = getRealtimeClient();
@@ -595,17 +586,6 @@ export function OrdersListPage() {
               variant="ghost"
               size="icon-sm"
               className="[@media(pointer:coarse)]:size-11"
-              onClick={() => setQuickViewOrder(row.original)}
-              aria-label={t('admin.perfection.quickView')}
-              title={t('admin.perfection.quickView')}
-            >
-              <Eye className="size-4 text-lime-700" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="[@media(pointer:coarse)]:size-11"
               onClick={() => navigate(`/admin/orders/${row.original.id}`)}
               aria-label={t('admin.common.view')}
             >
@@ -975,7 +955,7 @@ export function OrdersListPage() {
           density={density}
           sort={parseOrderSort(sortParam)}
           onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
-          onRowClick={(order) => setQuickViewOrder(order)}
+          onRowClick={(order) => navigate(`/admin/orders/${order.id}`)}
           renderSubRow={(order) => (
             <div className="flex flex-wrap items-center justify-between gap-4 text-caption">
               <div className="flex flex-wrap items-center gap-3 text-ink-secondary">
@@ -1013,13 +993,12 @@ export function OrdersListPage() {
                       />
                     )}
                     <div>
-                      <button
-                        type="button"
-                        onClick={() => setQuickViewOrder(order)}
+                      <Link
+                        to={`/admin/orders/${order.id}`}
                         className="inline-flex min-h-11 items-center font-mono text-small font-bold text-lime-700 hover:underline sm:min-h-9"
                       >
                         {order.id}
-                      </button>
+                      </Link>
                       <p className="text-caption text-ink-muted">
                         {formatShortDate(order.createdAt, lang)}
                       </p>
@@ -1198,85 +1177,6 @@ export function OrdersListPage() {
             </label>
           )}
         </ConfirmDialog>
-
-        <Sheet
-          open={Boolean(quickViewOrder)}
-          onOpenChange={(open) => {
-            if (!open) setQuickViewOrder(null);
-          }}
-        >
-          <SheetContent side="right" className="lumex-admin-surface data-[side=right]:sm:max-w-lg">
-            {quickViewOrder && (
-              <>
-                <SheetHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <SheetTitle className="font-mono text-h4">
-                      {quickViewOrder.id}
-                    </SheetTitle>
-                    <StatusBadge status={quickViewOrder.status} />
-                  </div>
-                  <p className="text-caption text-ink-muted">
-                    {formatShortDate(quickViewOrder.createdAt, lang)}
-                  </p>
-                </SheetHeader>
-
-                <SheetBody className="pt-1">
-                <div className="space-y-4 text-small">
-                  <div className="rounded-control border border-border-subtle bg-surface-muted p-3 space-y-1">
-                    <p className="font-semibold text-ink">{quickViewOrder.customer.name}</p>
-                    <p className="font-mono text-caption text-ink-muted">{quickViewOrder.customer.phone}</p>
-                    {quickViewOrder.customer.email && (
-                      <a href={`mailto:${quickViewOrder.customer.email}`} className="inline-flex min-h-11 items-center break-all text-caption text-lime-700 hover:underline">{quickViewOrder.customer.email}</a>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <p className="font-semibold text-ink">{t('admin.orders.detail.itemsTitle')}</p>
-                    <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface p-3">
-                      {quickViewOrder.items.map((it, i) => (
-                        <div key={i} className="flex flex-wrap items-start justify-between gap-2 py-3 text-small">
-                          <span className="min-w-0 flex-1 basis-40 break-words">
-                            {getLocalized(it.name, lang)} x{it.qty}
-                          </span>
-                          <span className="font-sans font-semibold tabular-nums">
-                            {formatAmd(it.price * it.qty)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-between font-bold text-ink border-t border-border-subtle pt-3">
-                    <span>{t('checkout.summary.total')}</span>
-                    <span className="font-sans tabular-nums">{formatAmd(quickViewOrder.total)}</span>
-                  </div>
-
-                  </div>
-                </SheetBody>
-                <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    nativeButton={false}
-                    render={<Link to={`/admin/orders/${quickViewOrder.id}`} />}
-                  >
-                    <span>{t('admin.perfection.fullDetail')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    nativeButton={false}
-                    render={<Link to={`/invoice/${quickViewOrder.id}`} />}
-                  >
-                    <FileText className="size-4" />
-                    <span>{t('adminExtra.printInvoice')}</span>
-                  </Button>
-                </SheetFooter>
-              </>
-            )}
-          </SheetContent>
-        </Sheet>
       </div>
     </AdminPage>
   );

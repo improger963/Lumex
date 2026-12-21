@@ -29,11 +29,17 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiErrorReference } from '../../services/http/client';
 import { AnimatePresence, motion } from 'motion/react';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
 import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
+import {
+  useRemoveProductPromotion,
+  useSaveProductPromotion,
+} from '../../hooks/admin/useAdminPromotions';
+import { describeBulkDiscountOutcome } from '../../lib/promotions';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -301,6 +307,10 @@ export function ProductsListPage() {
   const deleteMutation = useAdminDeleteProduct();
   const restoreMutation = useAdminRestoreProducts();
   const operationMutation = useAdminProductOperation();
+  const saveCampaignMutation = useSaveProductPromotion();
+  const removeDiscountMutation = useRemoveProductPromotion();
+  const bulkDiscountPending =
+    saveCampaignMutation.isPending || removeDiscountMutation.isPending;
   const { mutateAsync: commitOperation } = operationMutation;
   const quickOperationLock = useRef(false);
   const quickRequest = useRef<{ key: string; request: ProductOperationRequest } | null>(null);
@@ -486,6 +496,15 @@ export function ProductsListPage() {
     stageOperation({ kind: 'update', patch: { brandId: bulkBrandId } });
   };
 
+  /**
+   * The directory's bulk discount writes a campaign through the promotion engine.
+   *
+   * It used to be staged as a product patch, but the catalog has no discount contract:
+   * the field was validated away, nothing was stored, and the dialog still listed every
+   * row as applied (BUG-017). One campaign covers the whole selection — the same shape
+   * the campaign editor produces — and "none" removes it, so the toast states what the
+   * engine actually saved or moved.
+   */
   const handleBulkDiscountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedIds.length === 0) return;
@@ -499,8 +518,44 @@ export function ProductsListPage() {
       toast.error(t('admin.products.pricing.invalidDiscountValue'));
       return;
     }
-    setBulkDiscountOpen(false);
-    stageOperation({ kind: 'update', patch: { discount: bulkDiscountType === 'none' ? null : { type: bulkDiscountType, value: numeric, active: true } } });
+
+    try {
+      if (bulkDiscountType === 'none') {
+        const outcome = describeBulkDiscountOutcome(
+          await removeDiscountMutation.mutateAsync(selectedIds),
+        );
+        if (outcome.kind === 'applied') {
+          toast.success(t('toast.discountDeleted'));
+        } else {
+          toast.warning(
+            t('admin.discounts.partialToast', {
+              changed: outcome.changed,
+              refused: outcome.refused,
+            }),
+          );
+        }
+      } else {
+        const saved = await saveCampaignMutation.mutateAsync({
+          productIds: selectedIds,
+          discount: { type: bulkDiscountType, value: numeric, active: true },
+        });
+        toast.success(
+          saved.status === 'draft'
+            ? t('admin.promotions.toast.draftSaved')
+            : saved.effectiveStatus === 'scheduled'
+              ? t('admin.promotions.toast.scheduled')
+              : t('admin.promotions.toast.savedCount', { count: saved.productIds.length }),
+        );
+      }
+      setBulkDiscountOpen(false);
+      setRowSelection({});
+    } catch (error) {
+      // The engine's refusal stays quotable (same rule as BUG-016): the machine code is
+      // the useful part, and the screen invents no explanation for it.
+      toast.error(t('common.error'), {
+        description: apiErrorReference(error) ?? undefined,
+      });
+    }
   };
 
   const handleBulkDeliverySubmit = async (e: React.FormEvent) => {
@@ -1941,11 +1996,12 @@ export function ProductsListPage() {
                   type="button"
                   variant="secondary"
                   onClick={() => setBulkDiscountOpen(false)}
+                  disabled={bulkDiscountPending}
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={operationMutation.isPending}>
-                  {operationMutation.isPending && <SparkSpinner size={16} />}
+                <Button type="submit" disabled={bulkDiscountPending}>
+                  {bulkDiscountPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>

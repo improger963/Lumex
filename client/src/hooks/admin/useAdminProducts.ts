@@ -179,6 +179,10 @@ export function useAdminBulkToggleDiscount() {
     mutationFn: ({ ids, active }: { ids: string[]; active: boolean }) =>
       api.adminBulkToggleDiscount(ids, active),
     onSuccess: () => {
+      // Toggling a campaign moves live money, so the price card and the campaign
+      // lists have to miss as well — `discountChanged` alone leaves the storefront
+      // quoting the old price until its TTL runs out (BUG-017, §34).
+      invalidateDomain(queryClient, 'pricingChanged');
       invalidateDomain(queryClient, 'discountChanged');
     },
   });
@@ -189,6 +193,7 @@ export function useAdminBulkDeleteDiscount() {
   return useMutation({
     mutationFn: (ids: string[]) => api.adminBulkDeleteDiscount(ids),
     onSuccess: () => {
+      invalidateDomain(queryClient, 'pricingChanged');
       invalidateDomain(queryClient, 'discountChanged');
     },
   });

@@ -1216,3 +1216,145 @@ gates. Final manual acceptance stays with the operator.
 - **Status:** FIX IMPLEMENTED — automated verification complete, final operator
   acceptance (opening `/admin/products` and paging/sorting/filtering it live) remains
   with the operator.
+
+---
+
+## BUG-017 — Product discount reported as saved but never applied
+
+- **Severity:** P1 (a discount the operator believes is live does not exist: the
+  storefront keeps charging the base price while the admin screen claims a saving).
+- **Reported:** Creating a product discount answers with a success toast, but the
+  discount never appears — not in the product, not in `/admin/discounts`, not on the
+  storefront price.
+- **Trace of the actual workflow (Admin → API → MySQL → PromotionEngine →
+  PricingEngine → Admin/Storefront):** `PromotionEditor` → `useSaveProductPromotion` →
+  **`api.adminUpdateProduct(member.id, { discount, expectedVersion })`** (one call per
+  member) → `PATCH /api/v1/admin/catalog/products/{id}` → `ProductRequest` →
+  `UpsertProduct` → `products` table → *(nothing)* → `PricingEngine` → worklist / price
+  card. The promotion engine and the tables a discount actually lives in were never
+  reached.
+- **Evidence (dev MySQL, before the fix):** the operator had created product discounts,
+  yet `promotions` = **0 rows**, `promotion_targets` = **0 rows**,
+  `promotion_benefits` = **0 rows**. `products` has no discount column at all — a product
+  discount *is* a `promotions` row whose non-exclusion `promotion_targets` include that
+  product (Backend V5 §12), which `AdminProductDiscountController` reads back.
+- **Confirmed root causes (all proven in code, then live):**
+  1. **Wrong write target (primary).** The product-discount form posted `discount`
+     (plus `startsAt`/`endsAt`) on the catalog PATCH. `UpsertPromotionRequest` owns
+     discounts; `ProductRequest` has no such field, and Laravel's
+     `FormRequest::validated()` **silently discards keys that are not listed**. The
+     request was a legal, empty product edit: HTTP 200, no promotion, no error. The
+     client then toasted success from *its own* typed values.
+  2. **A write answered with `null` rules.** `PromotionResource` renders
+     `targets`/`conditions`/`benefits` only when the relations are loaded
+     (`Model::shouldBeStrict()` forbids lazy loads), and `AdminPromotionController`
+     store/update/transition resolved the freshly written model **without loading them**.
+     Even a correct save could not be confirmed from its own response.
+  3. **Two campaign identities.** `useAdminPricing::toDisplayDiscount()` set
+     `campaignId = promo.reference ?? promo.id` while the Discounts worklist reported the
+     promotion **id**, and `PromotionEditor` synthesised `promo-${Date.now()}` when
+     patching. `productCampaignKey()` groups members by `campaignId`, so an edit could
+     never address the row the engine would find.
+  4. **The directory's bulk "Set discount" was the same mechanism a second time.**
+     `ProductsListPage` staged `{kind:'update', patch:{discount}}`, which reached
+     `applyBulkPatch()` — a function that copies known fields into the PATCH body and
+     never handled `discount`, and which (unlike `adminPatchProducts`) bypassed the
+     `FOREIGN_PATCH_FIELDS = ['stock','discount']` refusal. Result: an empty body,
+     `hasContentEdit === false`, zero writes, and `ProductOperationDialog` listing every
+     row as **applied**.
+  5. **Cache domain gap.** Discount writes busted `discountChanged` only. That domain
+     does not contain `queryKeys.priceCard()`, so the storefront quoted the pre-discount
+     price until the TTL expired even though MySQL and the engine were correct.
+  6. **Success was reported from intent, not from the engine.** `product-discounts/bulk`
+     answers with the rows it re-read plus a machine reason per refused row (e.g.
+     `WINDOW_REQUIRED`), but `DiscountsPage` toasted a blanket success and dropped
+     `failed[]`; `BulkDiscountResult.updated` was typed `number` although the server
+     returns an array of rows.
+  7. **Opaque refusal on create (same workflow).** The engine stores a campaign label per
+     locale and rejects an untranslated campaign (`CONTENT_REQUIRED`), while the editor
+     did not require the name — the operator got a generic error.
+- **Fixes (root cause → change; the promotion and pricing architecture is unchanged):**
+  1. *One honest writer.* New seam `saveProductCampaign()` in
+     `services/http/promotions.ts`: a product discount is created/patched through
+     `POST|PATCH /admin/pricing/promotions` with `targets` = one `product` target per
+     member and `benefits` = the stored benefit line, i.e. exactly the shape
+     `UpsertPromotion` replaces atomically. `PromotionEditor`,
+     `useSaveProductPromotion` and the directory's bulk action all go through it. An
+     empty selection is refused client-side (`TARGET_REQUIRED`) instead of deleting every
+     target of an existing campaign. The dead `discount` key was removed from
+     `ProductPayload` and `ProductBulkPatch`.
+  2. *Answer with what was stored.* `Promotion::loadRuleSet()` (model) +
+     `AdminPromotionController::resource()` and the matching daily-offer calls return the
+     loaded rule set from store/update/transition, so the response is the proof.
+  3. *Single identity.* `campaignId` is the promotion id everywhere, `reference` is only
+     a label, and the editor patches the campaign it read (carrying `expectedVersion`)
+     instead of inventing one. Lifecycle verbs (`activate`/`resume`/`pause`/`archive`)
+     now go through `transitionProductCampaign()` → `POST /admin/pricing/promotions/{id}/transition`,
+     the audited `TransitionPromotion` machine, rather than being approximated by a
+     rule-set edit; `finish`/`restore` stay rule-set writes because the machine has no
+     verb for them.
+  4. *No silent catalog write.* `applyBulkPatch()` now runs the same
+     `FOREIGN_PATCH_FIELDS` refusal as `adminPatchProducts`, so a discount or stock patch
+     reaching a catalog operation surfaces as a per-row `501 NOT_IMPLEMENTED` in the
+     dialog instead of an empty write listed as applied.
+  5. *Both domains busted.* Every discount mutation
+     (`useSaveProductPromotion`, `usePromotionAction`, `useRemoveProductPromotion`,
+     `useAdminBulkToggleDiscount`, `useAdminBulkDeleteDiscount`) invalidates
+     `pricingChanged` **and** `discountChanged`, so the price card, catalog, cart and
+     worklist all miss together (§34).
+  6. *Truthful reporting.* The editor's toast is projected from the server's answer
+     (`campaignResult()`: stored `status`, window-derived `effectiveStatus`, the members
+     that are really targeted, the benefit that is really stored — never the typed
+     input); `BulkDiscountResult.updated` is the re-read id list; and
+     `describeBulkDiscountOutcome()` classifies bulk replies so `DiscountsPage` and the
+     directory distinguish fully applied / partial (`toast.warning` with the changed and
+     refused counts) / nothing-changed.
+  7. The editor requires the campaign name on create, mirroring the server rule.
+- **Deliberately not changed:** `PromotionEngine`, `PricingEngine`, `UpsertPromotion`,
+  `TransitionPromotion`, the worklist projection and the discount conflict rules are
+  untouched. One pre-existing quirk was documented rather than "fixed":
+  `Promotion::scopePricable()` filters `starts_at <= now`, so a campaign whose window has
+  not opened leaves `price.status = 'none'` and `PromotionEngine::scheduledTeaser()` is
+  unreachable from `livePromotions()`. The admin worklist still reports it honestly as
+  `discountStatus = 'scheduled'` with `discount.active = false`; a contract test pins this
+  current behaviour.
+- **Verification (automated gates + the running application):**
+  - Server PHPUnit **343 passed / 3,307 assertions**, including four new BUG-017 gates in
+    `DiscountContractTest`: the write response carries the rule set it stored (and keeps it
+    across a transition), a saved campaign persists (`promotions`, ordered
+    `promotion_targets`, `promotion_benefits`), reprices both worklist and price card for
+    every member, a pre-window campaign is reported scheduled and undiscounted, and a
+    product PATCH carrying `discount` creates **zero** promotions.
+  - Client Vitest **484 passed / 42 files**, including 15 new BUG-017 tests: the seam
+    posts one campaign per save with one target per product, patches with
+    `expectedVersion`, refuses an empty selection without issuing a request, reports a
+    `draft`/`paused` answer as such, yields `benefit: null` for a response whose relations
+    were not rendered (invents nothing), routes pause/archive through `/transition`, and a
+    409 refusal invalidates nothing; `toProductPatchBody` emits no `discount` key; a staged
+    catalog operation with a `discount` patch ends as a per-row `NOT_IMPLEMENTED`.
+  - TypeScript clean; Pint **996 files pass**; guards **28 rules pass**; Vite production
+    build passed.
+  - Live against the running app (dev API 127.0.0.1:8000, MySQL, Redis) as a real Sanctum
+    session: `POST /admin/pricing/promotions` → **201** with `targets` **and** `benefits`
+    populated (`reference PROM-20261221-0001`); worklist row `originalPrice 200000 /
+    price 160000 / discountPercent 20 / discountStatus active / campaignId "1"`; price card
+    `effectivePrice 160000, source product, status active`. `PATCH` to 35% → **200**,
+    pricing cache counters moved (`v:price 41 → 42`, `global 0 → 1`) and the card answered
+    **130000** immediately, without a restart. `transition {action:"pause"}` → card back to
+    **200000**, worklist row `discountStatus "inactive"` with `discount.active false` and
+    the terms retained. `DELETE` of an active campaign is refused **409
+    `PROMOTION_ACTIVE`**; after `archive` it returns 200 (both proven live).
+  - Storefront legs priced off the same campaign: cart line `unitPrice 160000 /
+    unitBase 200000 / lineDiscount 40000 / promotionId 2`, cart total **160000**, and
+    `POST /checkout/{session}/quote` → **200** with `subtotal 400000 / discount 80000 /
+    total 320000` at quantity 2 — detail, catalog, cart and checkout agree. With two
+    competing 20% campaigns the card priced the winner and listed the other in `rejected:
+    [{kind:"promotion", id:3, reason:"not_best"}]`, confirming the engine stays the single
+    source of the number.
+  - Post-verification state restored: `promotions` back to **0 rows**, the verification
+    admin (and its cart/checkout rows) retired through the model's own soft delete, 9
+    active users and `LX-1000` back to its undiscounted 200000 — no business data,
+    credential or price was reset.
+- **Status:** FIX IMPLEMENTED — automated and live API/MySQL verification complete; final
+  operator acceptance (creating a discount in `/admin/promotions`, watching the Discounts
+  worklist, the storefront card, cart and checkout) remains with the operator.

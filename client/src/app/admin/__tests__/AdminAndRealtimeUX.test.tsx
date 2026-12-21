@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
-import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes, type RouteObject } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes, useParams, type RouteObject } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminFilters } from '../../../components/admin/AdminFilters';
 import { DataTable } from '../../../components/admin/DataTable';
@@ -13,7 +13,7 @@ import { StickySaveBar } from '../../../components/admin/StickySaveBar';
 import i18n from '../../../lib/i18n';
 import { api } from '../../../services/apiClient';
 import { getRealtimeClient } from '../../../services/realtime';
-import type { AdminProduct, ChatConversation, User } from '../../../services/types';
+import type { AdminProduct, ChatConversation, Order, User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 import { queryKeys } from '../../../lib/queryKeys';
 import { AdminLayout } from '../AdminLayout';
@@ -85,6 +85,23 @@ const ADMIN_PRODUCT: AdminProduct = {
   createdAt: '2026-01-01T00:00:00',
   margin: 10000,
   marginPercent: 50,
+};
+
+const ORDER_ROW: Order = {
+  id: 'ORD-RUN4-1',
+  items: [
+    { productId: ADMIN_PRODUCT.id, name: { hy: 'Run4 drill', ru: 'Run4 drill' }, price: 20000, qty: 2 },
+  ],
+  customer: { name: 'Run4 Customer', phone: '+37499112233' },
+  shipping: { region: 'Yerevan', city: 'Yerevan', address: 'Run4 street 1', method: 'pickup', cost: 0 },
+  payment: 'cash_on_delivery',
+  paymentStatus: 'paid',
+  subtotal: 40000,
+  discount: 0,
+  total: 40000,
+  status: 'new',
+  statusHistory: [],
+  createdAt: '2026-01-02T00:00:00',
 };
 
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0, totalPages: 0 };
@@ -215,6 +232,12 @@ function renderWithProviders(
 function GlobalSearchHarness() {
   const [open, setOpen] = useState(true);
   return <GlobalSearchModal open={open} onOpenChange={setOpen} />;
+}
+
+/** Stands in for the real order details route so navigation is observable. */
+function OrderDetailsStub() {
+  const { orderId } = useParams();
+  return <div data-testid="order-details-stub">{orderId}</div>;
 }
 
 const REQUIRED_ATTRIBUTE: CategoryProductAttribute = {
@@ -842,6 +865,54 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('new-orders-banner')).toBeNull();
     });
+
+    unmount();
+    queryClient.clear();
+  });
+
+  it('OrdersListPage navigates to the order details page on row click and keeps no quick-view drawer', async () => {
+    vi.spyOn(api, 'adminGetOrders').mockResolvedValue({
+      ...EMPTY_PAGE,
+      items: [ORDER_ROW],
+      total: 1,
+      totalPages: 1,
+    });
+    vi.spyOn(api, 'adminGetOrderCounters').mockResolvedValue({
+      total: 1,
+      status: { new: 1 },
+      payment: {},
+      fulfillment: {},
+    });
+
+    const { unmount, queryClient } = renderWithProviders(
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route path="orders" element={<OrdersListPage />} />
+          <Route path="orders/:orderId" element={<OrderDetailsStub />} />
+        </Route>
+      </Routes>,
+      { initialEntries: ['/admin/orders'] },
+    );
+
+    const row = await waitFor(() => {
+      const tr = document.querySelector('tbody tr[data-scroll-anchor="row-ORD-RUN4-1"]');
+      if (!tr) throw new Error('the order row never rendered');
+      return tr as HTMLElement;
+    });
+
+    // The drawer trigger is gone from both the desktop row and the mobile card.
+    expect(
+      screen.queryAllByRole('button', { name: i18n.t('admin.perfection.quickView') }),
+    ).toHaveLength(0);
+    // The remaining row action still opens the same details page.
+    expect(within(row).getByRole('button', { name: i18n.t('admin.common.view') })).toBeTruthy();
+
+    fireEvent.click(row);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('order-details-stub').textContent).toBe(ORDER_ROW.id);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     unmount();
     queryClient.clear();

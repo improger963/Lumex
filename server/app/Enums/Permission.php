@@ -26,14 +26,8 @@ final class Permission
 
     public const ORDERS_DOCUMENTS = 'orders.documents';
 
-    // Inventory & supply
+    // Inventory (Phase 02: single logical stock; supplier/purchase grants retired)
     public const INVENTORY = 'inventory';
-
-    public const SUPPLIERS = 'suppliers';
-
-    public const PURCHASES = 'purchases';
-
-    public const PURCHASES_MANAGE = 'purchases.manage';
 
     public const RETURNS = 'returns';
 
@@ -155,8 +149,6 @@ final class Permission
             self::ORDERS_FULFILL,
             self::ORDERS_DOCUMENTS,
             self::INVENTORY,
-            self::SUPPLIERS,
-            self::PURCHASES,
             self::RETURNS,
             self::PAYMENTS,
             self::DELIVERY,
@@ -198,7 +190,6 @@ final class Permission
             self::TAX_CONFIG,
             self::BULK_PRICES,
             self::PRICING_HISTORY,
-            self::PURCHASES_MANAGE,
             self::RETURNS_REFUND,
             self::PRODUCTS_COST_PRICE,
             self::PRODUCTS_MARGIN,
@@ -228,7 +219,7 @@ final class Permission
         return [
             'cockpit' => [self::DASHBOARD],
             'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS],
-            'inventory' => [self::INVENTORY, self::SUPPLIERS, self::PURCHASES, self::PURCHASES_MANAGE, self::RETURNS, self::RETURNS_REFUND],
+            'inventory' => [self::INVENTORY, self::RETURNS, self::RETURNS_REFUND],
             'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS],
             'pricing' => [
                 self::DISCOUNTS, self::COUPONS, self::PROMO_RULES, self::PRICE_LIST_IMPORT,

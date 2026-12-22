@@ -23,7 +23,6 @@ final class AdjustStockRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'warehouseId' => ['required', 'integer', 'min:1'],
             'sellableType' => ['required', 'string', 'in:product,variant'],
             'sellableId' => ['required', 'integer', 'min:1'],
             'reason' => ['required', 'string', Rule::in(array_column(AdjustmentReason::cases(), 'value'))],

@@ -130,7 +130,6 @@ describe('V8 route inventory', () => {
       '/admin',
       '/admin/products',
       '/admin/orders',
-      '/admin/inventory',
       '/admin/finance',
       '/admin/settings',
       '/admin/chats',

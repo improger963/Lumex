@@ -2,7 +2,6 @@ import { broadcastDomainEvent } from '../lib/queryKeys';
 import { authApi } from './authApi';
 import type {
   AdminAdjustOrderPromiseArgs,
-  AdminAdjustStockArgs,
   AdminBulkDeleteDiscountArgs,
   AdminBulkDeleteProductsArgs,
   AdminBulkToggleDiscountArgs,
@@ -62,7 +61,6 @@ import type {
   AdminUpdateCategoryArgs,
   AdminUpdateCouponArgs,
   AdminUpdateFinanceSettingsArgs,
-  AdminUpdateLowStockThresholdArgs,
   AdminUpdateNotificationTemplateArgs,
   AdminUpdateOrderNoteArgs,
   AdminUpdateOrderPaymentStatusArgs,
@@ -109,7 +107,6 @@ import { categoriesTransport } from './http/categoriesTransport';
 import { catalogTransport } from './http/catalogTransport';
 import { adminUsersTransport } from './http/adminUsersTransport';
 import { inventoryTransport } from './http/inventoryTransport';
-import { procurementTransport } from './http/procurementTransport';
 import { pricingTransport } from './http/pricingTransport';
 import { ordersTransport } from './http/ordersTransport';
 import * as ordersHttp from './http/orders';
@@ -198,12 +195,6 @@ async function inventoryMutation(input: Parameters<typeof inventoryTransport.adm
   return inventoryTransport.adminCommitInventory(input);
 }
 
-function purchaseMutation<T extends { id: string }>(
-  run: () => Promise<OperationResult<T>>,
-): Promise<OperationResult<T>> {
-  return run();
-}
-
 /**
  * Operation receipts were an IndexedDB idempotency artifact of the demo layer.
  * The server is the only authority on what committed and exposes no receipt
@@ -240,8 +231,6 @@ export const api = {
   listSessions: authApi.listSessions,
   revokeSession: authApi.revokeSession,
 
-  adminGetInventoryPlanning: (assumptions?: Parameters<typeof inventoryTransport.adminGetInventoryPlanning>[0]) =>
-    inventoryTransport.adminGetInventoryPlanning(assumptions),
   adminCommitInventory: inventoryMutation,
   adminGetStockMovements: (productId?: string) => inventoryTransport.serverMovements(productId),
   // Staff manual-order workspace (§35): the same cart/checkout/PlaceOrder
@@ -275,26 +264,12 @@ export const api = {
     broadcastDomainEvent('customerChanged', args[0]);
     return res;
   },
-  adminGetSuppliers: () => procurementTransport.adminGetSuppliers(),
-  adminGetPurchases: () => procurementTransport.adminGetPurchases(),
-  adminGetPurchase: (id: string) => procurementTransport.adminGetPurchase(id),
-  adminGetProductReceipts: (productId: string) => procurementTransport.adminGetProductReceipts(productId),
-  adminSaveSupplier: (input: Parameters<typeof procurementTransport.adminSaveSupplier>[0]) =>
-    purchaseMutation(() => procurementTransport.adminSaveSupplier(input)),
-  adminSavePurchase: (input: Parameters<typeof procurementTransport.adminSavePurchase>[0]) =>
-    purchaseMutation(() => procurementTransport.adminSavePurchase(input)),
-  adminSetPurchaseStatus: (input: Parameters<typeof procurementTransport.adminSetPurchaseStatus>[0]) =>
-    purchaseMutation(() => procurementTransport.adminSetPurchaseStatus(input)),
-  adminReceivePurchase: (input: Parameters<typeof procurementTransport.adminReceivePurchase>[0]) =>
-    purchaseMutation(() => procurementTransport.adminReceivePurchase(input)),
-  adminApplyPurchaseCost: (input: Parameters<typeof procurementTransport.adminApplyPurchaseCost>[0]) =>
-    procurementTransport.adminApplyPurchaseCost(input),
-
-  // ---------------- V4 INVENTORY & PROCUREMENT (backend-native surface) ----------------
-  // Warehouse-aware reads/writes. Each call is a thin passthrough to the
-  // transport, which rejects loudly rather than fabricating stock.
+  // ---------------- V4 INVENTORY (backend-native surface) ----------------
+  // Phase 02: single logical stock balance. Each call is a thin passthrough to
+  // the transport, which rejects loudly rather than fabricating stock. The
+  // procurement facade and warehouse-aware reads were retired with the
+  // warehouse/procurement architecture.
   inventoryApi: inventoryTransport,
-  procurementApi: procurementTransport,
 
   // ---------------- V5 PRICING, PROMOTIONS & COUPONS (backend-native) -----
   // Authoritative commercial surface: every price, discount, coupon, tax and
@@ -541,19 +516,6 @@ export const api = {
     const restored = await catalogTransport.adminRestoreProducts(...args);
     if (restored.length === 0) return restored;
     return restored;
-  },
-
-  async adminAdjustStock(params: AdminAdjustStockArgs[0]) {
-    return (await inventoryMutation({ productId: params.productId, operationId: params.operationId ?? '',
-      expectedVersion: params.expectedVersion, change: { kind: 'adjust', delta: params.delta,
-        reason: params.reason, note: params.note ?? '', variantId: params.variantId },
-    })).value;
-  },
-
-  async adminUpdateLowStockThreshold(...[productId, threshold, operation]: AdminUpdateLowStockThresholdArgs) {
-    return (await inventoryMutation({ productId, operationId: operation?.operationId ?? '',
-      expectedVersion: operation?.expectedVersion, change: { kind: 'threshold', threshold },
-    })).value;
   },
 
   // ---------------- DISCOUNTS, PROMO RULES, COUPONS ----------------

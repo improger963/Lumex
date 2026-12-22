@@ -15,34 +15,38 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The authoritative inventory engine (Backend V4 §06 / §08 / §09).
+ * The authoritative inventory engine (Phase 02 simplification).
  *
  * Single responsibility: mutate a balance and append its ledger row inside the
  * SAME database transaction, under lockForUpdate, with MySQL as the only truth.
- * Every higher operation (receive, issue, reserve, adjust, transfer, receipt,
- * return, count approval, import) funnels through apply() so the invariants
- * hold everywhere and are never duplicated in controllers:
+ * Every stock operation (reserve, release, consume, adjust, restock, return)
+ * funnels through apply() so the invariants hold everywhere and are never
+ * duplicated in controllers:
  *
- *   • available = on_hand − reserved, always ≥ 0 (§06);
+ *   • available = on_hand − reserved, always ≥ 0;
  *   • no physical movement may drive on_hand or reserved negative;
- *   • indivisible units reject fractional quantities (§07);
- *   • idempotency_key replays instead of double-posting (§09);
- *   • movements are immutable; mistakes are compensated, never rewritten (§08);
- *   • moving weighted-average cost updates on inbound only, transfers carry
- *     the source average across (§19).
+ *   • indivisible units reject fractional quantities;
+ *   • idempotency_key replays instead of double-posting;
+ *   • movements are immutable; mistakes are compensated, never rewritten;
+ *   • moving weighted-average cost updates on inbound only.
  *
- * Callers MUST invoke apply() inside run() (or their own transaction). For
- * multi-balance operations (transfers) prewarm() the rows and apply in
- * ascending balance-id order so two opposite transfers never deadlock (§09).
+ * Warehouse management was retired in Phase 02: all balances live in one
+ * logical warehouse row resolved via config('lumex.inventory.logical_warehouse_code')
+ * (created by the 2026_12_22_000200 migration). Historical rows in other
+ * warehouses remain as immutable archive and are never written here.
+ *
+ * Callers MUST invoke apply() inside run() (or their own transaction).
  */
 final class InventoryEngine
 {
     private const MAX_ATTEMPTS = 4;
 
+    private ?Warehouse $logicalWarehouse = null;
+
     public function __construct(private readonly SellableItems $sellables) {}
 
     /**
-     * Transaction wrapper with bounded deadlock/lock-timeout retries (§09).
+     * Transaction wrapper with bounded deadlock/lock-timeout retries.
      *
      * @template T
      *
@@ -66,21 +70,14 @@ final class InventoryEngine
     }
 
     /**
-     * Ensure the balance rows for a set of (type,id,warehouse) specs exist and
-     * return them sorted by primary key — the deterministic lock order (§09).
-     *
-     * @param  list<array{type: string, id: int, warehouse_id: int}>  $specs
-     * @return list<int>
+     * The single logical stock warehouse (Phase 02). Created by migration
+     * 2026_12_22_000200_simplify_to_single_logical_stock; cached per instance.
      */
-    public function prewarm(array $specs): array
+    public function logicalWarehouse(): Warehouse
     {
-        $ids = [];
-        foreach ($specs as $spec) {
-            $ids[] = $this->ensureBalance($spec['type'], $spec['id'], $spec['warehouse_id'])->id;
-        }
-        sort($ids);
-
-        return $ids;
+        return $this->logicalWarehouse ??= Warehouse::query()
+            ->where('code', (string) config('lumex.inventory.logical_warehouse_code', 'LUMEX-STOCK'))
+            ->firstOrFail();
     }
 
     /**
@@ -93,7 +90,6 @@ final class InventoryEngine
      */
     public function apply(
         array $sellable,
-        Warehouse $warehouse,
         MovementType $type,
         string $quantity,
         array $opts = [],
@@ -102,7 +98,7 @@ final class InventoryEngine
         if ($key !== null) {
             $existing = InventoryMovement::query()->where('idempotency_key', $key)->first();
             if ($existing !== null) {
-                // Replay: return the original ledger row untouched (§09).
+                // Replay: return the original ledger row untouched.
                 $balance = InventoryBalance::query()
                     ->where('sellable_type', $existing->sellable_type)
                     ->where('sellable_id', $existing->sellable_id)
@@ -116,6 +112,7 @@ final class InventoryEngine
         $qty = Qty::of($quantity);
         $this->guardUnit($sellable['unit'], $type, $qty);
 
+        $warehouse = $this->logicalWarehouse();
         $balance = $this->lockBalance($sellable['type'], $sellable['id'], (int) $warehouse->id);
 
         $onHandBefore = (string) $balance->on_hand_qty;
@@ -126,7 +123,7 @@ final class InventoryEngine
         $onHandAfter = Qty::add($onHandBefore, $onHandDelta);
         $reservedAfter = Qty::add($reservedBefore, $reservedDelta);
 
-        // §06 — no invalid negative balances, never available below zero.
+        // No invalid negative balances, never available below zero.
         if (Qty::isNegative($onHandAfter)) {
             throw new ApiException(409, 'NEGATIVE_STOCK', __('inventory.errors.NEGATIVE_STOCK'));
         }
@@ -165,7 +162,7 @@ final class InventoryEngine
         $balance->on_hand_qty = $onHandAfter;
         $balance->reserved_qty = $reservedAfter;
 
-        // §19 — moving weighted average updates only on verified inbound.
+        // Moving weighted average updates only on verified inbound.
         $unitCost = $opts['unit_cost_minor'] ?? null;
         if ($unitCost !== null && Qty::isPositive($onHandDelta)) {
             $balance->avg_cost_minor = $this->weightedAverage(
@@ -182,52 +179,7 @@ final class InventoryEngine
         return ['movement' => $movement, 'balance' => $balance, 'replayed' => false];
     }
 
-    /**
-     * Reverse an eligible movement with a compensating entry (§09). Reserved
-     * holds/consumptions are settled through their own lifecycle instead.
-     *
-     * @return array{movement: InventoryMovement, balance: InventoryBalance, replayed: bool}
-     */
-    public function reverse(
-        array $sellable,
-        InventoryMovement $original,
-        ?User $actor,
-        string $note,
-        ?string $idempotencyKey = null,
-    ): array {
-        if (! $original->is_physical) {
-            throw new ApiException(422, 'NOT_REVERSIBLE', __('inventory.errors.NOT_REVERSIBLE'));
-        }
-
-        $warehouse = Warehouse::query()->findOrFail($original->warehouse_id);
-        $compensating = $original->type->compensatingType();
-        $quantity = Qty::negate((string) $original->quantity);
-
-        return $this->apply($sellable, $warehouse, $compensating, $quantity, [
-            'reference_type' => 'movement',
-            'reference_id' => $original->id,
-            'reference_number' => $original->reference_number,
-            'reason' => 'reversal',
-            'note' => $note,
-            'actor' => $actor,
-            'idempotency_key' => $idempotencyKey,
-        ]);
-    }
-
-    /**
-     * Maintain the informational incoming_qty column (§06: incoming ≠ physical
-     * and never feeds availability). Kept under the same row lock discipline;
-     * floored at zero because late cancellations may race expectations.
-     */
-    public function adjustIncoming(array $sellable, Warehouse $warehouse, string $delta): void
-    {
-        $balance = $this->lockBalance($sellable['type'], (int) $sellable['id'], (int) $warehouse->id);
-        $next = Qty::add((string) $balance->incoming_qty, Qty::of($delta));
-
-        $balance->forceFill(['incoming_qty' => Qty::isNegative($next) ? '0.000' : $next])->save();
-    }
-
-    /** Column deltas implied by a movement type (§08). */
+    /** Column deltas implied by a movement type. */
     private function deltas(MovementType $type, string $qty): array
     {
         return match ($type) {
@@ -239,7 +191,7 @@ final class InventoryEngine
         };
     }
 
-    /** Fractional quantities are impossible on indivisible units (§07). */
+    /** Fractional quantities are impossible on indivisible units. */
     private function guardUnit(string $unit, MovementType $type, string $qty): void
     {
         if ($type === MovementType::ReservationConsumed) {
@@ -265,7 +217,7 @@ final class InventoryEngine
             return $balance;
         }
 
-        // The pair identity columns mirror the product/variant FKs (§04).
+        // The pair identity columns mirror the product/variant FKs.
         $sellable = $this->sellables->resolve($type, $id);
 
         try {
@@ -307,7 +259,7 @@ final class InventoryEngine
     }
 
     /**
-     * Moving weighted average on inbound receipts (§19), integer minor units.
+     * Moving weighted average on inbound receipts, integer minor units.
      * Unverified (NULL) previous cost adopts the first verified receipt cost;
      * costs are never invented for imported stock without a verified price.
      */

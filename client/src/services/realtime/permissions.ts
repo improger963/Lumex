@@ -104,7 +104,7 @@ export function canSubscribeTopic(
   return false;
 }
 
-const retailTypes = new Set(['supplier.changed', 'purchase.changed', 'return.changed', 'customer.changed']);
+const retailTypes = new Set(['return.changed', 'customer.changed']);
 function validRetailEvent(event: RealtimeEvent): boolean {
   return event.topic === 'admin' && ['admin', 'manager'].includes(event.actor.role) &&
     'entityIds' in event && Array.isArray(event.entityIds) && event.entityIds.length <= 1000 &&

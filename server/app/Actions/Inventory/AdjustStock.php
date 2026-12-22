@@ -9,7 +9,6 @@ use App\Enums\MovementType;
 use App\Exceptions\ApiException;
 use App\Models\InventoryAdjustment;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\CatalogCache;
@@ -17,14 +16,17 @@ use App\Support\Qty;
 use Illuminate\Http\Request;
 
 /**
- * The only manual write path into stock (V4 §11).
+ * The only manual write path into stock.
  *
  * Direct balance editing is structurally impossible: every adjustment becomes
  * an InventoryAdjustment record plus an immutable ledger movement through the
  * engine, with a mandatory reason, the responsible actor and an optional
  * document reference. The engine's available ≥ 0 rule means an adjustment can
- * never invalidate active reservations (§11). Opening balances use the same
- * path so imported/first stock still rides the ledger (§27).
+ * never invalidate active reservations. Opening balances use the same
+ * path so imported/first stock still rides the ledger.
+ *
+ * Phase 02: warehouse selection was retired — all adjustments write to the
+ * single logical stock warehouse owned by the engine.
  */
 final class AdjustStock
 {
@@ -43,7 +45,6 @@ final class AdjustStock
      */
     public function handle(
         User $actor,
-        Warehouse $warehouse,
         string $sellableType,
         int $sellableId,
         array $input,
@@ -55,18 +56,7 @@ final class AdjustStock
             throw new ApiException(422, 'NOTE_REQUIRED', __('inventory.errors.ADJUSTMENT_NOTE_REQUIRED'));
         }
 
-        // §21 / §22 — only ACTIVE warehouses hold sellable stock. A deactivated
-        // warehouse is the archive off-ramp: stock written there is invisible to
-        // the storefront and to the order allocation, so accepting the write
-        // would answer a false success ("received" for stock nobody can buy).
-        // Every other stock write path already refuses an inactive warehouse
-        // (goods receipt, transfer in/out, opening-balance import, supplier
-        // return) — the manual adjustment path now matches them.
-        if (! $warehouse->is_active) {
-            throw new ApiException(409, 'WAREHOUSE_INACTIVE', __('inventory.errors.WAREHOUSE_INACTIVE'));
-        }
-
-        // §11 / §19 — costs only attach where the actor may see costs at all.
+        // Costs only attach where the actor may see costs at all.
         $unitCost = $input['unitCost'] ?? null;
         if ($unitCost !== null && ! $actor->canPermission('products.costPrice')) {
             throw new ApiException(403, 'FORBIDDEN', __('inventory.errors.COST_FORBIDDEN'));
@@ -84,8 +74,8 @@ final class AdjustStock
 
         $sellable = $this->sellables->resolve($sellableType, $sellableId);
 
-        $result = $this->engine->run(function () use ($actor, $warehouse, $sellable, $reason, $delta, $type, $input, $unitCost) {
-            $applied = $this->engine->apply($sellable, $warehouse, $type, $delta, [
+        $result = $this->engine->run(function () use ($actor, $sellable, $reason, $delta, $type, $input, $unitCost) {
+            $applied = $this->engine->apply($sellable, $type, $delta, [
                 'reference_type' => 'adjustment',
                 'reason' => $reason->value,
                 'note' => $input['note'] ?? null,
@@ -105,7 +95,7 @@ final class AdjustStock
             }
 
             $adjustment = InventoryAdjustment::query()->create([
-                'warehouse_id' => $warehouse->id,
+                'warehouse_id' => $applied['balance']->warehouse_id,
                 'sellable_type' => $sellable['type'],
                 'sellable_id' => $sellable['id'],
                 'product_id' => $sellable['product']->id,
@@ -119,7 +109,7 @@ final class AdjustStock
                 'idempotency_key' => $input['idempotencyKey'] ?? null,
             ]);
 
-            // The ledger row stays untouched after insert (§08); the adjustment
+            // The ledger row stays untouched after insert; the adjustment
             // carries the cross-reference (movement_id) instead.
             return $applied + ['adjustment' => $adjustment];
         });
@@ -139,7 +129,7 @@ final class AdjustStock
                 // Cost amounts never enter audit metadata verbatim (§19 / §24);
                 // only the boolean "costed" flag is safe.
                 auditMeta: [
-                    'warehouse_id' => $warehouse->id,
+                    'warehouse_id' => $result['balance']->warehouse_id,
                     'sellable' => "{$sellable['type']}:{$sellable['id']}",
                     'reason' => $reason->value,
                     'quantity' => $delta,

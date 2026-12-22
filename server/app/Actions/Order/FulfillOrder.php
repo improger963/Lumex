@@ -14,7 +14,6 @@ use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
@@ -85,15 +84,14 @@ final class FulfillOrder
 
                     $take = Qty::gte((string) $allocation->quantity, $need) ? $need : (string) $allocation->quantity;
 
-                    $warehouse = Warehouse::query()->findOrFail($allocation->warehouse_id);
                     $sellable = $this->sellables->resolve((string) $allocation->sellable_type, (int) $allocation->sellable_id);
 
-                    // §23: one consumption movement — on_hand and reserved both drop.
-                    // Audit F28 — the movement carries the line's ORIGINAL acquisition
+                    // One consumption movement — on_hand and reserved both drop.
+                    // The movement carries the line's ORIGINAL acquisition
                     // cost snapshot so the issue cost is authoritative here and on the
                     // movement itself (avg-cost only moves on inbound, so recording the
                     // cost on a consumption is inert valuation-wise, never a rewrite).
-                    $consume = $this->inventory->apply($sellable, $warehouse, MovementType::ReservationConsumed, $take, [
+                    $consume = $this->inventory->apply($sellable, MovementType::ReservationConsumed, $take, [
                         'unit_cost_minor' => $item->cost_minor !== null ? (int) $item->cost_minor : null,
                         'currency' => (string) $item->currency,
                         'reference_type' => 'order',

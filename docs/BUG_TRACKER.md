@@ -1924,6 +1924,75 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## Phase 02 simplification — single logical stock, warehouse and procurement retirement
+
+- **Scope:** operator-approved simplification (not a defect): the multi-warehouse /
+  procurement architecture was replaced with product- and variant-level stock owned by
+  one logical balance, managed directly from the product editor. Phase 01 is preserved;
+  no competing inventory system was introduced — `InventoryEngine` remains the single
+  stock writer.
+- **Server — simple stock:** `InventoryEngine` simplified to a single logical
+  warehouse (`config('lumex.inventory.logical_warehouse_code')`, code `LUMEX-STOCK`,
+  live row id=34, active + default); `show()` returns `{sellableType, sellableId, sku,
+  name, unit, version, totals:{onHand, reserved, available}}`. Adjustments stay atomic,
+  permission-controlled (`inventory`), audited, idempotent (`idempotencyKey` replay),
+  never negative (409 `INSUFFICIENT_STOCK`/`OUT_OF_STOCK`), and reservations are never
+  discarded. Admin inventory surface is now only: POST adjustments, GET movements,
+  GET stock picture.
+- **Server — data transition:** versioned, data-only, non-destructive migration
+  `2026_12_22_000200_simplify_to_single_logical_stock` (applied to live MySQL after a
+  verified backup `backups/lumex-pre-phase02-20261221-231354.sql`). Consolidates
+  ACTIVE-warehouse balances per sellable into the logical row (source rows zeroed,
+  never deleted), re-points still-active reservations and reserved allocations, and
+  retires the `suppliers`/`purchases`/`purchases.manage` permissions and the
+  supplier-payment-due Telegram template/settings. `down()` is intentionally empty —
+  the backup is the restore path. Inactive/stranded/audit-fixture balances were NOT
+  merged into sellable quantities (they were never sellable — AvailabilityService
+  counted active warehouses only) and remain untouched archive rows.
+- **Server — fully removed:** warehouse CRUD/selection/transfers, stocktaking,
+  inventory planning, incoming counters, supplier CRUD, supplier-product
+  associations, purchase orders, goods receipts, supplier returns, replenishment
+  planning and supplier payment-due notifications (routes, controllers, exclusive
+  actions/services, permissions, realtime domains `supplierChanged`/`purchaseChanged`,
+  `ProcurementContractTest` deleted). Finance handlers that historically consumed
+  procurement events were migrated, not broken (Phase 03 owns finance retirement).
+- **Client — fully removed:** inventory console and warehouse/transfer/stocktaking/
+  planning/purchase/supplier pages, routes, nav items, quick-search shortcut,
+  procurement hooks/query keys/facade methods/types, supplier fields on products,
+  warehouse selectors and incoming counters, procurement Telegram category (hy+ru
+  parity), and the obsolete retail/adminExtra copy (verified unused; keys still used
+  by the manual-order workspace were kept).
+- **Client — Stock tab (per DESIGN_SYSTEM.md):** three derived tiles (on-hand /
+  reserved / available), clear availability status, one adjust action (increase or
+  decrease with reason + note), compact variant table with per-variant direct adjust
+  access, and a concise last-12 movement history with retry. Parent summary is
+  derived, never independently edited. Acquisition cost remains independently
+  editable under the existing cost-price permission.
+- **Verification (live API + live MySQL):**
+  - Migration applied on live MySQL (130ms) and re-read: product #4 consolidated
+    8+5 → 13 on the logical row; all 8 active reservations now on logical id=34;
+    19 inactive balance rows untouched; retired permissions/templates gone. Zero
+    unresolved supplier obligations (7 payables settled, 7 invoices recognized —
+    nothing disappeared silently).
+  - Public availability matches the server balance: product 23 availability 19 =
+    logical on-hand 19; retired endpoints return 404, protected inventory endpoint
+    401 unauthenticated.
+  - Gates: server PHPUnit **342 passed / 3 288 assertions** (full suite, post-
+    migration), client `tsc --noEmit` clean, `check-guards` 28 rules PASS, Vitest
+    **485/485**, `vite build` clean.
+- **Remaining dependency blockers:**
+  - Isolated-MySQL rehearsal was impossible (the MySQL user lacks `CREATE DATABASE`,
+    error 1044); the recoverable full backup above is the documented recovery path.
+  - SupplierLedger / goods-receipt finance handlers remain as temporary
+    compatibility dependencies until Phase 03 (finance retirement) — they only
+    preserve historical finance facts and have no active procurement UI.
+  - An authenticated admin HTTP spot-check was not executable (Sanctum cookie+CSRF
+    only, no `HasApiTokens`, and resetting credentials is prohibited); the same
+    controllers are covered by the contract suite against the real schema.
+- **Status:** IMPLEMENTED, machine-verified. Awaiting operator VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

@@ -6,7 +6,6 @@ use App\Enums\MovementType;
 use App\Models\ReturnDisposition;
 use App\Models\ReturnRequest;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
@@ -40,16 +39,11 @@ final class RestockReturnItems
      * @param  list<int>  $dispositionIds  resellable disposition rows to restock
      * @return array{restocked: float, cost_minor: int, movements: list<int>}
      */
-    public function execute(ReturnRequest $request, User $actor, array $dispositionIds, ?int $warehouseId = null): array
+    public function execute(ReturnRequest $request, User $actor, array $dispositionIds): array
     {
         if (! in_array($request->status, ['under_inspection', 'completed'], true)) {
             throw new RuntimeException('restock_requires_inspected_return');
         }
-
-        $warehouse = $warehouseId !== null
-            ? Warehouse::query()->findOrFail($warehouseId)
-            : Warehouse::query()->where('is_default', true)->where('is_active', true)->first()
-                ?? Warehouse::query()->where('is_active', true)->orderBy('id')->firstOrFail();
 
         $dispositions = ReturnDisposition::query()
             ->whereIn('id', $dispositionIds)
@@ -62,7 +56,7 @@ final class RestockReturnItems
             return ['restocked' => 0, 'cost_minor' => 0, 'movements' => []];
         }
 
-        return DB::transaction(function () use ($request, $actor, $dispositions, $warehouse): array {
+        return DB::transaction(function () use ($request, $actor, $dispositions): array {
             $restockedQty = 0.0;
             $totalCost = 0;
             $movementIds = [];
@@ -99,7 +93,7 @@ final class RestockReturnItems
                 // unknown it stays null so neither avg-cost nor COGS is distorted.
                 $unitCost = $orderItem->cost_minor !== null ? (int) $orderItem->cost_minor : null;
 
-                $result = $this->inventory->apply($sellable, $warehouse, MovementType::CustomerReturn, $qty, [
+                $result = $this->inventory->apply($sellable, MovementType::CustomerReturn, $qty, [
                     'unit_cost_minor' => $unitCost,
                     'currency' => $unitCost !== null ? (string) $orderItem->currency : null,
                     'reference_type' => 'return_request',

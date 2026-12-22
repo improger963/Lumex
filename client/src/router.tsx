@@ -494,37 +494,6 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            path: 'suppliers',
-            lazy: async () => ({ Component: (await import('./app/admin/SuppliersPage')).SuppliersPage }),
-          },
-          {
-            path: 'warehouses',
-            lazy: async () => ({ Component: (await import('./app/admin/WarehousesPage')).WarehousesPage }),
-          },
-          {
-            path: 'transfers',
-            lazy: async () => ({ Component: (await import('./app/admin/TransfersPage')).TransfersPage }),
-          },
-          {
-            path: 'counts',
-            lazy: async () => ({ Component: (await import('./app/admin/CountsPage')).CountsPage }),
-          },
-          {
-            path: 'purchases',
-            lazy: async () => ({ Component: (await import('./app/admin/PurchasesPage')).PurchasesPage }),
-          },
-          {
-            path: 'purchases/:id',
-            lazy: async () => ({ Component: (await import('./app/admin/PurchaseDetailPage')).PurchaseDetailPage }),
-          },
-          {
-            path: 'inventory',
-            lazy: async () => {
-              const { InventoryPage } = await import('./app/admin/InventoryPage');
-              return { Component: InventoryPage };
-            },
-          },
-          {
             // Category/brand rules moved into the central promotion editor.
             path: 'promo-rules',
             element: <Navigate to="/admin/promotions?kind=category" replace />,

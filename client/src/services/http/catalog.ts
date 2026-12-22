@@ -278,7 +278,7 @@ function mapSeo(row: BackendProduct): Product['seo'] {
 function baseProduct(
   row: BackendProduct,
   admin = false,
-): Omit<Product, 'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'> {
+): Omit<Product, 'cost' | 'markupPercent' | 'internalCode'> {
   const variants = mapVariants(row, admin);
   return {
     id: row.id,

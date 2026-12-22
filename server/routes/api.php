@@ -13,7 +13,6 @@ use App\Http\Controllers\Api\V1\Admin\AdminCatalogExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminChartOfAccountController;
-use App\Http\Controllers\Api\V1\Admin\AdminCountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerCrmController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerDirectoryController;
@@ -22,9 +21,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinancialAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinancialPeriodController;
-use App\Http\Controllers\Api\V1\Admin\AdminGoodsReceiptController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
-use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
 use App\Http\Controllers\Api\V1\Admin\AdminJournalController;
 use App\Http\Controllers\Api\V1\Admin\AdminManualOrderController;
@@ -43,25 +40,18 @@ use App\Http\Controllers\Api\V1\Admin\AdminProductMediaController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
 use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
-use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminReceivableController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminReportController;
-use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierInvoiceController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierLedgerController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierPayableController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierPaymentController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
-use App\Http\Controllers\Api\V1\Admin\AdminTransferController;
 use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
-use App\Http\Controllers\Api\V1\Admin\AdminWarehouseController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Api\V1\Admin\ContentController;
@@ -704,118 +694,18 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     });
 
     /* -----------------------------------------------------------------
-     |  Warehouses (V4 §12 / §22) — inventory capability, full CRUD minus
-     |  hard-delete-with-history (DELETE deactivates when referenced).
-     | -------------------------------------------------------------- */
-    Route::prefix('warehouses')->middleware('can.permission:inventory')->group(function (): void {
-        Route::get('', [AdminWarehouseController::class, 'index']);
-        Route::post('', [AdminWarehouseController::class, 'store']);
-        Route::get('{warehouse}', [AdminWarehouseController::class, 'show'])->whereNumber('warehouse');
-        Route::patch('{warehouse}', [AdminWarehouseController::class, 'update'])->whereNumber('warehouse');
-        Route::delete('{warehouse}', [AdminWarehouseController::class, 'destroy'])->whereNumber('warehouse');
-    });
-
-    /* -----------------------------------------------------------------
-     |  Inventory (V4 §22). Reads + adjustments + reservations run under
-     |  `inventory`. Static segments are registered BEFORE the {identifier}
-     |  catch-all so document collections are never shadowed.
+     |  Inventory (Phase 02 simplification). Single logical stock balance:
+     |  per-sellable picture + adjustments + movement history only. The
+     |  warehouse console, transfers, counts, imports and manual
+     |  reservations were retired with warehouse management.
      | -------------------------------------------------------------- */
     Route::prefix('inventory')->middleware('can.permission:inventory')->group(function (): void {
-        Route::get('', [AdminInventoryController::class, 'index']);
-        Route::get('low-stock', [AdminInventoryController::class, 'lowStock']);
-        Route::get('planning', [AdminInventoryController::class, 'planning']);
         Route::post('adjustments', [AdminInventoryController::class, 'adjust']);
-
         Route::get('movements', [AdminInventoryMovementController::class, 'index']);
-
-        Route::get('reservations', [AdminReservationController::class, 'index']);
-        Route::post('reservations', [AdminReservationController::class, 'store']);
-        Route::post('reservations/{reservation}/settle', [AdminReservationController::class, 'settle'])
-            ->whereNumber('reservation');
-
-        // Transfers (§12) — one endpoint per lifecycle verb.
-        Route::prefix('transfers')->group(function (): void {
-            Route::get('', [AdminTransferController::class, 'index']);
-            Route::post('', [AdminTransferController::class, 'store']);
-            Route::get('{transfer}', [AdminTransferController::class, 'show'])->whereNumber('transfer');
-            Route::post('{transfer}/approve', [AdminTransferController::class, 'approve'])->whereNumber('transfer');
-            Route::post('{transfer}/dispatch', [AdminTransferController::class, 'dispatch'])->whereNumber('transfer');
-            Route::post('{transfer}/receive', [AdminTransferController::class, 'receive'])->whereNumber('transfer');
-            Route::post('{transfer}/cancel', [AdminTransferController::class, 'cancel'])->whereNumber('transfer');
-        });
-
-        // Counts (§13).
-        Route::prefix('counts')->group(function (): void {
-            Route::get('', [AdminCountController::class, 'index']);
-            Route::post('', [AdminCountController::class, 'store']);
-            Route::get('{count}', [AdminCountController::class, 'show'])->whereNumber('count');
-            Route::post('{count}/lines', [AdminCountController::class, 'lines'])->whereNumber('count');
-            Route::post('{count}/submit', [AdminCountController::class, 'submit'])->whereNumber('count');
-            Route::post('{count}/approve', [AdminCountController::class, 'approve'])->whereNumber('count');
-            Route::post('{count}/cancel', [AdminCountController::class, 'cancel'])->whereNumber('count');
-        });
-
-        // Inventory opening-balance imports (§27) — engine-only posting.
-        Route::prefix('imports')->group(function (): void {
-            Route::get('', [AdminInventoryImportController::class, 'index']);
-            Route::post('', [AdminInventoryImportController::class, 'store']);
-            Route::get('{import}', [AdminInventoryImportController::class, 'show'])->whereNumber('import');
-        });
 
         // Per-sellable picture LAST: accepts variant:/product: prefixes or a SKU.
         Route::get('{identifier}', [AdminInventoryController::class, 'show'])
             ->where('identifier', '[A-Za-z0-9._\-:]+');
-    });
-
-    /* -----------------------------------------------------------------
-     |  Suppliers + procurement (V4 §23). Buyers work under `purchases`;
-     |  approval, receipt cancellation, and closing need `purchases.manage`
-     |  (enforced per-route AND per-model through the policies). Supplier
-     |  master data uses `suppliers`; returns use the V2 `returns` grant.
-     | -------------------------------------------------------------- */
-    Route::middleware('can.permission:suppliers')->group(function (): void {
-        Route::get('suppliers', [AdminSupplierController::class, 'index']);
-        Route::post('suppliers', [AdminSupplierController::class, 'store']);
-        Route::get('suppliers/{supplier}', [AdminSupplierController::class, 'show'])->whereNumber('supplier');
-        Route::patch('suppliers/{supplier}', [AdminSupplierController::class, 'update'])->whereNumber('supplier');
-        Route::delete('suppliers/{supplier}', [AdminSupplierController::class, 'destroy'])->whereNumber('supplier');
-
-        Route::get('supplier-products', [AdminSupplierProductController::class, 'index']);
-        Route::post('supplier-products', [AdminSupplierProductController::class, 'store']);
-        Route::patch('supplier-products/{supplierProduct}', [AdminSupplierProductController::class, 'update'])->whereNumber('supplierProduct');
-        Route::delete('supplier-products/{supplierProduct}', [AdminSupplierProductController::class, 'destroy'])->whereNumber('supplierProduct');
-    });
-
-    Route::prefix('purchase-orders')->middleware('can.permission:purchases')->group(function (): void {
-        Route::get('', [AdminPurchaseOrderController::class, 'index']);
-        Route::post('', [AdminPurchaseOrderController::class, 'store']);
-        Route::get('{purchaseOrder}', [AdminPurchaseOrderController::class, 'show'])->whereNumber('purchaseOrder');
-        Route::patch('{purchaseOrder}', [AdminPurchaseOrderController::class, 'update'])->whereNumber('purchaseOrder');
-        Route::post('{purchaseOrder}/submit', [AdminPurchaseOrderController::class, 'submit'])->whereNumber('purchaseOrder');
-        Route::post('{purchaseOrder}/order', [AdminPurchaseOrderController::class, 'order'])->whereNumber('purchaseOrder');
-        Route::post('{purchaseOrder}/cancel', [AdminPurchaseOrderController::class, 'cancel'])->whereNumber('purchaseOrder');
-        Route::post('{purchaseOrder}/receipts', [AdminPurchaseOrderController::class, 'receipt'])->whereNumber('purchaseOrder');
-        Route::get('{purchaseOrder}/receipts', [AdminPurchaseOrderController::class, 'receipts'])->whereNumber('purchaseOrder');
-
-        // Management-grant transitions (§16 / §24).
-        Route::post('{purchaseOrder}/approve', [AdminPurchaseOrderController::class, 'approve'])
-            ->whereNumber('purchaseOrder')->middleware('can.permission:purchases.manage');
-        Route::post('{purchaseOrder}/close', [AdminPurchaseOrderController::class, 'close'])
-            ->whereNumber('purchaseOrder')->middleware('can.permission:purchases.manage');
-    });
-
-    Route::prefix('goods-receipts')->middleware('can.permission:purchases')->group(function (): void {
-        Route::get('', [AdminGoodsReceiptController::class, 'index']);
-        Route::get('{goodsReceipt}', [AdminGoodsReceiptController::class, 'show'])->whereNumber('goodsReceipt');
-        Route::post('{goodsReceipt}/cancel', [AdminGoodsReceiptController::class, 'cancel'])
-            ->whereNumber('goodsReceipt')->middleware('can.permission:purchases.manage');
-    });
-
-    Route::prefix('supplier-returns')->middleware('can.permission:returns')->group(function (): void {
-        Route::get('', [AdminSupplierReturnController::class, 'index']);
-        Route::post('', [AdminSupplierReturnController::class, 'store']);
-        Route::get('{supplierReturn}', [AdminSupplierReturnController::class, 'show'])->whereNumber('supplierReturn');
-        Route::post('{supplierReturn}/cancel', [AdminSupplierReturnController::class, 'cancel'])->whereNumber('supplierReturn');
     });
 
     /* -----------------------------------------------------------------

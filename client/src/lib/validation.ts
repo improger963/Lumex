@@ -160,8 +160,6 @@ export const productFormSchema = z
       )
       .optional(),
     sku: z.string().trim().min(2, { message: 'validation.required' }),
-    supplierId: z.string().max(150).optional(),
-    supplierProductCode: z.string().trim().max(100).optional(),
     active: z.boolean(),
     availabilityType: z
       .union([

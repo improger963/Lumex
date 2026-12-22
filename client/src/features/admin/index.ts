@@ -17,9 +17,6 @@ export {
   useAdminBulkUpdateProducts,
   useAdminValidateProductsCsv,
   useAdminImportProductsCsv,
-  useAdminStockMovements,
-  useAdminAdjustStock,
-  useAdminUpdateLowStockThreshold,
 } from '../../hooks/admin/useAdminProducts';
 export {
   useAdminCategories,

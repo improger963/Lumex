@@ -8,12 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Warehouse root (Backend V4 §05).
+ * Warehouse root — Phase 02: warehouse management was retired.
  *
- * Operational record only — names, addresses and notes are entered by staff;
- * nothing is seeded with invented locations. Deactivation (is_active=false)
- * is the safe off-ramp; deletion is refused while inventory references exist
- * (restrict FKs + DeleteWarehouse guard).
+ * The single active row is the logical stock warehouse (code
+ * LUMEX-STOCK, created by migration 2026_12_22_000200) that every balance
+ * and movement resolves through InventoryEngine. All other rows are
+ * immutable archive history; the relations below exist only to answer
+ * archival questions and are never written by active business operations.
  */
 class Warehouse extends Model
 {

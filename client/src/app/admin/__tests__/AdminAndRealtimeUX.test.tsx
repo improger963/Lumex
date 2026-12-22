@@ -112,9 +112,8 @@ const INVENTORY_PICTURE = {
   sku: ADMIN_PRODUCT.sku,
   name: ADMIN_PRODUCT.name,
   unit: 'pcs',
-  totals: { onHand: 12, reserved: 2, available: 10, incoming: 4 },
-  inTransit: 4,
-  balances: [],
+  version: null,
+  totals: { onHand: 12, reserved: 2, available: 10 },
 };
 
 vi.mock('../../../services/apiClient', async (importOriginal) => {
@@ -130,8 +129,7 @@ vi.mock('../../../services/apiClient', async (importOriginal) => {
       adminGetCategoryAttributes: async () => [],
       adminGetAttributes: async () => [],
       adminGetOrderProductIds: async () => [],
-      adminGetSuppliers: async () => [],
-      adminGetProductReceipts: async () => [],
+      adminGetStockMovements: async () => [],
       adminSuggestProductSku: async () => 'LX-015',
       adminGetOrders: async () => EMPTY_PAGE,
       adminGetChatConversations: async () => [CHAT_CONV],
@@ -499,7 +497,6 @@ describe('BUG-015 product editor regressions', () => {
     await waitFor(() => expect(screen.getByTestId('product-inventory-on-hand').textContent).toBe('12'));
     expect(screen.getByTestId('product-inventory-reserved').textContent).toBe('2');
     expect(screen.getByTestId('product-inventory-available').textContent).toBe('10');
-    expect(screen.getByTestId('product-inventory-incoming').textContent).toBe('4');
     expect(document.getElementById('product-stock')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('adminExtra.inventoryAdjust') }));
     const adjustDialog = await screen.findByRole('dialog');

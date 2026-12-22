@@ -155,7 +155,7 @@ export function DashboardPage() {
 
   const quickActionCards = [
     { to: '/admin/products/new', icon: Plus, title: t('admin.dashboard.quickActions.addProduct') },
-    { to: '/admin/inventory', icon: Package, title: t('adminV7.updateInventory') },
+    { to: '/admin/products?stock=low', icon: Package, title: t('adminV7.updateInventory') },
     { to: '/admin/promotions?new=1', icon: Percent, title: t('adminV7.createDiscount') },
     { to: '/admin/content/slider', icon: Sparkles, title: t('adminV7.changeBanner') },
     { to: '/admin/content/daily-offer', icon: Ticket, title: t('adminV7.changeDailyOffer') },
@@ -301,7 +301,7 @@ export function DashboardPage() {
           </div>
 
           <Link
-            to="/admin/inventory?low=1"
+            to="/admin/products?stock=low"
             className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-lime-700 shadow-1 transition-colors hover:border-lime-700 hover:bg-lime-50 sm:min-h-9"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>

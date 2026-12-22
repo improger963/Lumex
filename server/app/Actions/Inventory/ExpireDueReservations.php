@@ -7,7 +7,6 @@ use App\Enums\AuditEvent;
 use App\Enums\MovementType;
 use App\Enums\ReservationStatus;
 use App\Models\InventoryReservation;
-use App\Models\Warehouse;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\CatalogCache;
@@ -52,15 +51,8 @@ final class ExpireDueReservations
                     return;
                 }
 
-                $warehouse = Warehouse::query()->find($fresh->warehouse_id);
-                if ($warehouse === null) {
-                    $skipped++;
-
-                    return;
-                }
-
                 $sellable = $this->sellables->resolve((string) $fresh->sellable_type, (int) $fresh->sellable_id);
-                $applied = $this->engine->apply($sellable, $warehouse, MovementType::ReservationReleased, (string) $fresh->quantity, [
+                $applied = $this->engine->apply($sellable, MovementType::ReservationReleased, (string) $fresh->quantity, [
                     'reference_type' => 'reservation',
                     'reference_id' => (string) $fresh->id,
                     'reason' => 'expiry',

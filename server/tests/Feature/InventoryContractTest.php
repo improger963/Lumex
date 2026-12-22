@@ -5,17 +5,22 @@ namespace Tests\Feature;
 use App\Enums\AccountStatus;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\PricingConfigSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * End-to-end coverage for Backend V4 inventory, warehouses, transfers and counts
- * (spec §08–§13 / §22). Reuses the V3 harness (SQLite in-memory, array cache, null
- * broadcast, sync queue) and drives the real HTTP stack so the enforced guarantees
- * are asserted exactly as the admin SPA observes them: the engine is the single
- * writer of balances, availability is server-derived, warehouse invariants hold,
- * and every lifecycle verb transitions the way the contract promises.
+ * End-to-end coverage for the Phase 02 simplified stock surface. The
+ * warehouse console, transfers, counts, imports and manual reservations were
+ * retired together with warehouse management; what remains is the single
+ * logical balance (InventoryEngine is the only stock writer), authorized
+ * adjustments with idempotent replay, the per-sellable picture and the
+ * movement ledger — plus the placement guard that keeps orders from
+ * overselling a balance that does not exist. Reuses the shared harness
+ * (SQLite in-memory, array cache, null broadcast, sync queue) and drives the
+ * real HTTP stack so the guarantees are asserted exactly as the admin SPA
+ * observes them.
  */
 final class InventoryContractTest extends TestCase
 {
@@ -25,42 +30,15 @@ final class InventoryContractTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesAndPermissionsSeeder::class);
-    }
-
-    public function test_warehouse_create_keeps_a_single_default_and_lists(): void
-    {
-        $admin = $this->makeAdmin();
-
-        $first = $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => 'MAIN',
-            'name' => 'Main Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->assertJsonPath('code', 'MAIN')->assertJsonPath('isDefault', true);
-
-        $second = $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => 'ANNEX',
-            'name' => 'Annex',
-        ])->assertCreated();
-
-        // Exactly one default survives (§12): the second write must not create a
-        // second default, and the first flag is either honoured or moved.
-        $defaults = collect($this->actingAs($admin)->getJson('/api/v1/admin/warehouses')
-            ->assertOk()->json('items'))
-            ->filter(fn (array $w) => $w['isDefault'])->all();
-
-        $this->assertCount(1, $defaults);
-        $this->assertNotSame($first->json('id'), null);
-        $this->assertNotSame($second->json('id'), null);
+        $this->seed(PricingConfigSeeder::class);
     }
 
     public function test_adjustment_writes_movement_and_authoritative_balance(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH1');
         $productId = $this->publishProduct($admin, 'LX-INV-1');
 
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',
@@ -68,21 +46,35 @@ final class InventoryContractTest extends TestCase
         ])->assertCreated()->assertJsonPath('replayed', false)
             ->assertJsonPath('movement.onHandAfter', 12);
 
-        // The picture is derived server-side, never recomputed by the client (§28).
+        // The picture is derived server-side from the single logical balance.
         $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
             ->assertJsonPath('sku', 'LX-INV-1')
+            ->assertJsonPath('sellableType', 'product')
+            ->assertJsonPath('sellableId', (string) $productId)
             ->assertJsonPath('totals.onHand', 12)
+            ->assertJsonPath('totals.reserved', 0)
             ->assertJsonPath('totals.available', 12);
+    }
+
+    public function test_unknown_sku_picture_reports_zero_balances(): void
+    {
+        $admin = $this->makeAdmin();
+        $productId = $this->publishProduct($admin, 'LX-INV-0');
+
+        // A sellable without any adjustment has an empty picture, not an error.
+        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
+            ->assertJsonPath('totals.onHand', 0)
+            ->assertJsonPath('totals.reserved', 0)
+            ->assertJsonPath('totals.available', 0)
+            ->assertJsonPath('version', null);
     }
 
     public function test_adjustment_replays_on_same_idempotency_key(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH2');
         $productId = $this->publishProduct($admin, 'LX-INV-2');
 
         $body = [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'restock',
@@ -100,141 +92,184 @@ final class InventoryContractTest extends TestCase
             ->assertJsonPath('totals.onHand', 5);
     }
 
-    public function test_reservation_holds_availability_and_settles(): void
+    public function test_negative_adjustment_cannot_oversell_reserved_stock(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH3');
         $productId = $this->publishProduct($admin, 'LX-INV-3');
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
-        $reserved = $this->actingAs($admin)->postJson('/api/v1/admin/inventory/reservations', [
-            'warehouseId' => $warehouseId,
-            'sellableType' => 'product',
-            'sellableId' => $productId,
-            'quantity' => 4,
-            'referenceType' => 'manual_hold',
-        ])->assertCreated();
-        $reservationId = $reserved->json('reservation.id');
-        $reserved->assertJsonPath('reservation.status', 'active');
+        // Reserve 4 units through a real order (§05 lifecycle fence below).
+        $customer = $this->makeUser('buyer-inv3@'.uniqid().'example.com', 'customer');
+        $this->placeOrderFor($customer, $productId, 4);
 
-        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
+        $this->actingAs($admin)->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
             ->assertJsonPath('totals.onHand', 10)
             ->assertJsonPath('totals.reserved', 4)
             ->assertJsonPath('totals.available', 6);
 
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/reservations/{$reservationId}/settle", ['to' => 'released'])
-            ->assertOk()->assertJsonPath('reservation.status', 'released');
+        // The engine never drops below the reserved floor: a 6-unit write-off
+        // is refused, only what stays above reserved is writable.
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'reason' => 'damaged',
+            'quantity' => -7,
+        ])->assertStatus(409)->assertJsonPath('code', 'INSUFFICIENT_STOCK');
 
-        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
-            ->assertJsonPath('totals.reserved', 0)
-            ->assertJsonPath('totals.available', 10);
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'reason' => 'damaged',
+            'quantity' => -6,
+        ])->assertCreated()->assertJsonPath('movement.onHandAfter', 4);
     }
 
-    public function test_transfer_moves_stock_between_warehouses(): void
+    public function test_movements_ledger_filters_by_product(): void
     {
         $admin = $this->makeAdmin();
-        $from = $this->createWarehouse($admin, 'SRC');
-        $to = $this->createWarehouse($admin, 'DST');
         $productId = $this->publishProduct($admin, 'LX-INV-4');
-        $this->adjust($admin, $from, $productId, 9);
+        $otherId = $this->publishProduct($admin, 'LX-INV-5');
 
-        $created = $this->actingAs($admin)->postJson('/api/v1/admin/inventory/transfers', [
-            'fromWarehouseId' => $from,
-            'toWarehouseId' => $to,
-            'lines' => [['sellableType' => 'product', 'sellableId' => $productId, 'requestedQty' => 9]],
-        ])->assertCreated()->assertJsonPath('status', 'draft');
+        $this->adjust($admin, $productId, 3);
+        $this->adjust($admin, $otherId, 8);
 
-        $transferId = $created->json('id');
-        $itemId = $created->json('items.0.id');
+        $this->actingAs($admin)->getJson('/api/v1/admin/inventory/movements?productId='.$productId)
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.sku', 'LX-INV-4')
+            ->assertJsonPath('items.0.onHandAfter', 3);
 
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/transfers/{$transferId}/approve")->assertOk()
-            ->assertJsonPath('status', 'approved');
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/transfers/{$transferId}/dispatch")->assertOk()
-            ->assertJsonPath('status', 'dispatched');
-
-        // Source is drained on dispatch; destination learns nothing until receipt (§12).
-        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
-            ->assertJsonPath('inTransit', 9);
-
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/transfers/{$transferId}/receive", [
-            'lines' => [$itemId => 9],
-        ])->assertOk()->assertJsonPath('status', 'received');
-
-        $picture = $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk();
-        $picture->assertJsonPath('totals.onHand', 9)->assertJsonPath('inTransit', 0);
-        $balances = collect($picture->json('balances'))->keyBy(fn (array $b) => (string) $b['warehouseId']);
-        $this->assertEquals(0, (float) $balances->get((string) $from)['onHand']);
-        $this->assertEquals(9, (float) $balances->get((string) $to)['onHand']);
+        $this->actingAs($admin)->getJson('/api/v1/admin/inventory/movements?sellableType=product&sellableId='.$otherId)
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.sku', 'LX-INV-5');
     }
 
-    public function test_count_records_and_approve_true_up_balance(): void
+    public function test_placement_fences_stock_and_cancellation_releases_it(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH5');
-        $productId = $this->publishProduct($admin, 'LX-INV-5');
-        $this->adjust($admin, $warehouseId, $productId, 7);
-
-        $created = $this->actingAs($admin)->postJson('/api/v1/admin/inventory/counts', [
-            'warehouseId' => $warehouseId,
-            'scope' => 'full',
-            'name' => 'Monthly count',
-        ])->assertCreated()->assertJsonPath('status', 'draft');
-        $countId = $created->json('id');
-
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/counts/{$countId}/lines", [
-            'lines' => [['sellableType' => 'product', 'sellableId' => $productId, 'countedQty' => 6]],
-        ])->assertOk();
-
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/counts/{$countId}/submit")->assertOk()
-            ->assertJsonPath('status', 'pending_approval');
-        $this->actingAs($admin)->postJson("/api/v1/admin/inventory/counts/{$countId}/approve")->assertOk()
-            ->assertJsonPath('status', 'completed');
-
-        // Approval posts the difference through the engine — on-hand equals counted.
-        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
-            ->assertJsonPath('totals.onHand', 6);
-    }
-
-    public function test_warehouse_delete_deactivates_when_history_exists(): void
-    {
-        $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH6');
+        $customer = $this->makeUser('buyer-inv6@'.uniqid().'example.com', 'customer');
         $productId = $this->publishProduct($admin, 'LX-INV-6');
-        $this->adjust($admin, $warehouseId, $productId, 3);
+        $this->adjust($admin, $productId, 5);
 
-        $this->actingAs($admin)->deleteJson("/api/v1/admin/warehouses/{$warehouseId}")
-            ->assertOk()->assertJsonPath('deactivated', true);
+        // Overselling is refused at placement: the guard sees no coverable
+        // available quantity and never creates a reservation row.
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'quantity' => 9,
+        ])->assertCreated();
 
-        $this->getJson('/api/v1/admin/warehouses')->assertOk()
-            ->assertJsonPath('items.0.isActive', false);
+        $uuid = $this->actingAs($customer)->postJson('/api/v1/checkout')->assertCreated()->json('id');
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'pickup',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")->assertOk();
+
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => 'inv-oos-0001',
+            'confirmed' => true,
+        ])->assertStatus(409)->assertJsonPath('code', 'OUT_OF_STOCK');
+
+        // Nothing was reserved or sold by the refused attempt.
+        $this->actingAs($admin)->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
+            ->assertJsonPath('totals.onHand', 5)
+            ->assertJsonPath('totals.reserved', 0);
+
+        // The same cart line cannot become coverable; clear the cart and add
+        // a quantity the balance actually covers.
+        $this->actingAs($customer)->deleteJson('/api/v1/cart')->assertOk();
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'quantity' => 2,
+        ])->assertCreated();
+
+        // A coverable quantity places cleanly, reserves once and cancels back.
+        $placed = $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => 'inv-oos-0002',
+            'confirmed' => true,
+        ])->assertCreated()->assertJsonPath('order.status', 'pending');
+
+        $this->actingAs($admin)->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
+            ->assertJsonPath('totals.reserved', 2);
+
+        $this->actingAs($customer)->postJson('/api/v1/account/orders/'.$placed->json('order.id').'/cancel', [
+            'reasonCode' => 'changed_mind',
+        ])->assertOk()->assertJsonPath('restocked', true);
+
+        $this->actingAs($admin)->getJson("/api/v1/admin/inventory/product:{$productId}")->assertOk()
+            ->assertJsonPath('totals.onHand', 5)
+            ->assertJsonPath('totals.reserved', 0)
+            ->assertJsonPath('totals.available', 5);
     }
 
-    public function test_inventory_requires_permission(): void
+    public function test_retired_warehouse_and_procurement_endpoints_are_gone(): void
     {
-        $this->getJson('/api/v1/admin/inventory')->assertUnauthorized();
+        $admin = $this->makeAdmin();
+
+        foreach ([
+            '/api/v1/admin/warehouses',
+            '/api/v1/admin/inventory/transfers',
+            '/api/v1/admin/inventory/counts',
+            '/api/v1/admin/inventory/reservations',
+            '/api/v1/admin/inventory/planning',
+            '/api/v1/admin/inventory/low-stock',
+            '/api/v1/admin/suppliers',
+            '/api/v1/admin/purchase-orders',
+            '/api/v1/admin/goods-receipts',
+            '/api/v1/admin/supplier-returns',
+        ] as $path) {
+            $this->actingAs($admin)->getJson($path)->assertNotFound();
+        }
+    }
+
+    public function test_inventory_surface_requires_permission(): void
+    {
+        $productId = 1;
+
+        $this->getJson("/api/v1/admin/inventory/product:{$productId}")->assertUnauthorized();
 
         $customer = $this->makeUser('cust-inv@example.com', 'customer');
-        $this->actingAs($customer)->getJson('/api/v1/admin/inventory')->assertForbidden();
+        $this->actingAs($customer)->getJson("/api/v1/admin/inventory/product:{$productId}")->assertForbidden();
+        $this->actingAs($customer)->postJson('/api/v1/admin/inventory/adjustments', [])->assertForbidden();
     }
 
     /* ------------------------------------------------------------------ */
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => "Warehouse {$code}",
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, int $qty): void
+    private function adjust(User $admin, int $productId, float $quantity): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',
-            'quantity' => $qty,
+            'quantity' => $quantity,
+        ])->assertCreated();
+    }
+
+    /**
+     * Cart + checkout through to placement for an authenticated customer,
+     * so reservation behaviour is exercised through the real pipeline.
+     */
+    private function placeOrderFor(User $customer, int $productId, int $quantity): void
+    {
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'quantity' => $quantity,
+        ])->assertCreated();
+
+        $uuid = $this->actingAs($customer)->postJson('/api/v1/checkout')->assertCreated()->json('id');
+        $this->actingAs($customer)->patchJson("/api/v1/checkout/{$uuid}", [
+            'deliveryMethod' => 'pickup',
+            'paymentMethod' => 'cash_on_delivery',
+        ])->assertOk();
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/quote")->assertOk();
+
+        $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", [
+            'idempotencyKey' => 'inv-place-'.uniqid(),
+            'confirmed' => true,
         ])->assertCreated();
     }
 

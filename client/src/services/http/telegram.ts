@@ -21,7 +21,6 @@ export type TelegramCategoryKey =
   | 'returns'
   | 'chat'
   | 'inventory'
-  | 'procurement'
   | 'finance'
   | 'operations'
   | 'summary';

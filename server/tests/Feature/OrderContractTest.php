@@ -8,6 +8,7 @@ use App\Enums\CheckoutStatus;
 use App\Models\ChatConversation;
 use App\Models\CheckoutSession;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PricingConfigSeeder;
@@ -38,9 +39,8 @@ final class OrderContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-ORD');
         $productId = $this->publishProduct($admin, 'LX-ORD-1');
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
         // §04-§09 — the authenticated cart is re-priced on every read.
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
@@ -131,9 +131,8 @@ final class OrderContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-KEY');
         $productId = $this->publishProduct($admin, 'LX-ORD-2');
-        $this->adjust($admin, $warehouseId, $productId, 5);
+        $this->adjust($admin, $productId, 5);
 
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
             'sellableType' => 'product',
@@ -158,9 +157,8 @@ final class OrderContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('sku-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-SKU');
         $productId = $this->publishProduct($admin, 'LX-ORD-SKU');
-        $this->adjust($admin, $warehouseId, $productId, 5);
+        $this->adjust($admin, $productId, 5);
 
         // The storefront addresses lines by SKU; the server resolves the sellable.
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
@@ -184,9 +182,8 @@ final class OrderContractTest extends TestCase
     public function test_guest_places_order_and_can_track_it_with_its_token(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-GST');
         $productId = $this->publishProduct($admin, 'LX-ORD-3');
-        $this->adjust($admin, $warehouseId, $productId, 6);
+        $this->adjust($admin, $productId, 6);
 
         // Drop the fixture principals so the flow below is a true guest (§05).
         $this->app['auth']->forgetGuards();
@@ -249,9 +246,8 @@ final class OrderContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-PAY');
         $productId = $this->publishProduct($admin, 'LX-ORD-4');
-        $this->adjust($admin, $warehouseId, $productId, 3);
+        $this->adjust($admin, $productId, 3);
 
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
             'sellableType' => 'product',
@@ -283,9 +279,8 @@ final class OrderContractTest extends TestCase
         $admin = $this->makeAdmin();
         $owner = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
         $intruder = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-OWN');
         $productId = $this->publishProduct($admin, 'LX-ORD-5');
-        $this->adjust($admin, $warehouseId, $productId, 4);
+        $this->adjust($admin, $productId, 4);
 
         $this->actingAs($owner)->postJson('/api/v1/cart/items', [
             'sellableType' => 'product',
@@ -308,9 +303,8 @@ final class OrderContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-TTL');
         $productId = $this->publishProduct($admin, 'LX-ORD-6');
-        $this->adjust($admin, $warehouseId, $productId, 3);
+        $this->adjust($admin, $productId, 3);
 
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
             'sellableType' => 'product',
@@ -343,9 +337,8 @@ final class OrderContractTest extends TestCase
     public function test_a_guest_order_does_not_carry_a_visitor_id_claimed_by_another_browser(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-D10');
         $productId = $this->publishProduct($admin, 'LX-ORD-D10');
-        $this->adjust($admin, $warehouseId, $productId, 5);
+        $this->adjust($admin, $productId, 5);
 
         // Drop the fixture principals so the flow below is a true guest (§05).
         $this->app['auth']->forgetGuards();
@@ -413,22 +406,12 @@ final class OrderContractTest extends TestCase
 
     private function productId(string $sku): int
     {
-        return (int) \App\Models\Product::query()->where('sku', $sku)->value('id');
+        return (int) Product::query()->where('sku', $sku)->value('id');
     }
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => $code.' Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    private function adjust(User $admin, int $productId, float $quantity): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

@@ -6,24 +6,12 @@
 // every method now delegates to its HTTP transport, which accepts the same
 // shapes.
 
-import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OperationInput, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StockMovementReason, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
+import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
 
 export type AdminAdjustOrderPromiseArgs = [
   id: string,
   payload: { minDate: string; maxDate: string; reason: string },
   options?: { expectedVersion?: number },
-];
-
-export type AdminAdjustStockArgs = [
-  params: {
-  productId: string;
-  delta: number;
-  reason: Extract<StockMovementReason, 'restock' | 'deduction' | 'damage' | 'correction'>;
-  note?: string;
-  variantId?: string;
-  operationId?: string;
-  expectedVersion?: number;
-},
 ];
 
 export type AdminBulkDeleteDiscountArgs = [
@@ -312,12 +300,6 @@ export type AdminUpdateCouponArgs = [
 
 export type AdminUpdateFinanceSettingsArgs = [
   payload: Partial<FinanceSettings>,
-];
-
-export type AdminUpdateLowStockThresholdArgs = [
-  productId: string,
-  threshold: number,
-  operation?: OperationInput,
 ];
 
 export type AdminUpdateNotificationTemplateArgs = [

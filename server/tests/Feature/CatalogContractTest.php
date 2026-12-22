@@ -419,13 +419,8 @@ final class CatalogContractTest extends TestCase
         $blueInStock = $this->publishProductWithAttributes($admin, $root, 'LX-F-BLUE-1', 300, ['color' => 'blue']);
         $this->publishProductWithAttributes($admin, ['id' => $childId], 'LX-F-CHILD-1', 400, ['color' => 'red']);
 
-        $warehouseId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => 'FACET-WH',
-            'name' => 'Facet Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-        $this->adjust($admin, $warehouseId, $redInStock, 5);
-        $this->adjust($admin, $warehouseId, $blueInStock, 3);
+        $this->adjust($admin, $redInStock, 5);
+        $this->adjust($admin, $blueInStock, 3);
 
         $facets = $this->getJson('/api/v1/catalog/filters')->assertOk()->json();
 
@@ -584,12 +579,8 @@ final class CatalogContractTest extends TestCase
             "/api/v1/admin/catalog/products/preview/{$slug}",
             '/api/v1/admin/catalog/products/ordered-product-ids',
             '/api/v1/admin/catalog/attributes',
-            '/api/v1/admin/inventory',
-            '/api/v1/admin/inventory/low-stock',
-            '/api/v1/admin/inventory/planning',
             '/api/v1/admin/pricing/promotions',
             '/api/v1/admin/pricing/product-discounts',
-            '/api/v1/admin/inventory/counts',
             '/api/v1/admin/finance/reports/best-sellers',
             '/api/v1/admin/finance/reports/product-profitability',
         ];
@@ -725,15 +716,8 @@ final class CatalogContractTest extends TestCase
             'combination' => ['color' => 'Blue'],
         ])->assertCreated()->json('id');
 
-        $warehouseId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => 'VARIANT-WH',
-            'name' => 'Variant Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-
         foreach ([[$variantId, 7], [$otherId, 3]] as [$sellableId, $quantity]) {
             $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-                'warehouseId' => $warehouseId,
                 'sellableType' => 'variant',
                 'sellableId' => $sellableId,
                 'reason' => 'opening',
@@ -796,10 +780,9 @@ final class CatalogContractTest extends TestCase
         return $id;
     }
 
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    private function adjust(User $admin, int $productId, float $quantity): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

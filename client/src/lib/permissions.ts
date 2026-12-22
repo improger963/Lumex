@@ -25,9 +25,6 @@ export type Capability =
   | 'orders.fulfill'
   | 'orders.documents'
   | 'inventory'
-  | 'suppliers'
-  | 'purchases'
-  | 'purchases.manage'
   | 'returns'
   | 'returns.refund'
   // Money operations (Backend V7 §08–§17 / §38–§40). The server grants both of
@@ -92,8 +89,6 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   'orders.fulfill',
   'orders.documents',
   'inventory',
-  'suppliers',
-  'purchases',
   'returns',
   'payments',
   'delivery',
@@ -127,7 +122,6 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'taxConfig',
   'bulkPrices',
   'pricingHistory',
-  'purchases.manage',
   'returns.refund',
   'products.costPrice',
   'products.margin',
@@ -205,8 +199,6 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   brands: 'brands',
   orders: 'orders',
   inventory: 'inventory',
-  suppliers: 'suppliers',
-  purchases: 'purchases',
   returns: 'returns',
   // V8.3.4 — the payment console needs `payments`; the refund screen is readable
   // with `returns` (server policy also accepts `payments`), while approve /

@@ -32,11 +32,10 @@ final class FinanceReportTest extends TestCase
     public function test_the_report_projects_a_placed_order_from_real_ledger_data(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-FIN');
         $productId = $this->publishProduct($admin, 'LX-FIN-1');
         // Opening stock at a known unit cost so the reserved balance (and the
         // order item's frozen cost) carry a real COGS figure.
-        $this->adjust($admin, $warehouseId, $productId, 10, 4000);
+        $this->adjust($admin, $productId, 10, 4000);
 
         // Place a real order through the manual-order pipeline so the report has
         // an order with items, a frozen cost and a tax figure to aggregate. The
@@ -102,9 +101,8 @@ final class FinanceReportTest extends TestCase
     public function test_the_markup_simulation_projects_from_real_order_lines(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-SIM');
         $productId = $this->publishProduct($admin, 'LX-SIM-1');
-        $this->adjust($admin, $warehouseId, $productId, 10, 4000);
+        $this->adjust($admin, $productId, 10, 4000);
 
         $quote = $this->quote($admin, $productId);
         $this->actingAs($admin)->postJson('/api/v1/admin/orders/manual', [
@@ -146,19 +144,9 @@ final class FinanceReportTest extends TestCase
         ])->assertOk();
     }
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => $code.' Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity, ?int $unitCost = null): void
+    private function adjust(User $admin, int $productId, float $quantity, ?int $unitCost = null): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', array_filter([
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

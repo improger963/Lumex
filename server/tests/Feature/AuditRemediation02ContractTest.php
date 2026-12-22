@@ -609,9 +609,8 @@ final class AuditRemediation02ContractTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeCustomer();
-        $warehouseId = $this->createWarehouse($admin, 'WH-AR2');
         $productId = $this->publishProduct($admin, 'LX-AR2-1');
-        $this->adjust($admin, $warehouseId, $productId, 4, 3000);
+        $this->adjust($admin, $productId, 4, 3000);
 
         // Place two units at a verified 3000 acquisition cost.
         $orderId = $this->placeOrder($customer, $productId, 2);
@@ -662,7 +661,6 @@ final class AuditRemediation02ContractTest extends TestCase
         // F30 — the restock reverses 6000 total, one posting per disposition.
         $restock = $this->actingAs($admin)->postJson("/api/v1/admin/returns/{$returnId}/restock", [
             'dispositionIds' => $dispositionIds,
-            'warehouseId' => $warehouseId,
         ])->assertOk();
         $this->assertSame(6000, (int) $restock->json('restock_cost_minor'));
 
@@ -961,19 +959,9 @@ final class AuditRemediation02ContractTest extends TestCase
         ])->assertCreated()->json('order.id');
     }
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => $code.' Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity, ?int $unitCost = null): void
+    private function adjust(User $admin, int $productId, float $quantity, ?int $unitCost = null): void
     {
         $payload = [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

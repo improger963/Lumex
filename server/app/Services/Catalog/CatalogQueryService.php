@@ -284,19 +284,19 @@ final class CatalogQueryService
     }
 
     /**
-     * Products with at least one sellable unit in an active warehouse.
+     * Products with at least one sellable unit in the logical stock warehouse.
      *
      * Public and shared: the admin directory answers the same question about the
-     * same balances, so the predicate lives here once (§ "no duplicate logic").
+     * same balances, so the predicate lives here once ("no duplicate logic").
      */
     public function applySellableStock(Builder $query): void
     {
-        $query->whereExists(function ($q): void {
+        $logicalId = $this->logicalWarehouseId();
+        $query->whereExists(function ($q) use ($logicalId): void {
             $q->select(DB::raw(1))
                 ->from('inventory_balances as ib')
-                ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
                 ->whereColumn('ib.product_id', 'products.id')
-                ->where('w.is_active', true)
+                ->where('ib.warehouse_id', $logicalId)
                 ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty');
         });
     }
@@ -359,7 +359,8 @@ final class CatalogQueryService
             // identical in spirit to the storefront's own ready/delayed split.
             'delivery_asc' => $query
                 ->orderByRaw(
-                    '(CASE WHEN EXISTS (SELECT 1 FROM inventory_balances ib INNER JOIN warehouses w ON w.id = ib.warehouse_id WHERE ib.product_id = products.id AND w.is_active = 1 AND ib.on_hand_qty > ib.reserved_qty) THEN 0 ELSE 1 END)'
+                    '(CASE WHEN EXISTS (SELECT 1 FROM inventory_balances ib WHERE ib.product_id = products.id AND ib.warehouse_id = ? AND ib.on_hand_qty > ib.reserved_qty) THEN 0 ELSE 1 END)',
+                    [$this->logicalWarehouseId()],
                 )
                 ->orderBy('id'),
             default => $term !== ''
@@ -388,12 +389,12 @@ final class CatalogQueryService
         }
 
         if ($level === 'low') {
-            $query->whereExists(function ($q): void {
+            $logicalId = $this->logicalWarehouseId();
+            $query->whereExists(function ($q) use ($logicalId): void {
                 $q->select(DB::raw(1))
                     ->from('inventory_balances as ib')
-                    ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
                     ->whereColumn('ib.product_id', 'products.id')
-                    ->where('w.is_active', true)
+                    ->where('ib.warehouse_id', $logicalId)
                     ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty')
                     ->whereRaw(
                         '(ib.on_hand_qty - ib.reserved_qty) <= COALESCE(ib.reorder_qty, ib.min_stock_qty)',
@@ -409,14 +410,24 @@ final class CatalogQueryService
         // `whereDoesntExist` does not exist on the query builder — PHP would
         // swallow it as a dynamic `where('doesnt_exist', $closure)` and emit an
         // unresolvable column. The real negated form is `whereNotExists`.
-        $query->whereNotExists(function ($q): void {
+        $logicalId = $this->logicalWarehouseId();
+        $query->whereNotExists(function ($q) use ($logicalId): void {
             $q->select(DB::raw(1))
                 ->from('inventory_balances as ib')
-                ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
                 ->whereColumn('ib.product_id', 'products.id')
-                ->where('w.is_active', true)
+                ->where('ib.warehouse_id', $logicalId)
                 ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty');
         });
+    }
+
+    /** The single logical stock warehouse id (Phase 02), cached per request. */
+    private ?int $logicalWarehouseId = null;
+
+    private function logicalWarehouseId(): int
+    {
+        return $this->logicalWarehouseId ??= (int) DB::table('warehouses')
+            ->where('code', (string) config('lumex.inventory.logical_warehouse_code', 'LUMEX-STOCK'))
+            ->value('id');
     }
 
     /**

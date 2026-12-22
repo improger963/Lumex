@@ -306,7 +306,6 @@ final class AdminReturnController extends Controller
         $data = $request->validate([
             'dispositionIds' => ['required', 'array', 'min:1'],
             'dispositionIds.*' => ['integer', 'min:1'],
-            'warehouseId' => ['nullable', 'integer', 'exists:warehouses,id'],
         ]);
 
         try {
@@ -314,7 +313,6 @@ final class AdminReturnController extends Controller
                 $return,
                 $admin,
                 array_map('intval', $data['dispositionIds']),
-                isset($data['warehouseId']) ? (int) $data['warehouseId'] : null,
             );
         } catch (RuntimeException $e) {
             throw new ApiException(422, strtoupper($e->getMessage()), 'Return could not be restocked.');

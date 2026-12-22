@@ -34,8 +34,7 @@ const ALL_EVENTS: DomainEvent[] = [
   'deliveryChanged',
   // Run B retail domains: each is published post-commit through apiClient and
   // mapped in DOMAIN_INVALIDATION_MAP + the RealtimeClient incoming switch.
-  'supplierChanged',
-  'purchaseChanged',
+  // (supplierChanged/purchaseChanged were retired with procurement in Phase 02.)
   'returnChanged',
   'customerChanged',
   // V8.3.3: treasury and CRM are backend-only surfaces. Their mutations bust the

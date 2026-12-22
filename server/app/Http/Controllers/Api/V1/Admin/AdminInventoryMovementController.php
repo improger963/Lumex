@@ -31,6 +31,11 @@ final class AdminInventoryMovementController extends Controller
         if (($warehouseId = $request->input('warehouseId')) !== null && $warehouseId !== '') {
             $query->where('warehouse_id', (int) $warehouseId);
         }
+        if (($productId = $request->input('productId')) !== null && $productId !== '') {
+            // Product-scoped history for the product editor's stock tab; the
+            // mirrored product_id column covers variant movements of the product.
+            $query->where('product_id', (int) $productId);
+        }
         if (($type = $request->input('type')) !== null && $type !== '') {
             $validated = $request->validate(['type' => ['string', Rule::in(array_column(MovementType::cases(), 'value'))]]);
             $query->where('type', $validated['type']);

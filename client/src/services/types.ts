@@ -273,8 +273,6 @@ export type Product = {
   lowStockThreshold?: number;
   sku: string;
   barcode?: string;
-  supplierId?: string;
-  supplierProductCode?: string;
   archivedAt?: string;
   internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
   active: boolean;
@@ -293,7 +291,7 @@ export type Product = {
 
 export type PublicProduct = Omit<
   Product,
-  'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'
+  'cost' | 'markupPercent' | 'internalCode'
 > & {
   activePromoSource?: 'product' | 'category' | 'brand';
   /** Resolved pricing produced by the pricing engine (single source of truth). */
@@ -716,11 +714,14 @@ export type StockMovementReason =
   | 'damage'
   | 'correction';
 
-/** The inventory commit shape accepted by the inventory transport. */
-export type InventoryChange =
-  | { kind: 'adjust'; delta: number; reason: 'restock' | 'deduction' | 'damage' | 'correction'; note: string; variantId?: string }
-  | { kind: 'threshold'; threshold: number }
-  | { kind: 'supplier'; supplierId?: string; supplierProductCode: string };
+/** The inventory commit shape accepted by the inventory transport (Phase 02). */
+export type InventoryChange = {
+  kind: 'adjust';
+  delta: number;
+  reason: 'restock' | 'deduction' | 'damage' | 'correction';
+  note: string;
+  variantId?: string;
+};
 
 export type StockMovement = {
   id: string;
@@ -732,7 +733,6 @@ export type StockMovement = {
   nextStock: number;
   reason: StockMovementReason;
   refOrderId?: string;
-  refPurchaseId?: string;
   refReturnId?: string;
   operationId?: string;
   actorId?: string;
@@ -745,64 +745,6 @@ export type StockMovement = {
 export type OperationInput = { operationId: string; expectedVersion?: number };
 export type OperationResult<T> = { value: T; replayed: boolean; productIds: string[] };
 
-export type Supplier = {
-  id: string;
-  name: string;
-  contactPerson: string;
-  phone: string;
-  email: string;
-  address: string;
-  notes: string;
-  active: boolean;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
-};
-export type SupplierPayload = Omit<Supplier, 'id' | 'version' | 'createdAt' | 'updatedAt'>;
-export type PurchaseStatus = 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled';
-export type PurchaseLine = {
-  id: string;
-  productId: string;
-  variantId?: string;
-  sku: string;
-  name: LocalizedString;
-  quantity: number;
-  received: number;
-  unitCost: number;
-};
-export type Purchase = {
-  id: string;
-  supplierId: string;
-  supplierName: string;
-  status: PurchaseStatus;
-  lines: PurchaseLine[];
-  notes: string;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
-  actorId: string;
-};
-export type PurchaseView = Omit<Purchase, 'lines'> & {
-  lines: (Omit<PurchaseLine, 'unitCost'> & { unitCost?: number })[];
-};
-export type PurchaseReceipt = {
-  id: string;
-  purchaseId: string;
-  supplierId: string;
-  lines: { lineId: string; productId: string; variantId?: string; quantity: number; unitCost: number }[];
-  operationId: string;
-  actorId: string;
-  actorName: string;
-  createdAt: string;
-};
-export type PurchaseReceiptView = Omit<PurchaseReceipt, 'lines'> & {
-  lines: (Omit<PurchaseReceipt['lines'][number], 'unitCost'> & { unitCost?: number })[];
-};
-export type PurchasePayload = {
-  supplierId: string;
-  lines: { productId: string; variantId?: string; quantity: number; unitCost: number }[];
-  notes?: string;
-};
 export type CustomerGroup = 'new' | 'returning' | 'wholesale' | 'vip';
 export type CustomerRecord = {
   id: string;

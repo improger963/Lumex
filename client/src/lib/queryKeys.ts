@@ -186,24 +186,10 @@ export const queryKeys = {
 
   admin: {
     all: ['admin'] as const,
-    suppliers: ['admin', 'suppliers'] as const,
-    warehouses: ['admin', 'warehouses'] as const,
-    transfers: ['admin', 'transfers'] as const,
-    counts: ['admin', 'counts'] as const,
-    purchases: ['admin', 'purchases'] as const,
-    purchase: (id: string) => ['admin', 'purchases', id] as const,
-    productReceipts: (id?: string) =>
-      ['admin', 'purchases', 'product-receipts', id] as const,
     returns: ['admin', 'returns'] as const,
     return: (id: string) => ['admin', 'returns', id] as const,
     customers: ['admin', 'customers'] as const,
     customer: (id: string) => ['admin', 'customers', id] as const,
-    inventoryPlanning: ['admin', 'inventory-planning'] as const,
-    inventoryPlanningFor: (assumptions: {
-      lookbackDays: number;
-      coverDays: number;
-      safetyUnits: number;
-    }) => ['admin', 'inventory-planning', assumptions] as const,
     products: ['admin', 'products'] as const,
     categoryAttributes: (categoryId?: string) =>
       categoryId !== undefined
@@ -366,8 +352,6 @@ export const queryKeys = {
 } as const;
 
 export type DomainEvent =
-  | 'supplierChanged'
-  | 'purchaseChanged'
   | 'returnChanged'
   | 'customerChanged'
   | 'productChanged'
@@ -398,12 +382,9 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   DomainEvent,
   readonly (readonly unknown[])[]
 > = {
-  supplierChanged: [queryKeys.admin.suppliers, queryKeys.admin.purchases, queryKeys.admin.auditLogs],
-  purchaseChanged: [queryKeys.admin.purchases, queryKeys.admin.orderProductIds, queryKeys.admin.inventoryPlanning, queryKeys.admin.stockMovements(), queryKeys.admin.products, queryKeys.admin.product(), queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
-  returnChanged: [queryKeys.admin.commerceOps.all, queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.orderStatusCounts, queryKeys.admin.auditLogs],
+  returnChanged: [queryKeys.admin.commerceOps.all, queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.orderStatusCounts, queryKeys.admin.auditLogs],
   customerChanged: [queryKeys.admin.customers, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.auditLogs, queryKeys.customerPricingGroup(), queryKeys.products.all, queryKeys.product()],
   productChanged: [
-    queryKeys.admin.inventoryPlanning,
     queryKeys.admin.stockMovements(),
     queryKeys.admin.inventoryPicture.all,
     queryKeys.admin.finance(),
@@ -427,7 +408,6 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.auditLogs,
   ],
   stockChanged: [
-    queryKeys.admin.inventoryPlanning,
     queryKeys.admin.inventoryPicture.all,
     queryKeys.admin.finance(),
     queryKeys.products.all,
@@ -555,7 +535,6 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   orderChanged: [
     queryKeys.admin.customers,
     queryKeys.admin.returns,
-    queryKeys.admin.inventoryPlanning,
     queryKeys.admin.orders,
     queryKeys.admin.order(),
     queryKeys.admin.orderStatusCounts,
@@ -583,7 +562,6 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.auditLogs,
   ],
   settingsChanged: [
-    queryKeys.admin.inventoryPlanning,
     queryKeys.storeSettings,
     queryKeys.adminStoreSettings,
     queryKeys.deliveryConfigConflicts,

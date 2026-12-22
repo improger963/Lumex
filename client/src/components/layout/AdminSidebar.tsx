@@ -4,10 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
-  ArrowLeftRight,
   BarChart3,
-  Boxes,
-  ClipboardList,
   ChevronDown,
   CreditCard,
   X,
@@ -31,7 +28,6 @@ import {
   Settings,
   ShoppingBag,
   Store,
-  Warehouse,
   Tags,
   Ticket,
   Users,
@@ -143,23 +139,6 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Award,
         end: false,
       },
-    ],
-  },
-  {
-    id: 'supply',
-    labelKey: 'admin.sidebar.groups.supply',
-    items: [
-      {
-        to: '/admin/inventory',
-        labelKey: 'adminExtra.navInventory',
-        icon: Boxes,
-        end: false,
-      },
-      { to: '/admin/warehouses', labelKey: 'retail.warehouses', icon: Warehouse, end: false, capability: 'inventory' },
-      { to: '/admin/transfers', labelKey: 'retail.transfers', icon: ArrowLeftRight, end: false, capability: 'inventory' },
-      { to: '/admin/counts', labelKey: 'retail.counts', icon: ClipboardList, end: false, capability: 'inventory' },
-      { to: '/admin/suppliers', labelKey: 'retail.suppliers', icon: Store, end: false, capability: 'suppliers' },
-      { to: '/admin/purchases', labelKey: 'retail.purchases', icon: ShoppingBag, end: false, capability: 'purchases' },
     ],
   },
   {

@@ -377,9 +377,8 @@ final class DeliveryUnificationTest extends TestCase
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeUser('buyer-'.uniqid().'@example.com', 'customer');
-        $warehouseId = $this->createWarehouse($admin, 'WH-B13-'.uniqid());
         $productId = $this->publishProduct($admin, 'LX-B13-'.uniqid());
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
         $this->actingAs($customer)->postJson('/api/v1/cart/items', [
             'sellableType' => 'product',
@@ -398,19 +397,9 @@ final class DeliveryUnificationTest extends TestCase
         return (string) $uuid;
     }
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => $code.' Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    private function adjust(User $admin, int $productId, float $quantity): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

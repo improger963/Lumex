@@ -6,14 +6,15 @@ use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Enums\TelegramEventType;
+use App\Models\InventoryBalance;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\Refund;
 use App\Services\Communication\Outbox;
 use App\Services\Communication\TemplateRenderer;
-use App\Services\Procurement\ReplenishmentService;
 use App\Support\RbacResolver;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The daily commercial summary (Telegram Business Notification Center §7).
@@ -47,7 +48,6 @@ final class DailySummary
         private readonly SettingsService $settings,
         private readonly RbacResolver $rbac,
         private readonly TemplateRenderer $renderer,
-        private readonly ReplenishmentService $replenishment,
     ) {}
 
     /**
@@ -144,7 +144,7 @@ final class DailySummary
             ->where('status', 'succeeded')
             ->get(['amount_minor']);
 
-        $lowStock = $this->replenishment->lowStock();
+        $lowStock = $this->lowStockRows();
 
         return [
             'newOrdersCount' => $newOrders->count(),
@@ -231,5 +231,41 @@ final class DailySummary
             'financeLines' => implode("\n", $lines),
             'adminUrl' => $origin.'/admin/finance/reports',
         ];
+    }
+
+    /**
+     * Low-stock rows on the single logical stock balance (Phase 02) — the
+     * replacement for the retired ReplenishmentService::lowStock(). Same
+     * threshold semantics: reorder_qty ?? min_stock_qty, out = available ≤ 0.
+     *
+     * @return list<array{sellable_id: int, sku: string, available: float}>
+     */
+    private function lowStockRows(): array
+    {
+        $logicalId = (int) DB::table('warehouses')
+            ->where('code', (string) config('lumex.inventory.logical_warehouse_code', 'LUMEX-STOCK'))
+            ->value('id');
+
+        $balances = InventoryBalance::query()
+            ->with(['product:id,sku', 'variant:id,sku'])
+            ->where('warehouse_id', $logicalId)
+            ->get();
+
+        $rows = [];
+        foreach ($balances as $balance) {
+            if (! $balance->isOutOfStock() && ! $balance->isLowStock()) {
+                continue;
+            }
+
+            $rows[] = [
+                'sellable_id' => (int) $balance->sellable_id,
+                'sku' => (string) ($balance->variant?->sku ?? $balance->product?->sku ?? ''),
+                'available' => (float) $balance->availableQty(),
+            ];
+        }
+
+        usort($rows, fn (array $a, array $b): int => $a['available'] <=> $b['available']);
+
+        return $rows;
     }
 }

@@ -71,10 +71,3 @@ Schedule::command('lumex:telegram-daily-summary')
 // Stock transition alerts (§2). Transition-based + throttled, so the cadence
 // only decides detection latency — repeated sweeps never repeat a message.
 Schedule::command('lumex:telegram-stock-alerts')->everyThirtyMinutes()->withoutOverlapping();
-
-// Supplier payment deadline sweep (§2). One alert per payable per due date,
-// so a daily run is enough; the horizon is configured in lumex.php.
-Schedule::command('lumex:telegram-supplier-due')
-    ->dailyAt('08:30')
-    ->timezone((string) config('lumex.communication.telegram.summary.timezone', 'Asia/Yerevan'))
-    ->withoutOverlapping();

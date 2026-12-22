@@ -199,10 +199,6 @@ function AuthenticatedAdminLayout() {
     if (pathname.startsWith('/admin/products')) return t('admin.sidebar.products');
     if (pathname.startsWith('/admin/categories')) return t('admin.sidebar.categories');
     if (pathname.startsWith('/admin/brands')) return t('admin.sidebar.brands');
-    if (pathname.startsWith('/admin/inventory')) return t('adminExtra.inventoryTitle');
-    if (pathname.startsWith('/admin/warehouses')) return t('retail.warehouses');
-    if (pathname.startsWith('/admin/transfers')) return t('retail.transfers');
-    if (pathname.startsWith('/admin/counts')) return t('retail.counts');
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');
     if (pathname.startsWith('/admin/orders')) return t('admin.sidebar.orders');
     if (pathname.startsWith('/admin/moderation')) return t('adminExtra.moderationTitle');

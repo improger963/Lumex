@@ -161,25 +161,15 @@ return [
     |
     */
     'inventory' => [
-        // Default reservation TTL in seconds (checkout-style fencing, §10).
-        'reservation_ttl' => (int) env('LUMEX_RESERVATION_TTL', 900),
-        // Ceiling a caller may request; clamped in ReserveStock.
-        'reservation_ttl_max' => (int) env('LUMEX_RESERVATION_TTL_MAX', 86_400),
-        // How many expired reservations one sweep tick processes.
-        'expiry_batch_size' => (int) env('LUMEX_RESERVATION_EXPIRY_BATCH', 500),
+        // Single logical stock warehouse created by the Phase 02 migration
+        // (2026_12_22_000200). All balances and movements resolve here.
+        'logical_warehouse_code' => (string) env('LUMEX_LOGICAL_WAREHOUSE_CODE', 'LUMEX-STOCK'),
 
         // Derived-read cache lifetimes (seconds).
         'cache' => [
             'availability_ttl' => (int) env('LUMEX_CACHE_AVAILABILITY_TTL', 120),
             'lowstock_ttl' => (int) env('LUMEX_CACHE_LOWSTOCK_TTL', 120),
-            'warehouse_ttl' => (int) env('LUMEX_CACHE_WAREHOUSE_TTL', 300),
-            'supplier_ttl' => (int) env('LUMEX_CACHE_SUPPLIER_TTL', 300),
-            'purchase_ttl' => (int) env('LUMEX_CACHE_PURCHASE_TTL', 120),
         ],
-
-        // Inventory CSV import (§27): row caps and processing batch.
-        'import_max_rows' => (int) env('LUMEX_INV_IMPORT_MAX_ROWS', 20_000),
-        'import_batch_size' => (int) env('LUMEX_INV_IMPORT_BATCH_SIZE', 200),
     ],
 
     /*
@@ -579,8 +569,6 @@ return [
                 // Daily commercial summary delivery time, business timezone.
                 'time' => (string) env('LUMEX_TELEGRAM_SUMMARY_TIME', '09:00'),
                 'timezone' => (string) env('LUMEX_BUSINESS_TIMEZONE', 'Asia/Yerevan'),
-                // How many days ahead the supplier payment deadline sweep looks.
-                'supplier_due_days' => (int) env('LUMEX_TELEGRAM_SUPPLIER_DUE_DAYS', 3),
             ],
         ],
     ],

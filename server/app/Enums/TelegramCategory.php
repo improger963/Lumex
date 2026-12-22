@@ -18,7 +18,6 @@ enum TelegramCategory: string
     case Returns = 'returns';
     case Chat = 'chat';
     case Inventory = 'inventory';
-    case Procurement = 'procurement';
     case Finance = 'finance';
     case Operations = 'operations';
     case Summary = 'summary';

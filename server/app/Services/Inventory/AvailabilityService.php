@@ -14,11 +14,12 @@ use Illuminate\Support\Collection;
  * now. Nothing is fabricated: a product with no initialized stock rows is
  * explicitly "unknown" with a quantity of 0, never "in stock" and never "sold
  * out". Variant-led products aggregate to product level (any in-stock variant
- * makes the product available); balances count only ACTIVE warehouses per the
- * selling rules (§21). Warehouse identities, per-warehouse splits and valuation
- * never leave this service — `available_qty` is a single sellable total
- * (on-hand − reserved, floored at zero) that the storefront needs to cap cart
- * quantities and to feed the delivery estimate without inventing a number.
+ * makes the product available); balances count only the single logical stock
+ * warehouse (Phase 02 — warehouse management was retired). Warehouse splits
+ * and valuation never leave this service — `available_qty` is a single
+ * sellable total (on-hand − reserved, floored at zero) that the storefront
+ * needs to cap cart quantities and to feed the delivery estimate without
+ * inventing a number.
  * Results are Redis-cached under the short `availability` family TTL; inventory
  * writes bump both this family and the `product` projection family after commit,
  * so a stale availability state can never outlive its movement. Balances remain
@@ -32,7 +33,10 @@ final class AvailabilityService
 
     public const Unknown = 'unknown';
 
-    public function __construct(private readonly CatalogCache $cache) {}
+    public function __construct(
+        private readonly CatalogCache $cache,
+        private readonly InventoryEngine $engine,
+    ) {}
 
     /**
      * Batch availability for published products.
@@ -92,7 +96,7 @@ final class AvailabilityService
 
         $rows = InventoryBalance::query()
             ->whereIn('product_id', $productIds)
-            ->whereHas('warehouse', fn ($q) => $q->where('is_active', true))
+            ->where('warehouse_id', $this->engine->logicalWarehouse()->id)
             ->get(['product_id', 'variant_id', 'sellable_type', 'sellable_id', 'on_hand_qty', 'reserved_qty']);
 
         /** @var Collection<int, InventoryBalance> $byProduct */

@@ -5,6 +5,7 @@ namespace App\Services\Telegram;
 use App\Enums\TelegramEventType;
 use App\Models\InventoryBalance;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Low-stock / out-of-stock transition alerts (Telegram Business Notification
@@ -37,8 +38,13 @@ final class StockMonitor
     {
         $queued = 0;
 
+        $logicalId = (int) DB::table('warehouses')
+            ->where('code', (string) config('lumex.inventory.logical_warehouse_code', 'LUMEX-STOCK'))
+            ->value('id');
+
         $balances = InventoryBalance::query()
             ->with(['warehouse:id,name', 'product.translations', 'variant'])
+            ->where('warehouse_id', $logicalId)
             ->get();
 
         foreach ($balances as $balance) {

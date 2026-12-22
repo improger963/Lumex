@@ -102,6 +102,7 @@ import {
   type ProductOperationRequest,
   type ProductVariant,
   type ProductVariantPayload,
+  type StockMovementReason,
 } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -178,6 +179,27 @@ function adjustmentReasonKey(reason: StockAdjustmentFormValues['reason']): strin
   }
 }
 
+/** Label key for a ledger movement reason (Stock-tab history, Phase 02). */
+function movementReasonKey(reason: StockMovementReason): string {
+  switch (reason) {
+    case 'order':
+      return 'adminExtra.stockMovementOrder';
+    case 'cancel_restore':
+      return 'adminExtra.stockMovementCancelRestore';
+    case 'return_restore':
+      return 'adminExtra.stockMovementReturnRestore';
+    case 'restock':
+      return 'adminExtra.inventoryReasonRestock';
+    case 'deduction':
+      return 'retail.deduction';
+    case 'damage':
+      return 'adminExtra.inventoryReasonDamage';
+    case 'correction':
+    default:
+      return 'adminExtra.inventoryReasonCorrection';
+  }
+}
+
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
   name: { hy: '', ru: '' },
@@ -204,8 +226,6 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   variants: [],
   sku: '',
   barcode: '',
-  supplierId: '',
-  supplierProductCode: '',
   active: false,
   availabilityType: '',
   leadTimeDays: { min: undefined, max: undefined },
@@ -246,8 +266,6 @@ export function ProductFormPage() {
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
   const settingsQuery = useStoreSettings();
-  const receiptsQuery = useQuery({ queryKey: queryKeys.admin.productReceipts(id),
-    queryFn: () => api.adminGetProductReceipts(id!), enabled: Boolean(id) });
   const productData = productQuery.data;
   const productVariants = useMemo(() => productData?.variants ?? [], [productData]);
   const hasVariants = productVariants.length > 0;
@@ -280,12 +298,11 @@ export function ProductFormPage() {
   const inventoryTotals = useMemo(() => {
     if (hasVariants) {
       if (variantPicturesQuery.isSuccess && productVariants.every((variant) => variantPictureMap.has(variant.id))) {
-        const totals = { onHand: 0, reserved: 0, available: 0, incoming: 0 };
+        const totals = { onHand: 0, reserved: 0, available: 0 };
         variantPictureMap.forEach((picture) => {
           totals.onHand += picture.totals.onHand;
           totals.reserved += picture.totals.reserved;
           totals.available += picture.totals.available;
-          totals.incoming += picture.totals.incoming;
         });
         return totals;
       }
@@ -293,7 +310,6 @@ export function ProductFormPage() {
         onHand: null as number | null,
         reserved: null as number | null,
         available: productData?.stock ?? 0,
-        incoming: null as number | null,
       };
     }
     if (inventoryPictureQuery.data) return inventoryPictureQuery.data.totals;
@@ -301,7 +317,6 @@ export function ProductFormPage() {
       onHand: null as number | null,
       reserved: null as number | null,
       available: productData?.stock ?? 0,
-      incoming: null as number | null,
     };
   }, [hasVariants, variantPicturesQuery.isSuccess, productVariants, variantPictureMap, inventoryPictureQuery.data, productData?.stock]);
   const inventoryLoading = hasVariants ? variantPicturesQuery.isLoading : inventoryPictureQuery.isLoading;
@@ -311,6 +326,15 @@ export function ProductFormPage() {
       hasVariants ? variantPicturesQuery.refetch() : inventoryPictureQuery.refetch(),
     ]);
   };
+  // Concise adjustment history for the Stock tab (Phase 02): the server's
+  // append-only movement ledger scoped to this product. The stockMovements
+  // family is invalidated by stockChanged/productChanged like every other
+  // stock read model.
+  const movementsQuery = useQuery({
+    queryKey: queryKeys.admin.stockMovements(id),
+    queryFn: () => api.adminGetStockMovements(id),
+    enabled: Boolean(id),
+  });
 
   const createMutation = useAdminCreateProduct();
   const updateMutation = useAdminUpdateProduct();
@@ -484,8 +508,6 @@ export function ProductFormPage() {
       reset({
         slug: p.slug,
         barcode: p.barcode ?? '',
-        supplierId: p.supplierId ?? '',
-        supplierProductCode: p.supplierProductCode ?? '',
         name: p.name,
         description: p.description,
         cost: canSeeCost ? p.cost : 1,
@@ -1032,6 +1054,14 @@ export function ProductFormPage() {
     setAdjustOpen(true);
     void refetchInventoryPictures();
   };
+  /** Stock-tab shortcut: open the adjust dialog with the variant preselected. */
+  const openAdjustForVariant = (variantId: string) => {
+    if (!id) return;
+    setAdjustReview(null);
+    adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId });
+    setAdjustOpen(true);
+    void refetchInventoryPictures();
+  };
   const closeAdjust = () => {
     if (inventoryOperation.busy) return;
     if (adjustReview) {
@@ -1071,7 +1101,7 @@ export function ProductFormPage() {
       setAdjustReview(null);
       setAdjustOpen(false);
       adjustForm.reset({ delta: 1, reason: 'restock', note: '', variantId: '' });
-      await Promise.allSettled([productQuery.refetch(), refetchInventoryPictures()]);
+      await Promise.allSettled([productQuery.refetch(), refetchInventoryPictures(), movementsQuery.refetch()]);
     }
   };
 
@@ -2151,7 +2181,7 @@ export function ProductFormPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
                     <p className="text-caption text-ink-muted">{t('adminExtra.inventoryOnHand')}</p>
                     <p data-testid="product-inventory-on-hand" className="font-sans text-price font-semibold text-ink tabular-nums">
@@ -2168,12 +2198,6 @@ export function ProductFormPage() {
                     <p className="text-caption text-ink-muted">{t('adminExtra.inventoryAvailable')}</p>
                     <p data-testid="product-inventory-available" className="font-sans text-price font-semibold text-ink tabular-nums">
                       {inventoryLoading ? '…' : inventoryTotals.available}
-                    </p>
-                  </div>
-                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
-                    <p className="text-caption text-ink-muted">{t('adminExtra.inventoryIncoming')}</p>
-                    <p data-testid="product-inventory-incoming" className="font-sans text-price font-semibold text-ink tabular-nums">
-                      {inventoryLoading ? '…' : (inventoryTotals.incoming ?? '—')}
                     </p>
                   </div>
                 </div>
@@ -2199,6 +2223,86 @@ export function ProductFormPage() {
                   </Button>
                 ) : (
                   <p className="text-caption text-ink-muted">{t('adminExtra.inventorySaveFirstHint')}</p>
+                )}
+
+                {hasVariants && isEdit && (
+                  <div className="overflow-x-auto rounded-control border border-border-subtle">
+                    <table className="w-full min-w-[480px] text-small">
+                      <thead>
+                        <tr className="border-b border-border-subtle bg-surface-muted/60 text-caption text-ink-muted">
+                          <th scope="col" className="px-3 py-2 text-left font-medium">{t('retail.variant')}</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium">{t('adminExtra.inventoryOnHand')}</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium">{t('adminExtra.inventoryReserved')}</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium">{t('adminExtra.inventoryAvailable')}</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {productVariants.map((variant) => {
+                          const picture = variantPictureMap.get(variant.id);
+                          return (
+                            <tr key={variant.id} className="border-b border-border-subtle last:border-b-0">
+                              <td className="px-3 py-2 text-ink">
+                                {getLocalized(variant.label, lang) || variant.sku || variant.id}
+                              </td>
+                              <td className="px-3 py-2 text-right font-sans tabular-nums text-ink">
+                                {picture ? picture.totals.onHand : '…'}
+                              </td>
+                              <td className="px-3 py-2 text-right font-sans tabular-nums text-ink">
+                                {picture ? picture.totals.reserved : '…'}
+                              </td>
+                              <td className="px-3 py-2 text-right font-sans tabular-nums text-ink">
+                                {picture ? picture.totals.available : '…'}
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={inventoryOperation.busy || inventoryLoading}
+                                  onClick={() => openAdjustForVariant(variant.id)}
+                                >
+                                  <ArrowDownUp className="size-3.5" aria-hidden="true" />
+                                  <span>{t('adminExtra.inventoryAdjust')}</span>
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {isEdit && (
+                  <details className="space-y-2" open>
+                    <summary className="min-h-11 cursor-pointer font-semibold">
+                      {t('adminExtra.stockLedgerTitle')}
+                    </summary>
+                    {movementsQuery.isError && (
+                      <Button type="button" variant="secondary" size="sm" onClick={() => void movementsQuery.refetch()}>
+                        {t('common.retry')}
+                      </Button>
+                    )}
+                    {movementsQuery.isPending && <p role="status" className="text-caption text-ink-muted">{t('common.loading')}</p>}
+                    {movementsQuery.data && movementsQuery.data.length === 0 && (
+                      <p className="text-caption text-ink-muted">—</p>
+                    )}
+                    {movementsQuery.data?.slice(0, 12).map((movement) => (
+                      <div key={movement.id} className="flex flex-wrap items-baseline gap-x-2 text-caption text-ink">
+                        <span className="text-ink-muted">{formatDateTime(movement.createdAt, lang)}</span>
+                        <span>{t(movementReasonKey(movement.reason))}</span>
+                        {movement.variantId && (
+                          <span className="font-mono text-ink-muted">
+                            {productVariants.find((variant) => variant.id === movement.variantId)?.sku ?? movement.variantId}
+                          </span>
+                        )}
+                        <span className="font-sans tabular-nums">
+                          {movement.delta >= 0 ? `+${movement.delta}` : movement.delta} → {movement.nextStock}
+                        </span>
+                      </div>
+                    ))}
+                  </details>
                 )}
 
                 <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3">
@@ -2276,15 +2380,6 @@ export function ProductFormPage() {
                   </FieldWrapper>
                 </div>
 
-                {isEdit && <details className="space-y-2">
-                  <summary className="min-h-11 cursor-pointer font-semibold">{t('retail.receiptHistory')}</summary>
-                  {receiptsQuery.isError && <Button type="button" variant="secondary" onClick={() => void receiptsQuery.refetch()}>{t('common.retry')}</Button>}
-                  {receiptsQuery.data?.[0] && <p className="text-small">{t('retail.lastReceipt')}: {formatDateTime(receiptsQuery.data[0].createdAt, lang)}</p>}
-                  {receiptsQuery.data?.map((receipt) => <div key={receipt.id} className="text-small">
-                    <Link to={`/admin/purchases/${receipt.purchaseId}`} className="inline-flex min-h-11 items-center text-lime-700">{formatDateTime(receipt.createdAt, lang)}</Link>
-                    {receipt.lines.map((line) => <p key={line.lineId}>{line.variantId ?? line.productId} · {line.quantity}{canSeeCost && line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>)}
-                  </div>)}
-                </details>}
                 <details open={deliveryOpen} onToggle={(event) => setDeliveryOpen(event.currentTarget.open)} className="space-y-3">
                   <summary className="min-h-11 cursor-pointer font-semibold">{t('adminV7.advanced')}</summary>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2500,13 +2595,12 @@ export function ProductFormPage() {
                       </FieldWrapper>
                     )}
                     {adjustPicture ? (
-                      <dl className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-4">
+                      <dl className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-3">
                         {(
                           [
                             ['onHand', t('adminExtra.inventoryOnHand'), adjustPicture.totals.onHand],
                             ['reserved', t('adminExtra.inventoryReserved'), adjustPicture.totals.reserved],
                             ['available', t('adminExtra.inventoryAvailable'), adjustPicture.totals.available],
-                            ['incoming', t('adminExtra.inventoryIncoming'), adjustPicture.totals.incoming],
                           ] as const
                         ).map(([key, label, value]) => (
                           <div key={key}>

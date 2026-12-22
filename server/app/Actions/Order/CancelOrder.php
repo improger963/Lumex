@@ -14,7 +14,6 @@ use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\OrderCancellation;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use Illuminate\Http\Request;
@@ -82,10 +81,9 @@ final class CancelOrder
             $alreadyIssued = false;
 
             foreach ($locked->allocations()->where('status', OrderAllocationStatus::Reserved->value)->get() as $allocation) {
-                $warehouse = Warehouse::query()->findOrFail($allocation->warehouse_id);
                 $sellable = $this->sellables->resolve((string) $allocation->sellable_type, (int) $allocation->sellable_id);
 
-                $this->inventory->apply($sellable, $warehouse, MovementType::ReservationReleased, (string) $allocation->quantity, [
+                $this->inventory->apply($sellable, MovementType::ReservationReleased, (string) $allocation->quantity, [
                     'reference_type' => 'order',
                     'reference_id' => (string) $locked->id,
                     'reference_number' => $locked->order_number,

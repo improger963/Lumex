@@ -32,7 +32,6 @@ use App\Models\OrderPricingSnapshot;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Cart\CartEngine;
 use App\Services\Checkout\CheckoutEngine;
 use App\Services\Delivery\DeliveryTariffResolver;
@@ -46,7 +45,6 @@ use App\Support\DocumentNumbers;
 use App\Support\Qty;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -385,12 +383,12 @@ final class PlaceOrder
         }
     }
 
-    /** §23/§24 — fence the units on the best single warehouse and mirror the hold. */
+    /** Phase 02 — fence the units on the single logical stock balance and mirror the hold. */
     private function reserveLine(Order $order, OrderItem $item, array $resolved, string $qty, string $idempotencyKey, ?User $user): void
     {
-        $warehouse = $this->pickWarehouse($resolved['type'], (int) $resolved['id'], $qty);
+        $this->guardStock($resolved['type'], (int) $resolved['id'], $qty);
 
-        $applied = $this->inventory->apply($resolved, $warehouse, MovementType::ReservationCreated, $qty, [
+        $applied = $this->inventory->apply($resolved, MovementType::ReservationCreated, $qty, [
             'reference_type' => 'order',
             'reference_id' => (string) $order->id,
             'reference_number' => $order->order_number,
@@ -400,7 +398,7 @@ final class PlaceOrder
         ]);
 
         // A committed hold: expires_at stays null so the checkout sweep can never
-        // strip a confirmed order of its stock (§24); fulfilment consumes it once.
+        // strip a confirmed order of its stock; fulfilment consumes it once.
         /** @var InventoryReservation $reservation */
         $reservation = InventoryReservation::query()->create([
             'uuid' => (string) Str::uuid(),
@@ -408,7 +406,7 @@ final class PlaceOrder
             'sellable_id' => (int) $resolved['id'],
             'product_id' => (int) $resolved['product']->id,
             'variant_id' => $resolved['variant']?->id,
-            'warehouse_id' => $warehouse->id,
+            'warehouse_id' => $applied['balance']->warehouse_id,
             'quantity' => $qty,
             'status' => ReservationStatus::Active,
             'reference_type' => 'order',
@@ -422,7 +420,7 @@ final class PlaceOrder
             'order_item_id' => $item->id,
             'inventory_reservation_id' => $reservation->id,
             'reservation_uuid' => $reservation->uuid,
-            'warehouse_id' => $warehouse->id,
+            'warehouse_id' => $applied['balance']->warehouse_id,
             'sellable_type' => $resolved['type'],
             'sellable_id' => (int) $resolved['id'],
             'quantity' => $qty,
@@ -436,29 +434,22 @@ final class PlaceOrder
         }
     }
 
-    /** Highest-available active warehouse that can cover the line (§23). */
-    private function pickWarehouse(string $type, int $id, string $qty): Warehouse
+    /**
+     * Fail with the checkout OUT_OF_STOCK error before reserving, exactly as
+     * the retired warehouse picker did. InventoryEngine remains the authority:
+     * if it cannot cover, it throws INSUFFICIENT_STOCK and the whole order
+     * rolls back (no oversell, no partial).
+     */
+    private function guardStock(string $type, int $id, string $qty): void
     {
-        /** @var Collection<int, InventoryBalance> $balances */
-        $balances = InventoryBalance::query()
+        $balance = InventoryBalance::query()
             ->forSellable($type, $id)
-            ->whereHas('warehouse', fn ($q) => $q->where('is_active', true))
-            ->with('warehouse')
-            ->get()
-            ->filter(fn (InventoryBalance $b): bool => $b->warehouse !== null)
-            ->sortByDesc(fn (InventoryBalance $b): string => $b->availableQty())
-            ->values();
+            ->where('warehouse_id', $this->inventory->logicalWarehouse()->id)
+            ->first();
 
-        $cover = $balances->first(fn (InventoryBalance $b): bool => Qty::gte($b->availableQty(), $qty));
-        $best = $cover ?? $balances->first();
-
-        if ($best === null) {
+        if ($balance === null || ! Qty::gte($balance->availableQty(), $qty)) {
             throw new ApiException(409, 'OUT_OF_STOCK', __('checkout.errors.OUT_OF_STOCK'));
         }
-
-        // Let InventoryEngine fence availability; if it cannot cover, it throws
-        // INSUFFICIENT_STOCK and the whole order rolls back (no oversell, no partial).
-        return Warehouse::query()->findOrFail($best->warehouse_id);
     }
 
     /** §25 — reserve then consume the coupon inside the placement transaction. */

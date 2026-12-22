@@ -71,7 +71,6 @@ export function GlobalSearchModal({
   const quickShortcuts = [
     { label: t('admin.sidebar.products'), to: '/admin/products' },
     { label: t('admin.sidebar.orders'), to: '/admin/orders' },
-    { label: t('adminExtra.navInventory'), to: '/admin/inventory' },
     { label: t('admin.sidebar.chats'), to: '/admin/chats' },
     ...(role === 'admin'
       ? [

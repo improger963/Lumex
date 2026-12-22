@@ -34,9 +34,8 @@ final class ManualOrderContractTest extends TestCase
     public function test_staff_manual_order_quotes_and_places_through_the_shared_pipeline(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-MAN');
         $productId = $this->publishProduct($admin, 'LX-MAN-1');
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
         $payload = [
             'items' => [['productId' => $productId, 'qty' => 2]],
@@ -86,9 +85,8 @@ final class ManualOrderContractTest extends TestCase
     public function test_manual_order_commit_fails_closed_when_the_quote_stale(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-MAN2');
         $productId = $this->publishProduct($admin, 'LX-MAN-2');
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
         $quote = $this->actingAs($admin)->postJson('/api/v1/admin/orders/manual/quote', [
             'items' => [['productId' => $productId, 'qty' => 1]],
@@ -113,9 +111,8 @@ final class ManualOrderContractTest extends TestCase
     public function test_coupon_without_a_customer_is_rejected_up_front(): void
     {
         $admin = $this->makeAdmin();
-        $warehouseId = $this->createWarehouse($admin, 'WH-MAN3');
         $productId = $this->publishProduct($admin, 'LX-MAN-3');
-        $this->adjust($admin, $warehouseId, $productId, 10);
+        $this->adjust($admin, $productId, 10);
 
         // §25 — a coupon is redeemed against a customer identity; typing a code
         // without one can never consume it, so the request refuses it up front.
@@ -128,19 +125,9 @@ final class ManualOrderContractTest extends TestCase
         ])->assertStatus(422);
     }
 
-    private function createWarehouse(User $admin, string $code): int
-    {
-        return (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
-            'code' => $code,
-            'name' => $code.' Warehouse',
-            'isDefault' => true,
-        ])->assertCreated()->json('id');
-    }
-
-    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    private function adjust(User $admin, int $productId, float $quantity): void
     {
         $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
-            'warehouseId' => $warehouseId,
             'sellableType' => 'product',
             'sellableId' => $productId,
             'reason' => 'opening',

@@ -33,7 +33,6 @@ enum TelegramEventType: string
     case ChatMessage = 'chat_message';
     case LowStock = 'low_stock';
     case OutOfStock = 'out_of_stock';
-    case SupplierPaymentDue = 'supplier_payment_due';
     case FinancePostingFailed = 'finance_posting_failed';
     case AppFailure = 'app_failure';
     case BackupFailure = 'backup_failure';
@@ -47,7 +46,6 @@ enum TelegramEventType: string
             self::ReturnRequested, self::RefundCompleted => TelegramCategory::Returns,
             self::ChatMessage => TelegramCategory::Chat,
             self::LowStock, self::OutOfStock => TelegramCategory::Inventory,
-            self::SupplierPaymentDue => TelegramCategory::Procurement,
             self::FinancePostingFailed => TelegramCategory::Finance,
             self::AppFailure, self::BackupFailure => TelegramCategory::Operations,
             self::DailySummary => TelegramCategory::Summary,
@@ -67,7 +65,6 @@ enum TelegramEventType: string
             self::ReturnRequested => Permission::RETURNS,
             self::ChatMessage => Permission::CHATS,
             self::LowStock, self::OutOfStock => Permission::INVENTORY,
-            self::SupplierPaymentDue => Permission::SUPPLIERS,
             self::FinancePostingFailed => Permission::FINANCE,
             self::AppFailure => Permission::SETTINGS,
             self::BackupFailure => Permission::BACKUP,
@@ -86,7 +83,7 @@ enum TelegramEventType: string
     {
         return in_array($this, [
             self::PaymentConfirmed, self::PaymentFailed, self::RefundCompleted,
-            self::FinancePostingFailed, self::SupplierPaymentDue, self::DailySummary,
+            self::FinancePostingFailed, self::DailySummary,
         ], true);
     }
 
@@ -119,8 +116,7 @@ enum TelegramEventType: string
             self::ReturnRequested => '/admin/returns/{rmaNumber}',
             self::RefundCompleted => '/admin/refunds',
             self::ChatMessage => '/admin/chats',
-            self::LowStock, self::OutOfStock => '/admin/inventory',
-            self::SupplierPaymentDue => '/admin/suppliers',
+            self::LowStock, self::OutOfStock => '/admin/products?stock=low',
             self::FinancePostingFailed => '/admin/finance',
             self::AppFailure => '/admin/audit',
             self::BackupFailure => '/admin/settings',
@@ -153,9 +149,6 @@ enum TelegramEventType: string
             self::RefundCompleted => ['orderNumber', 'amount', 'currency', 'method', 'createdAt', 'adminUrl'],
             self::ChatMessage => ['customerName', 'messagePreview', 'createdAt', 'adminUrl'],
             self::LowStock, self::OutOfStock => ['productName', 'sku', 'available', 'threshold', 'warehouse', 'adminUrl'],
-            self::SupplierPaymentDue => [
-                'supplierName', 'invoiceNumber', 'amount', 'currency', 'dueDate', 'daysUntilDue', 'adminUrl',
-            ],
             self::FinancePostingFailed => ['postingType', 'sourceDomain', 'attempts', 'lastError', 'adminUrl'],
             self::AppFailure => ['exceptionClass', 'path', 'message', 'adminUrl'],
             self::BackupFailure => ['message', 'adminUrl'],

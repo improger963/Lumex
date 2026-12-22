@@ -126,11 +126,11 @@ final class TelegramContractTest extends TestCase
             ->assertJsonPath('credentialsPresent', false)
             ->assertJsonPath('live', false)
             ->assertJsonPath('botUsername', '')
-            ->assertJsonCount(14, 'eventTypes')
-            ->assertJsonCount(9, 'categoryCatalog');
+            ->assertJsonCount(13, 'eventTypes')
+            ->assertJsonCount(8, 'categoryCatalog');
 
         $templates = $this->actingAs($admin)->getJson('/api/v1/admin/telegram/templates');
-        $templates->assertOk()->assertJsonCount(14)
+        $templates->assertOk()->assertJsonCount(13)
             ->assertJsonPath('0.isDefault', true);
 
         $bindings = $this->actingAs($admin)->getJson('/api/v1/admin/telegram/bindings');

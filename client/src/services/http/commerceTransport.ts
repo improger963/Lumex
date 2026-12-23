@@ -73,6 +73,13 @@ export const commerceV7Transport = {
   adminListPaymentIntents(query: Query = {}): Promise<Paginated<BackendPaymentIntent>> {
     return http.adminListPaymentIntents(query);
   },
+  /** Open (or reuse) the order's payment intent so staff can collect (§08/§12). */
+  adminCreatePaymentIntent(
+    orderId: string | number,
+    methodCode?: string,
+  ): Promise<{ intent: BackendPaymentIntent }> {
+    return http.adminCreatePaymentIntent(orderId, methodCode);
+  },
   adminGetPaymentIntent(id: string | number): Promise<{ intent: BackendPaymentIntent }> {
     return http.adminGetPaymentIntent(id);
   },

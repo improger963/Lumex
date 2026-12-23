@@ -4,16 +4,21 @@ import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
+import { useAuthStore } from '../../../store/authStore';
 import { api } from '../../../services/apiClient';
-import { rmaAffordances, RmaConsole } from '../RmaConsole';
+import type { BackendOrder } from '../../../services/http/orders';
+import type { Order } from '../../../services/types';
+import { OrderReturnsPanel, rmaAffordances } from '../order-detail/OrderReturnsPanel';
 
 /**
- * V8.3.4 §01 — the returns and refund consoles must be server-driven.
+ * V8.3.4 §01 / Phase 03 §4 — the order-linked returns workflow is server-driven.
  *
- * Two invariants are pinned here, and both were violated before this tranche:
+ * Two invariants are pinned here, and both were violated before the original
+ * tranche:
  *
- * 1. The console reads the server. `/admin/returns` renders RmaConsole, whose rows
- *    come from ReturnEngine; nothing local stands between the UI and the ledger.
+ * 1. The panel reads the server. OrderReturnsPanel (the console retired in
+ *    Phase 03) draws its rows from ReturnEngine; nothing local stands between
+ *    the UI and the ledger.
  *
  * 2. No dead-end controls. `rmaAffordances` is the single source for which pipeline
  *    verbs a state accepts, and it mirrors the guards inside ReturnEngine exactly —
@@ -31,7 +36,7 @@ function renderPage(ui: React.ReactElement) {
   view = render(
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
-        <MemoryRouter initialEntries={['/admin/returns']}>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={['/admin/orders/7']}>{ui}</MemoryRouter>
       </I18nextProvider>
     </QueryClientProvider>,
   );
@@ -96,7 +101,7 @@ describe('V8.3.4 RMA pipeline affordances mirror ReturnEngine', () => {
   });
 });
 
-describe('V8.3.4 §01 the returns console reads the server', () => {
+describe('Phase 03 §4 the returns panel reads the server', () => {
   afterEach(() => {
     view?.unmount();
     view = null;
@@ -105,7 +110,7 @@ describe('V8.3.4 §01 the returns console reads the server', () => {
 
   it('refuses a free-form payment status write against the backend', async () => {
     // There is no such endpoint: payment_status derives from payment operations, which
-    // is why the order screen links to the consoles instead of setting a flag.
+    // is why the order screen records transactions instead of setting a flag.
     await expect(api.adminUpdateOrderPaymentStatus('7', 'paid')).rejects.toMatchObject({
       status: 501,
       code: 'NOT_IMPLEMENTED',
@@ -113,19 +118,56 @@ describe('V8.3.4 §01 the returns console reads the server', () => {
   });
 
   it('mounts the RMA list from the server projection', async () => {
-    vi.spyOn(api.commerceV7Api, 'adminListReturns').mockResolvedValue({
+    useAuthStore.setState({ role: 'admin' });
+    const backendOrder: BackendOrder = {
+      id: '7',
+      orderNumber: 'ORD-7',
+      status: 'delivered',
+      paymentStatus: 'paid',
+      fulfillmentStatus: 'fulfilled',
+      deliveryStatus: 'delivered',
+      source: 'storefront',
+      currency: 'AMD',
+      subtotal: 0,
+      discount: 0,
+      tax: 0,
+      deliveryFee: 0,
+      total: 0,
+      couponCode: null,
+      customerNote: null,
+      placedAt: null,
+      version: 1,
+      createdAt: null,
+      items: [],
+    };
+    const listReturns = vi.spyOn(api.commerceV7Api, 'adminListReturns').mockResolvedValue({
       items: [],
       page: 1,
       pageSize: 25,
       total: 0,
       totalPages: 0,
     });
+    vi.spyOn(api.commerceApi, 'rawAdminOrder').mockResolvedValue(backendOrder);
+    vi.spyOn(api.commerceV7Api, 'getReturnEligibility').mockResolvedValue({
+      eligible: false,
+      reason: 'order_terminal',
+      returnWindowDays: 14,
+      refundableMinor: 0,
+    });
 
-    const { container } = renderPage(<RmaConsole />);
+    const { container } = renderPage(
+      <OrderReturnsPanel routeId="7" order={{ id: 'ORD-7' } as Order} />,
+    );
 
     await waitFor(() => {
-      expect(container.textContent).toContain(i18n.t('adminV84.rma.subtitle'));
+      expect(container.textContent).toContain(i18n.t('adminV84.rma.orderTitle'));
     });
-    expect(api.commerceV7Api.adminListReturns).toHaveBeenCalled();
+    // The RMA list enables only after the raw order resolves, so the call is
+    // asserted asynchronously instead of racing the query chain.
+    await waitFor(() => {
+      expect(listReturns).toHaveBeenCalledWith(
+        expect.objectContaining({ orderId: backendOrder.id }),
+      );
+    });
   });
 });

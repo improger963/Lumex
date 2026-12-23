@@ -90,7 +90,6 @@ const CATEGORY_KEYS: TelegramCategoryKey[] = [
   'returns',
   'chat',
   'inventory',
-  'finance',
   'operations',
   'summary',
 ];

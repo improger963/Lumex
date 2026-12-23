@@ -1,4 +1,4 @@
-import { reportSales, reportProfit, reportBestSellers } from './finance';
+import { salesReport } from './orders';
 import { fetchUsers } from './adminUsers';
 import { catalogTransport } from './catalogTransport';
 import { ordersTransport } from './ordersTransport';
@@ -12,11 +12,12 @@ import type {
   Order,
   Paginated,
 } from '../types';
+import type { BackendSalesReport } from './orders';
 
 /**
- * Admin dashboard composition (V10 §4/§6) — assembles the AdminStats contract
- * exclusively from authoritative server surfaces:
- *   - finance reports (sales buckets, profit, best sellers)
+ * Admin dashboard composition (V10 §4/§6, Phase 03 §8) — assembles the
+ * AdminStats contract exclusively from authoritative server surfaces:
+ *   - the single sales report (order value, daily series, best sellers)
  *   - the admin catalog, users and orders projections
  *   - the immutable audit log (permission-gated; degrades to empty)
  *
@@ -24,7 +25,9 @@ import type {
  * queues, unread chats, ordersAtRisk, users.newThisMonth, topCategories) are
  * deliberately OMITTED rather than zero-filled: the dashboard UI hides the
  * widget instead of showing fabricated metrics (§6). `topCategories: []`
- * renders the existing honest empty state.
+ * renders the existing honest empty state. An unknown-cost margin window leaves
+ * `avgMarginPercent` undefined for the same reason — the server reports null,
+ * and null is never rendered as 0%.
  *
  * Known approximation: product counters (total/active/inactive/lowStock) are
  * computed over the first 100 catalog rows — the server page-size ceiling.
@@ -37,8 +40,6 @@ const DAY_MS = 86_400_000;
 const DEFAULT_LOW_STOCK_THRESHOLD = 3;
 /** Server `lumex.pagination.max_per_page` for the admin product list. */
 const PRODUCT_WINDOW = 100;
-/** The server sales report caps at 400 buckets; gap-filling beyond that is skipped. */
-const MAX_CHART_DAYS = 400;
 
 type Window = { from: string; to: string; days: number };
 
@@ -76,49 +77,22 @@ function resolveWindows(period: AdminStatsPeriod): { current: Window; previous: 
   };
 }
 
-function sumRevenueMinor(items: Array<{ revenue_minor: number }>): number {
-  return items.reduce((sum, item) => sum + (Number(item.revenue_minor) || 0), 0);
-}
-
-function sumOrders(items: Array<{ orders: number }>): number {
-  return items.reduce((sum, item) => sum + (Number(item.orders) || 0), 0);
-}
-
-/** Fills quiet days with factual zeros so the chart stays continuous. */
-function buildChart(
-  items: Array<{ bucket: string; orders: number; revenue_minor: number }>,
-  window: Window,
-): AdminStats['chart'] {
-  if (window.days > MAX_CHART_DAYS) {
-    return items.map((item) => ({
-      date: item.bucket,
-      revenue: minorToMajor(item.revenue_minor),
-      orders: Number(item.orders) || 0,
-    }));
-  }
-  const byBucket = new Map(items.map((item) => [item.bucket, item]));
-  const points: AdminStats['chart'] = [];
-  for (let ms = new Date(`${window.from}T00:00:00Z`).getTime(); ms <= new Date(`${window.to}T00:00:00Z`).getTime(); ms += DAY_MS) {
-    const day = isoDate(ms);
-    const hit = byBucket.get(day);
-    points.push({
-      date: day,
-      revenue: hit ? minorToMajor(hit.revenue_minor) : 0,
-      orders: hit ? Number(hit.orders) || 0 : 0,
-    });
-  }
-  return points;
+/** The server fills quiet days, so the series renders straight through. */
+function buildChart(report: BackendSalesReport): AdminStats['chart'] {
+  return (report.daily ?? []).map((day) => ({
+    date: day.date,
+    revenue: minorToMajor(day.completedSalesMinor),
+    orders: Number(day.orders) || 0,
+  }));
 }
 
 export async function fetchAdminStatsHttp(period: AdminStatsPeriod = 30): Promise<AdminStats> {
   const { current, previous } = resolveWindows(period);
 
-  const [sales, prevSales, profit, bestSellers, productPage, userPage, auditPage, newOrdersPage, confirmedOrdersPage] =
+  const [sales, prevSales, productPage, userPage, auditPage, newOrdersPage, confirmedOrdersPage] =
     await Promise.all([
-      reportSales({ from: current.from, to: current.to, granularity: 'day' }),
-      reportSales({ from: previous.from, to: previous.to, granularity: 'day' }),
-      reportProfit({ from: current.from, to: current.to }),
-      reportBestSellers({ from: current.from, to: current.to }),
+      salesReport({ range: 'custom', from: current.from, to: current.to, granularity: 'day' }),
+      salesReport({ range: 'custom', from: previous.from, to: previous.to }),
       catalogTransport.adminGetProducts({ page: 1, pageSize: PRODUCT_WINDOW }),
       fetchUsers({}),
       // The audit log is permission-gated on the server; staff without the
@@ -130,10 +104,10 @@ export async function fetchAdminStatsHttp(period: AdminStatsPeriod = 30): Promis
       ordersTransport.adminGetOrders({ status: 'confirmed', sort: 'createdAt_desc', pageSize: 5 }),
     ]);
 
-  const revenue30d = minorToMajor(sumRevenueMinor(sales.items));
-  const revenue30dPrev = minorToMajor(sumRevenueMinor(prevSales.items));
-  const orders30d = sumOrders(sales.items);
-  const orders30dPrev = sumOrders(prevSales.items);
+  const revenue30d = minorToMajor(sales.orders.valueMinor);
+  const revenue30dPrev = minorToMajor(prevSales.orders.valueMinor);
+  const orders30d = sales.orders.count;
+  const orders30dPrev = prevSales.orders.count;
 
   const productItems = productPage.items;
   const activeCount = productItems.filter((p) => p.active && !p.archivedAt).length;
@@ -148,15 +122,16 @@ export async function fetchAdminStatsHttp(period: AdminStatsPeriod = 30): Promis
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5);
 
-  const topProducts = [...bestSellers.items]
-    .sort((a, b) => Number(b.revenue_minor) - Number(a.revenue_minor))
+  // Best sellers come from the frozen order-item snapshot; the report has no
+  // catalog id, so rows without a resolvable product stay unlinked in the UI.
+  const topProducts: AdminStats['topProducts'] = sales.bestSellers
+    .sort((a, b) => b.revenueMinor - a.revenueMinor)
     .slice(0, 5)
     .map((item) => ({
-      productId: String(item.product_id),
-      name: { hy: item.name_hy ?? '', ru: item.name_ru ?? '' },
+      name: { hy: item.name, ru: item.name },
       sku: item.sku ?? '',
-      unitsSold: Number(item.units_sold) || 0,
-      revenue: minorToMajor(item.revenue_minor),
+      unitsSold: Number(item.unitsSold) || 0,
+      revenue: minorToMajor(item.revenueMinor),
     }));
 
   return {
@@ -177,11 +152,10 @@ export async function fetchAdminStatsHttp(period: AdminStatsPeriod = 30): Promis
     },
     // users.newThisMonth omitted — the users projection exposes no creation window.
     users: { total: userPage.total },
-    avgMarginPercent:
-      profit.revenue_minor > 0
-        ? Math.round((profit.gross_profit_minor / profit.revenue_minor) * 1000) / 10
-        : 0,
-    chart: buildChart(sales.items, current),
+    // Gross margin is unknown (omitted) while any fulfilled line lacks a cost
+    // snapshot — the server reports null and 0 would be a fabrication (§8).
+    avgMarginPercent: sales.margin.grossMarginPercent ?? undefined,
+    chart: buildChart(sales),
     topProducts,
     topCategories: [], // no server-side category aggregation; renders the empty state
     recentPendingOrders,

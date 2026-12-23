@@ -23,16 +23,15 @@ use Illuminate\Support\Facades\DB;
  * business-day window (Asia/Yerevan by default, configurable): orders placed /
  * completed / cancelled, confirmed payment receipts, recognized revenue,
  * executed refunds, the open-order snapshot and the low-stock list. Nothing is
- * projected, simulated or invented — the same discipline as the finance
- * report, and recognized revenue uses the SAME boundary the report uses
- * (FinanceReportService::isRecognized: not cancelled, not refunded).
+ * projected, simulated or invented — recognized revenue uses the SAME
+ * boundary the sales report uses (not cancelled, not refunded).
  *
  * Revenue and cash receipts are deliberately DIFFERENT lines: recognized
  * revenue is what the window's orders contribute commercially; confirmed
  * payments are what actually landed. The copy keeps them apart and the
  * payload keeps them in separate tokens.
  *
- * Per-recipient finance gating (§7): recipients without the `finance`
+ * Per-recipient money gating (Phase 03): recipients without the `payments`
  * capability receive the commercial lines (counts, order totals, stock) but
  * their money tokens are blanked — the summary never leaks figures a
  * recipient may not see, and the delivery-time re-check still applies.
@@ -86,10 +85,10 @@ final class DailySummary
                 continue;
             }
 
-            $canSeeFinance = $binding->user !== null
-                && $this->rbac->check($binding->user, Permission::FINANCE);
+            $canSeeMoney = $binding->user !== null
+                && $this->rbac->check($binding->user, Permission::PAYMENTS);
 
-            $vars = $this->vars($metrics, $day, $canSeeFinance, (string) $binding->locale);
+            $vars = $this->vars($metrics, $day, $canSeeMoney, (string) $binding->locale);
 
             $message = $this->outbox->enqueueStaffFor(
                 $binding,
@@ -132,8 +131,8 @@ final class DailySummary
             ])
             ->get(['amount_minor']);
 
-        // Recognized revenue — the SAME boundary as FinanceReportService:
-        // placed in the window, not cancelled, not refunded/partially refunded.
+        // Recognized revenue: placed in the window, not cancelled, not
+        // refunded/partially refunded — the sales-report boundary.
         $recognized = $newOrders
             ->reject(fn (Order $order): bool => $order->status === OrderStatus::Cancelled
                 || in_array($order->payment_status, [OrderPaymentStatus::Refunded, OrderPaymentStatus::PartiallyRefunded], true))
@@ -166,16 +165,16 @@ final class DailySummary
 
     /**
      * The template variable map for one recipient. Money tokens are blanked
-     * for recipients without the `finance` capability; the pre-rendered
+     * for recipients without the `payments` capability; the pre-rendered
      * `financeLines` block carries the same decision in copy form — labelled
      * lines in the recipient's locale, so the message reads well for both.
      *
      * @param  array<string, mixed>  $metrics
      * @return array<string, mixed>
      */
-    private function vars(array $metrics, Carbon $day, bool $canSeeFinance, string $locale): array
+    private function vars(array $metrics, Carbon $day, bool $canSeeMoney, string $locale): array
     {
-        $money = $canSeeFinance;
+        $money = $canSeeMoney;
 
         $lines = [];
 
@@ -229,7 +228,7 @@ final class DailySummary
             'lowStockCount' => (string) $metrics['lowStockCount'],
             'lowStockLines' => $stockText,
             'financeLines' => implode("\n", $lines),
-            'adminUrl' => $origin.'/admin/finance/reports',
+            'adminUrl' => $origin.'/admin/reports/sales',
         ];
     }
 

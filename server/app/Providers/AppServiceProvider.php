@@ -7,7 +7,6 @@ use App\Events\ChatEvent;
 use App\Events\CommerceEvent;
 use App\Events\ContentEvent;
 use App\Events\EngagementEvent;
-use App\Events\FinanceEvent;
 use App\Events\IdentityEvent;
 use App\Events\OrderEvent;
 use App\Events\PricingEvent;
@@ -21,13 +20,11 @@ use App\Listeners\RecordChatAudit;
 use App\Listeners\RecordCommerceAudit;
 use App\Listeners\RecordContentAudit;
 use App\Listeners\RecordEngagementAudit;
-use App\Listeners\RecordFinanceAudit;
 use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\ChartOfAccount;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerAddress;
@@ -35,15 +32,7 @@ use App\Models\CustomerFollowup;
 use App\Models\CustomerNote;
 use App\Models\CustomerPricingAssignment;
 use App\Models\CustomerProfile;
-use App\Models\CustomerReceivable;
 use App\Models\CustomerTag;
-use App\Models\FinancialAccount;
-use App\Models\FinancialCategory;
-use App\Models\FinancialJournalEntry;
-use App\Models\FinancialMovement;
-use App\Models\FinancialPeriod;
-use App\Models\FinancialPostingJob;
-use App\Models\FinancialTransfer;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
 use App\Models\Order;
@@ -58,26 +47,17 @@ use App\Models\Promotion;
 use App\Models\Refund;
 use App\Models\ReturnRequest;
 use App\Models\Role;
-use App\Models\SupplierInvoice;
-use App\Models\SupplierPayable;
-use App\Models\SupplierPayment;
 use App\Models\TaxConfiguration;
 use App\Models\User;
 use App\Models\VolumePriceTier;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
-use App\Policies\ChartOfAccountPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
 use App\Policies\CustomerAddressPolicy;
 use App\Policies\CustomerCrmPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
-use App\Policies\CustomerReceivablePolicy;
-use App\Policies\FinancialAccountPolicy;
-use App\Policies\FinancialJournalEntryPolicy;
-use App\Policies\FinancialPeriodPolicy;
-use App\Policies\FinancialPostingJobPolicy;
 use App\Policies\InventoryBalancePolicy;
 use App\Policies\InventoryMovementPolicy;
 use App\Policies\OrderPolicy;
@@ -92,17 +72,10 @@ use App\Policies\PromotionPolicy;
 use App\Policies\RefundPolicy;
 use App\Policies\ReturnRequestPolicy;
 use App\Policies\RolePolicy;
-use App\Policies\SupplierInvoicePolicy;
-use App\Policies\SupplierPayablePolicy;
-use App\Policies\SupplierPaymentPolicy;
 use App\Policies\TaxConfigurationPolicy;
-use App\Policies\TreasuryPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VolumePriceTierPolicy;
 use App\Services\Delivery\DeliveryEngine;
-use App\Services\Finance\FinanceEngine;
-use App\Services\Finance\Integration\FinancialPostingCoordinator;
-use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\PaymentEngine;
 use App\Services\Payments\Providers\BankTransferProvider;
 use App\Services\Payments\Providers\CashPaymentProvider;
@@ -127,10 +100,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // V7 Payment Engine (§05) — centralized payment orchestration.
         $this->app->singleton(PaymentEngine::class, function ($app) {
-            // V8.2 §04 — the engine records a durable posting intent inside the
-            // capture transaction; the coordinator owns no payment logic and never
-            // depends back on the PaymentEngine.
-            $engine = new PaymentEngine($app->make(FinancialPostingCoordinator::class));
+            // Phase 03 — payment facts only; accounting posting was retired with
+            // the double-entry console.
+            $engine = new PaymentEngine;
 
             // Register payment provider adapters (§07).
             // Keep provider-specific logic outside the core PaymentEngine (§07).
@@ -155,15 +127,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(RefundEngine::class, function ($app) {
             return new RefundEngine(
                 $app->make(PaymentEngine::class),
-                $app->make(ReceivableLedger::class),
             );
-        });
-
-        // V8 Finance Engine (§06) — THE authoritative double-entry posting core.
-        // Records the financial consequences of domain operations; it never
-        // duplicates Payment/Inventory/Pricing/Refund engines.
-        $this->app->singleton(FinanceEngine::class, function ($app) {
-            return new FinanceEngine;
         });
     }
 
@@ -340,23 +304,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Refund::class, RefundPolicy::class);
         Gate::policy(ReturnRequest::class, ReturnRequestPolicy::class);
 
-        // V8 finance / accounting (deny-by-default; admin-only `finance`; §61/§65).
-        Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
-        Gate::policy(FinancialAccount::class, FinancialAccountPolicy::class);
-        Gate::policy(FinancialPeriod::class, FinancialPeriodPolicy::class);
-        Gate::policy(FinancialJournalEntry::class, FinancialJournalEntryPolicy::class);
-        Gate::policy(FinancialPostingJob::class, FinancialPostingJobPolicy::class);
-        Gate::policy(CustomerReceivable::class, CustomerReceivablePolicy::class);
+        // Phase 03 — the V8 finance/accounting and V8.3 treasury surfaces were
+        // retired with the double-entry console; their historical rows remain as
+        // read-only archive data with no active policy surface.
 
-        // V8.2.3 — supplier accounting surface (deny-by-default; admin `finance`).
-        Gate::policy(SupplierInvoice::class, SupplierInvoicePolicy::class);
-        Gate::policy(SupplierPayable::class, SupplierPayablePolicy::class);
-        Gate::policy(SupplierPayment::class, SupplierPaymentPolicy::class);
-
-        // V8.3 — treasury + CRM surfaces (deny-by-default).
-        Gate::policy(FinancialMovement::class, TreasuryPolicy::class);
-        Gate::policy(FinancialTransfer::class, TreasuryPolicy::class);
-        Gate::policy(FinancialCategory::class, TreasuryPolicy::class);
+        // V8.3 — CRM surfaces (deny-by-default).
         Gate::policy(CustomerNote::class, CustomerCrmPolicy::class);
         Gate::policy(CustomerTag::class, CustomerCrmPolicy::class);
         Gate::policy(CustomerFollowup::class, CustomerCrmPolicy::class);
@@ -387,7 +339,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderEvent::class, [NotifyStaffOnTelegram::class, 'handleOrder']);
         Event::listen(CommerceEvent::class, [RecordCommerceAudit::class, 'handle']);
         Event::listen(CommerceEvent::class, [NotifyStaffOnTelegram::class, 'handleCommerce']);
-        Event::listen(FinanceEvent::class, [RecordFinanceAudit::class, 'handle']);
         Event::listen(ContentEvent::class, [RecordContentAudit::class, 'handle']);
         Event::listen(ChatEvent::class, [RecordChatAudit::class, 'handle']);
         Event::listen(ChatEvent::class, [NotifyStaffOnTelegram::class, 'handleChat']);

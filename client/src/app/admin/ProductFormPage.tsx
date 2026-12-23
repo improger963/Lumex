@@ -2109,8 +2109,8 @@ export function ProductFormPage() {
                         >
                           {t(
                             priceWarning.level === 'loss'
-                              ? 'finance.productWarning.loss'
-                              : 'finance.productWarning.low',
+                              ? 'admin.priceWarning.loss'
+                              : 'admin.priceWarning.low',
                             {
                               shipping: formatAmd(priceWarning.typicalShipping),
                               fee: formatAmd(priceWarning.typicalFee),

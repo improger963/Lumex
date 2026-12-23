@@ -12,23 +12,18 @@ use App\Http\Controllers\Api\V1\Admin\AdminBulkPriceController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
-use App\Http\Controllers\Api\V1\Admin\AdminChartOfAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerCrmController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerDirectoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
-use App\Http\Controllers\Api\V1\Admin\AdminFinancialAccountController;
-use App\Http\Controllers\Api\V1\Admin\AdminFinancialPeriodController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
-use App\Http\Controllers\Api\V1\Admin\AdminJournalController;
 use App\Http\Controllers\Api\V1\Admin\AdminManualOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminModerationController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
-use App\Http\Controllers\Api\V1\Admin\AdminPostingJobController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
@@ -40,17 +35,11 @@ use App\Http\Controllers\Api\V1\Admin\AdminProductMediaController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
 use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
-use App\Http\Controllers\Api\V1\Admin\AdminReceivableController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
-use App\Http\Controllers\Api\V1\Admin\AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
+use App\Http\Controllers\Api\V1\Admin\AdminSalesReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierInvoiceController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierLedgerController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierPayableController;
-use App\Http\Controllers\Api\V1\Admin\AdminSupplierPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
-use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ChatController as AdminChatController;
@@ -480,17 +469,14 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     });
 
     /* -----------------------------------------------------------------
-     |  Store settings document (real-backend parity tranche). The read is
-     |  multi-capability (`settings` OR `finance`), which the single-value
-     |  `can.permission` alias cannot express, so AdminSettingsController
-     |  enforces that union itself. Each write is a single capability and
-     |  carries it twice: on the route and in its FormRequest::authorize().
+     |  Store settings document (real-backend parity tranche). Phase 03
+     |  retired the separate finance write surface — the read needs plain
+     |  `settings`, and each remaining write is a single capability carried
+     |  both on the route and in its FormRequest::authorize().
      | -------------------------------------------------------------- */
     Route::get('settings', [AdminSettingsController::class, 'show']);
     Route::put('settings/store', [AdminSettingsController::class, 'updateStore'])
         ->middleware('can.permission:settings');
-    Route::put('settings/finance', [AdminSettingsController::class, 'updateFinance'])
-        ->middleware('can.permission:finance');
 
     /* -----------------------------------------------------------------
      |  Orders (V6 §29 / §35) — staff console over the four independent
@@ -515,101 +501,14 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     });
 
     /* -----------------------------------------------------------------
-     |  Finance / accounting (V8 §08 / §22 / §34 / §61) — the internal
-     |  operational ledger. Every verb is admin-only behind the dedicated
-     |  `finance` capability (deny-by-default). Chart + settlement accounts
-     |  are configuration; the journal is append-only (post / preview /
-     |  reverse — never edit/delete). Periods gate postings (§34).
+     |  Sales report (Phase 03 §8) — the single simple report, derived from
+     |  orders, succeeded payment transactions, executed refunds and frozen
+     |  item cost snapshots. Rides the `orders` capability; `$this->viewAny`
+     |  keeps the Order policy as the second gate.
      | -------------------------------------------------------------- */
-    Route::prefix('finance')->middleware('can.permission:finance')->group(function (): void {
-        // Chart of accounts (§08)
-        Route::get('accounts', [AdminChartOfAccountController::class, 'index']);
-        Route::post('accounts', [AdminChartOfAccountController::class, 'store']);
-        Route::get('accounts/{account}', [AdminChartOfAccountController::class, 'show'])->whereNumber('account');
-        Route::patch('accounts/{account}', [AdminChartOfAccountController::class, 'update'])->whereNumber('account');
-        Route::delete('accounts/{account}', [AdminChartOfAccountController::class, 'destroy'])->whereNumber('account');
-
-        // Settlement accounts (§22)
-        Route::get('financial-accounts', [AdminFinancialAccountController::class, 'index']);
-        Route::post('financial-accounts', [AdminFinancialAccountController::class, 'store']);
-        Route::get('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'show'])->whereNumber('financialAccount');
-        Route::patch('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'update'])->whereNumber('financialAccount');
-        Route::delete('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'destroy'])->whereNumber('financialAccount');
-
-        // Financial periods (§34)
-        Route::get('periods', [AdminFinancialPeriodController::class, 'index']);
-        Route::post('periods', [AdminFinancialPeriodController::class, 'store']);
-        Route::get('periods/{period}', [AdminFinancialPeriodController::class, 'show'])->whereNumber('period');
-        Route::post('periods/{period}/close', [AdminFinancialPeriodController::class, 'close'])->whereNumber('period');
-        Route::post('periods/{period}/reopen', [AdminFinancialPeriodController::class, 'reopen'])->whereNumber('period');
-
-        // Journal (§09 / §10 / §32)
-        Route::get('journal', [AdminJournalController::class, 'index']);
-        Route::post('journal', [AdminJournalController::class, 'store']);
-        Route::post('journal/preview', [AdminJournalController::class, 'preview']);
-        Route::get('journal/{entry}', [AdminJournalController::class, 'show'])->whereNumber('entry');
-        Route::post('journal/{entry}/reverse', [AdminJournalController::class, 'reverse'])->whereNumber('entry');
-
-        // Posting outbox visibility (V8.2 §42) — read-only pending/reconcilable intents.
-        Route::get('posting-jobs', [AdminPostingJobController::class, 'index']);
-        Route::get('posting-jobs/{job}', [AdminPostingJobController::class, 'show'])->whereNumber('job');
-
-        // Customer receivables + advance settlement (V8.2 §05 / §33) — read-only.
-        Route::get('receivables', [AdminReceivableController::class, 'index']);
-        Route::get('receivables/{receivable}', [AdminReceivableController::class, 'show'])->whereNumber('receivable');
-
-        // V8.2.3 — Supplier invoice lifecycle (§07 / §09 / §10).
-        Route::get('supplier-invoices', [AdminSupplierInvoiceController::class, 'index']);
-        Route::post('supplier-invoices', [AdminSupplierInvoiceController::class, 'store']);
-        Route::get('supplier-invoices/{invoice}', [AdminSupplierInvoiceController::class, 'show'])->whereNumber('invoice');
-        Route::post('supplier-invoices/{invoice}/approve', [AdminSupplierInvoiceController::class, 'approve'])->whereNumber('invoice');
-        Route::post('supplier-invoices/{invoice}/recognize', [AdminSupplierInvoiceController::class, 'recognize'])->whereNumber('invoice');
-        Route::post('supplier-invoices/{invoice}/cancel', [AdminSupplierInvoiceController::class, 'cancel'])->whereNumber('invoice');
-
-        // V8.2.3 — Supplier payables (§11) — read-only.
-        Route::get('supplier-payables', [AdminSupplierPayableController::class, 'index']);
-        Route::get('supplier-payables/{payable}', [AdminSupplierPayableController::class, 'show'])->whereNumber('payable');
-
-        // V8.2.3 — Supplier payments (§12 / §13).
-        Route::get('supplier-payments', [AdminSupplierPaymentController::class, 'index']);
-        Route::post('supplier-payments', [AdminSupplierPaymentController::class, 'store']);
-        Route::get('supplier-payments/{payment}', [AdminSupplierPaymentController::class, 'show'])->whereNumber('payment');
-        Route::post('supplier-payments/{payment}/confirm', [AdminSupplierPaymentController::class, 'confirm'])->whereNumber('payment');
-
-        // V8.2.3 — GRNI balances, supplier statement, advance allocation (§06 / §18 / §14).
-        Route::get('supplier-grni', [AdminSupplierLedgerController::class, 'grni']);
-        Route::get('supplier-statement/{supplierId}', [AdminSupplierLedgerController::class, 'statement'])->whereNumber('supplierId');
-        Route::post('supplier-advances/allocate', [AdminSupplierLedgerController::class, 'allocateAdvance']);
-
-        // V8.3 §2 — Treasury: income / expense movements, internal transfers, categories.
-        Route::get('treasury/movements', [AdminTreasuryController::class, 'indexMovements']);
-        Route::post('treasury/movements', [AdminTreasuryController::class, 'storeMovement']);
-        Route::get('treasury/movements/{movement}', [AdminTreasuryController::class, 'showMovement'])->whereNumber('movement');
-        Route::post('treasury/movements/{movement}/void', [AdminTreasuryController::class, 'voidMovement'])->whereNumber('movement');
-        Route::get('treasury/transfers', [AdminTreasuryController::class, 'indexTransfers']);
-        Route::post('treasury/transfers', [AdminTreasuryController::class, 'storeTransfer']);
-        Route::post('treasury/transfers/{transfer}/post', [AdminTreasuryController::class, 'postTransfer'])->whereNumber('transfer');
-        Route::post('treasury/transfers/{transfer}/cancel', [AdminTreasuryController::class, 'cancelTransfer'])->whereNumber('transfer');
-        Route::get('treasury/categories', [AdminTreasuryController::class, 'indexCategories']);
-        Route::post('treasury/categories', [AdminTreasuryController::class, 'storeCategory']);
-        Route::get('treasury/balances', [AdminTreasuryController::class, 'balances']);
-        Route::patch('treasury/categories/{category}', [AdminTreasuryController::class, 'updateCategory'])->whereNumber('category');
-
-        // V8.3.2 §4 — business reporting over authoritative ledger data only.
-        Route::prefix('reports')->group(function (): void {
-            Route::get('sales', [AdminReportController::class, 'sales']);
-            Route::get('profit', [AdminReportController::class, 'profit']);
-            Route::get('finance', [AdminReportController::class, 'finance']);
-            Route::get('finance/simulate', [AdminReportController::class, 'financeSimulate']);
-            Route::get('cash-flow', [AdminReportController::class, 'cashFlow']);
-            Route::get('customer-debts', [AdminReportController::class, 'customerDebts']);
-            Route::get('supplier-debts', [AdminReportController::class, 'supplierDebts']);
-            Route::get('inventory-value', [AdminReportController::class, 'inventoryValue']);
-            Route::get('best-sellers', [AdminReportController::class, 'bestSellers']);
-            Route::get('product-profitability', [AdminReportController::class, 'productProfitability']);
-            Route::get('customer-stats', [AdminReportController::class, 'customerStats']);
-        });
-    });
+    Route::get('reports/sales', AdminSalesReportController::class)
+        ->middleware('can.permission:orders')
+        ->middleware('can:viewAny,App\Models\Order');
 
     /* -----------------------------------------------------------------
      |  Catalog management (V3 §15) — every mutation is capability-gated

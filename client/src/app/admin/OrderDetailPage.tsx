@@ -1,38 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowLeft, FileText, Phone, Printer, RotateCcw, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, FileText, Phone, Printer, Users, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
-import { OperationRecovery, retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { getPaymentStatusTone, StatusPill } from '../../components/admin/StatusPill';
-import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
-import { CollapseRegion, InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
+import { InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { OrderPromiseCard } from '../../components/admin/OrderPromiseCard';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
 import {
   useAdminCancelOrder,
   useAdminOrder,
-  useAdminProducts,
   useAdminUpdateOrderNote,
   useAdminUpdateOrderStatus,
   useBackendOrder,
   useStoreSettings,
 } from '../../features/admin';
 import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
-import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import {
   ORDER_STATUSES,
   ORDER_TRANSITIONS,
@@ -41,14 +36,11 @@ import {
   REGIONS,
   SHIPPING_METHODS,
 } from '../../lib/constants';
-import { computeOrderProfit, resolveFinanceSettings } from '../../lib/finance';
 import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
-import { ApiError, type Locale, type Order, type OrderStatus, type Product } from '../../services/types';
+import { ApiError, type Locale, type Order, type OrderStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
-import { ProfitPill } from './finance/shared';
-import { BackendOrderReturnsPanel } from './RmaConsole';
-import { canViewCostPrice } from '../../lib/permissions';
-import { useAuthStore } from '../../store/authStore';
+import { OrderPaymentsPanel } from './order-detail/OrderPaymentsPanel';
+import { OrderReturnsPanel } from './order-detail/OrderReturnsPanel';
 
 /**
  * `returned` is a ReturnEngine outcome, not a status write: `ordersTransport` refuses
@@ -66,28 +58,12 @@ export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
-  const canSeeCost = canViewCostPrice(useAuthStore((s) => s.role));
 
   const orderQuery = useAdminOrder(id ?? '');
-  // Raw projection alongside the normalized one: the `?orderId=` list filters cast
+  // Raw projection alongside the normalized one: the `?orderId=` money filters cast
   // to int and the RMA payload is keyed on `order_items.id`, neither of which
-  // survives normalizeOrder().
+  // survives normalizeOrder(). Its item rows are the frozen purchase snapshot.
   const backendOrder = useBackendOrder(id);
-  // Products the order actually references (audit F32): fetch them by exact id
-  // instead of walking the whole admin directory. The map only feeds the legacy
-  // profit fallback and internal-code display — orders with a frozen finance
-  // snapshot never consult it.
-  const orderProductIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const item of backendOrder.data?.items ?? []) {
-      if (item.productId) ids.add(item.productId);
-    }
-    return Array.from(ids).sort();
-  }, [backendOrder.data]);
-  const productsQuery = useAdminProducts(
-    { ids: orderProductIds, page: 1, pageSize: Math.max(orderProductIds.length, 1) },
-    orderProductIds.length > 0,
-  );
   const settingsQuery = useStoreSettings();
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const updateNoteMutation = useAdminUpdateOrderNote();
@@ -112,13 +88,16 @@ export function OrderDetailPage() {
     isLocalEditing,
   );
 
-  const productMap = useMemo(() => {
-    const map = new Map<string, Product>();
-    for (const p of productsQuery.data?.items ?? []) {
-      map.set(p.id, p);
+  // Frozen line snapshot (§1): the backend order rows carry the image (and SKU, via
+  // normalizeOrder) as they were at purchase time, so later catalog edits never
+  // rewrite history here. `sellable_id` is the variant row id when the line has one.
+  const frozenLines = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const item of backendOrder.data?.items ?? []) {
+      map.set(item.sellableId, item.image);
     }
     return map;
-  }, [productsQuery.data]);
+  }, [backendOrder.data]);
 
   useEffect(() => {
     if (orderQuery.data) {
@@ -146,8 +125,8 @@ export function OrderDetailPage() {
 
   const order = orderQuery.data;
   const allowedNext = nextStatuses(order.status);
-  // The payment/refund consoles filter on the numeric row id; in demo mode `order.id`
-  // already is that id, and the deep link is never used there anyway.
+  // The money endpoints filter on the numeric row id; in demo mode `order.id`
+  // already is that id.
   const moneyOrderId = backendOrder.data?.id ?? order.id;
   const nextPrimaryStatus = allowedNext.find((st) => st !== 'cancelled') ?? null;
   const regions = settingsQuery.data?.regions ?? REGIONS;
@@ -169,12 +148,6 @@ export function OrderDetailPage() {
     : order.shipping.method === 'pickup'
       ? t('checkout.delivery.pickup')
       : t('checkout.delivery.courier');
-
-  // Snapshot-first: the frozen finance snapshot is authoritative, so historical
-  // orders keep their original costs even after prices or cost inputs change.
-  const orderProfit = canSeeCost && order.finance
-    ? computeOrderProfit(order, productMap, resolveFinanceSettings(settingsQuery.data))
-    : null;
 
   const handleApplyStatus = async (bypassVersion = false) => {
     if (!selectedStatus) return;
@@ -346,7 +319,7 @@ export function OrderDetailPage() {
                     <thead className="border-b border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
                         <th scope="col" className="px-3 py-3">
-                          {t('admin.orders.itemCodeLabel')}
+                          {t('admin.orders.columns.sku')}
                         </th>
                         <th scope="col" className="px-3 py-3">{t('admin.products.columns.product')}</th>
                         <th scope="col" className="px-3 py-3 text-center">{t('admin.orders.columns.items')}</th>
@@ -356,17 +329,20 @@ export function OrderDetailPage() {
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
                       {order.items.map((item) => {
-                        const prod = productMap.get(item.productId);
+                        // Exact variant, frozen SKU (normalizeOrder) and frozen image (§1);
+                        // the current catalog is never consulted, so historical lines stay
+                        // immutable.
+                        const frozenImage = frozenLines.get(item.variantId ?? item.productId);
                         return (
                           <tr key={`${item.productId}-${item.variantId ?? 'base'}`} className="transition-colors duration-(--motion-button) hover:bg-surface-muted/40 motion-reduce:transition-none">
                             <td className="px-3 py-3 font-mono text-caption font-medium text-ink tabular-nums whitespace-nowrap">
-                              {prod?.internalCode ? `#${prod.internalCode}` : '—'}
+                              {item.sku ?? '—'}
                             </td>
                             <td className="px-3 py-3">
                               <div className="flex items-center gap-3">
                                 <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1">
                                   <LumexImage
-                                    src={prod?.images[0] ?? ''}
+                                    src={frozenImage ?? ''}
                                     alt={getLocalized(item.name, lang)}
                                     fit="contain"
                                     sizes="48px"
@@ -380,16 +356,6 @@ export function OrderDetailPage() {
                                   {item.variantLabel && (
                                     <p className="text-caption font-medium text-lime-700">
                                       {getLocalized(item.variantLabel, lang)}
-                                    </p>
-                                  )}
-                                  {(prod?.internalCode || prod?.sku) && (
-                                    <p className="font-mono text-caption text-ink-muted">
-                                      {[
-                                        prod.internalCode ? `#${prod.internalCode}` : null,
-                                        prod.sku ?? null,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
                                     </p>
                                   )}
                                 </div>
@@ -569,99 +535,21 @@ export function OrderDetailPage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* §3 — payment operations live on the order itself. The server derives
+              * `payment_status` from payment intents and attempts (PaymentEngine), so
+              * this panel only records verified cash/bank movements against that engine
+              * and never writes a status directly. */}
+            <OrderPaymentsPanel
+              backendOrderId={moneyOrderId}
+              methodCode={order.payment}
+              orderTotal={order.total}
+              paymentStatus={order.paymentStatus}
+            />
           </div>
 
           <div className="min-w-0 space-y-5">
             <OrderPromiseCard order={order} />
-
-            {canSeeCost && <Card className="no-print">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
-                <CardTitle>{t('finance.orderCard.title')}</CardTitle>
-                {orderProfit && <ProfitPill status={orderProfit.profitStatus} />}
-              </CardHeader>
-              <CardContent className="pt-4">
-                {!orderProfit ? (
-                  <p className="text-small text-ink-muted">{t('finance.orderCard.noSnapshot')}</p>
-                ) : (
-                  <dl className="space-y-2 text-small">
-                    {[
-                      {
-                        label: t('finance.orderCard.goodsCost'),
-                        value: orderProfit.cogs,
-                        show: true,
-                      },
-                      {
-                        label: t('finance.orderCard.shippingPaid'),
-                        value: orderProfit.shippingCost,
-                        show: true,
-                      },
-                      {
-                        label: t('finance.orderCard.paymentFee'),
-                        value: orderProfit.paymentFee,
-                        show: true,
-                      },
-                      {
-                        label: t('finance.orderCard.packaging'),
-                        value: orderProfit.packagingCost,
-                        show: true,
-                      },
-                      {
-                        label: t('finance.orderCard.adCost'),
-                        value: orderProfit.adCost,
-                        show: true,
-                      },
-                      {
-                        label: t('finance.orderCard.returns'),
-                        value: orderProfit.returnsProvision,
-                        show: orderProfit.returnsProvision > 0,
-                      },
-                      {
-                        label: t('finance.orderCard.tax'),
-                        value: orderProfit.taxAmount,
-                        show: orderProfit.taxAmount > 0,
-                      },
-                      {
-                        label: t('finance.orderCard.netRevenue'),
-                        value: orderProfit.netRevenue,
-                        show: true,
-                      },
-                    ]
-                      .filter((row) => row.show)
-                      .map((row) => (
-                        <div key={row.label} className="flex items-center justify-between gap-3">
-                          <dt className="text-ink-muted">{row.label}</dt>
-                          <dd className="font-sans tabular-nums text-ink">{formatAmd(row.value)}</dd>
-                        </div>
-                      ))}
-                    <div className="flex items-center justify-between gap-3 border-t border-border-subtle pt-2">
-                      <dt className="font-semibold text-ink">
-                        {t('finance.orderCard.contribution')}
-                      </dt>
-                      <dd
-                        className={
-                          orderProfit.contribution < 0
-                            ? 'font-sans font-bold tabular-nums text-lumex-error-text'
-                            : 'font-sans font-bold tabular-nums text-lime-700'
-                        }
-                      >
-                        {formatAmd(orderProfit.contribution)}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <dt className="text-ink-muted">{t('finance.orderCard.margin')}</dt>
-                      <dd className="font-sans tabular-nums text-ink">
-                        {orderProfit.contributionPercent}%
-                      </dd>
-                    </div>
-                    {orderProfit.costEstimated && (
-                      <p className="rounded-control border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-caption text-lumex-warning-text">
-                        {t('finance.orderCard.estimated')}
-                      </p>
-                    )}
-                  </dl>
-                )}
-              </CardContent>
-            </Card>}
 
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">
@@ -730,44 +618,6 @@ export function OrderDetailPage() {
                 )}
 
                 <div className="space-y-2 border-t border-border-subtle pt-4">
-                  <p className="text-caption font-semibold text-ink-muted">
-                    {t('checkoutExtra.paymentStatusLabel')}
-                  </p>
-                  {/* §01 — the server derives `payment_status` from payment
-                   * operations (intents, attempts, ledger), so there is no
-                   * "set it to paid" endpoint: apiClient rejects it with 501
-                   * rather than writing a demo status. Staff collect cash,
-                   * confirm a transfer or raise a refund from the payment and
-                   * refund consoles instead. */}
-                  <>
-                      <p className="text-micro text-ink-muted">
-                        {t('adminV84.rma.paymentsAreServerOwned')}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          nativeButton={false}
-                          render={<Link to={`/admin/payments?orderId=${moneyOrderId}`} />}
-                        >
-                          {t('adminV84.rma.openPayments')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          nativeButton={false}
-                          render={<Link to={`/admin/refunds?orderId=${moneyOrderId}`} />}
-                        >
-                          <RotateCcw className="size-3.5 text-ink-muted" />
-                          <span>{t('adminV84.rma.openRefunds')}</span>
-                        </Button>
-                      </div>
-                  </>
-                </div>
-
-                <div className="space-y-2 border-t border-border-subtle pt-4">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="order-internal-note"
@@ -800,8 +650,8 @@ export function OrderDetailPage() {
                 </div>
 
                 {/* Real RMAs: filing, receipts, inspection, dispositions and the
-                  * refund obligation all live in ReturnEngine (Backend V7 §32-§43). */}
-                <BackendOrderReturnsPanel order={order} routeId={id ?? order.id} />
+                  * refund obligation all run inline here (ReturnEngine, Backend V7 §32-§43). */}
+                <OrderReturnsPanel order={order} routeId={id ?? order.id} />
 
                 {order.status !== 'cancelled' && order.status !== 'delivered' && (
                   <div className="space-y-3 rounded-control border border-status-danger/20 bg-status-danger-soft p-3">

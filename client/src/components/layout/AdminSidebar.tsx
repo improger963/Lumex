@@ -4,15 +4,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
-  BarChart3,
   ChevronDown,
-  CreditCard,
   X,
   FolderTree,
   History,
   Inbox,
   Images,
-  Landmark,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
@@ -23,15 +20,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Percent,
-  ReceiptText,
-  RotateCcw,
   Settings,
   ShoppingBag,
   Store,
   Tags,
   Ticket,
+  TrendingUp,
   Users,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useActionCenter, useAdminStats } from '../../features/admin';
@@ -109,12 +104,8 @@ const NAV_GROUPS: NavGroup[] = [
         capability: 'orders',
         children: ORDER_STATUS_VIEWS,
       },
-      { to: '/admin/returns', labelKey: 'retail.returns', icon: RotateCcw, end: false, capability: 'returns' },
-      // V8.3.4 §01 — money operations consoles (backend transport only). The
-      // server grants `payments` to managers; refund execution is a narrower
-      // `returns.refund` act handled inside the screen.
-      { to: '/admin/payments', labelKey: 'adminV84.nav.payments', icon: CreditCard, end: false, capability: 'payments' },
-      { to: '/admin/refunds', labelKey: 'adminV84.nav.refunds', icon: ReceiptText, end: false, capability: 'returns' },
+      // Phase 03 §3/§4 — payment and return operations moved into the order
+      // detail page; the standalone money consoles retired with them.
     ],
   },
   {
@@ -216,34 +207,16 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'finance',
-    labelKey: 'finance.title',
-    adminOnly: true,
+    id: 'reports',
+    labelKey: 'adminV83.nav.reports',
     items: [
+      // Phase 03 §8 — one simple sales report replaces the finance consoles.
       {
-        to: '/admin/finance',
-        labelKey: 'finance.title',
-        icon: Wallet,
+        to: '/admin/reports/sales',
+        labelKey: 'adminV83.nav.salesReport',
+        icon: TrendingUp,
         end: false,
-        adminOnly: true,
-        capability: 'finance',
-      },
-      // V8.3.3 §5 — treasury ledger and the §4 reporting surface (backend only).
-      {
-        to: '/admin/finance/treasury',
-        labelKey: 'adminV83.nav.treasury',
-        icon: Landmark,
-        end: false,
-        adminOnly: true,
-        capability: 'finance',
-      },
-      {
-        to: '/admin/finance/reports',
-        labelKey: 'adminV83.nav.reports',
-        icon: BarChart3,
-        end: false,
-        adminOnly: true,
-        capability: 'finance',
+        capability: 'orders',
       },
     ],
   },

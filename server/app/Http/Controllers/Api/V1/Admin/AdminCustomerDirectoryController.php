@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\OrderStatus;
-use App\Enums\ReceivableStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Concerns\FormatsMoney;
 use App\Http\Resources\CustomerAddressResource;
@@ -12,9 +11,9 @@ use App\Models\ChatConversation;
 use App\Models\CustomerAddress;
 use App\Models\CustomerNote;
 use App\Models\CustomerPricingAssignment;
-use App\Models\CustomerReceivable;
 use App\Models\Order;
 use App\Models\OrderAddress;
+use App\Models\PaymentTransaction;
 use App\Models\Refund;
 use App\Models\ReturnRequest;
 use App\Models\User;
@@ -347,8 +346,8 @@ class AdminCustomerDirectoryController extends Controller
                 stats: $this->orderStatsByOwner('user_id', [$customer])[$customer] ?? self::NO_ORDERS,
                 completed: $completed,
                 netMinor: max(0, $completed['net_minor'] - $this->refundedMinor('user_id', [$customer])),
-                // The receivable ledger keys its rows by customer, not by the orders column.
-                outstandingMinor: $this->outstandingMinor('customer_id', $customer),
+                // Phase 03 — outstanding comes from orders vs succeeded payments.
+                outstandingMinor: $this->outstandingMinor('user_id', $customer),
                 orders: $orders,
                 addresses: CustomerAddress::query()
                     ->where('user_id', $customer)
@@ -528,23 +527,36 @@ class AdminCustomerDirectoryController extends Controller
     }
 
     /**
-     * Unsettled receivables, using the ledger's own definition
-     * ({@see CustomerReceivable::outstandingMinor()}) rather than a second formula.
-     * A voided receivable was never owed, so it is excluded entirely.
+     * Phase 03 — the outstanding balance derives from the authoritative money
+     * facts directly: every non-cancelled order's total minus the succeeded
+     * payment transactions recorded against it (never negative). The retired
+     * receivable ledger is history-only; no new order depends on it.
      */
     private function outstandingMinor(string $column, int $ownerId): int
     {
-        /** @var Collection<int, CustomerReceivable> $rows */
-        $rows = CustomerReceivable::query()
-            ->select('recognized_minor', 'allocated_minor')
+        /** @var Collection<int, Order> $orders */
+        $orders = Order::query()
+            ->select('id', 'total_minor')
             ->where($column, $ownerId)
-            ->where('status', '!=', ReceivableStatus::Void->value)
+            ->whereNotIn('status', [OrderStatus::Cancelled->value])
             ->get();
 
-        return $rows->sum(static fn (CustomerReceivable $row): int => max(
-            0,
-            (int) $row->recognized_minor - (int) $row->allocated_minor,
-        ));
+        if ($orders->isEmpty()) {
+            return 0;
+        }
+
+        /** @var Collection<int, int> $paid */
+        $paid = PaymentTransaction::query()
+            ->selectRaw('order_id, COALESCE(SUM(amount_minor), 0) AS paid_minor')
+            ->whereIn('order_id', $orders->pluck('id'))
+            ->where('status', 'succeeded')
+            ->groupBy('order_id')
+            ->get()
+            ->mapWithKeys(static fn (object $row): array => [(int) $row->order_id => (int) $row->paid_minor]);
+
+        return (int) $orders->sum(
+            static fn (Order $order): int => max(0, (int) $order->total_minor - ($paid[(int) $order->id] ?? 0)),
+        );
     }
 
     /**

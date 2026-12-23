@@ -383,6 +383,12 @@ export type OrderItem = {
   productId: string;
   variantId?: string;
   variantLabel?: LocalizedString;
+  /**
+   * SKU frozen on the order line at placement. The invoice and order detail show
+   * this, never the current catalog code, so historical lines stay immutable.
+   * Demo-mode lines have none.
+   */
+  sku?: string | null;
   name: LocalizedString;
   price: number;
   qty: number;
@@ -1079,10 +1085,15 @@ export type AdminStats = {
   unreadChats?: number;
   queuedOutbox?: number;
   failedOutbox?: number;
-  avgMarginPercent: number;
+  /**
+   * Gross margin over the window. Optional (§6/§8): the server reports it only
+   * when every fulfilled line carries a cost snapshot — unknown is never 0.
+   */
+  avgMarginPercent?: number;
   chart: { date: string; revenue: number; orders: number }[];
   topProducts: {
-    productId: string;
+    /** Optional: sales-report rows are keyed on the frozen SKU, not a catalog id. */
+    productId?: string;
     name: LocalizedString;
     sku: string;
     unitsSold: number;

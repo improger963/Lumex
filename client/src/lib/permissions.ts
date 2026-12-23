@@ -78,10 +78,8 @@ export type Capability =
   // holds the bot's credentials (mirrors Permission::TELEGRAM_CREDENTIALS).
   | 'telegram.credentials'
   | 'audit'
-  | 'backup'
-  // Money & profitability (admin-only; manager access requires an explicit
-  // matrix change and is documented in docs/ADMIN.md)
-  | 'finance';
+  | 'backup';
+  // Phase 03 — the 'finance' capability was retired with the accounting console.
 
 const MANAGER_CAPABILITIES: readonly Capability[] = [
   'dashboard',
@@ -136,7 +134,6 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'telegram.credentials',
   'audit',
   'backup',
-  'finance',
 ];
 
 export const PERMISSION_MATRIX: Record<UserRole, ReadonlySet<Capability>> = {
@@ -199,12 +196,9 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   brands: 'brands',
   orders: 'orders',
   inventory: 'inventory',
-  returns: 'returns',
-  // V8.3.4 — the payment console needs `payments`; the refund screen is readable
-  // with `returns` (server policy also accepts `payments`), while approve /
-  // execute stay gated on the admin-only `returns.refund` inside the page.
-  payments: 'payments',
-  refunds: 'returns',
+  // Phase 03 — the standalone returns/payments/refunds consoles retired; those
+  // operations run inside /admin/orders/:id, and the `returns` / `payments`
+  // capabilities still gate the server endpoints those panels call.
   delivery: 'delivery',
   discounts: 'discounts',
   coupons: 'coupons',
@@ -225,7 +219,8 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   settings: 'settings',
   audit: 'audit',
   backup: 'backup',
-  finance: 'finance',
+  // Phase 03 — the single sales report rides the `orders` grant.
+  'reports/sales': 'orders',
   content: null, // hub — any staff member sees the entries they can manage
   'content/site-info': 'content.siteInfo',
   'content/navigation': 'content.navigation',

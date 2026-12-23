@@ -390,7 +390,7 @@ export function DashboardPage() {
                 value={lowStockQuery.isError ? t('customerSpace.dataUnavailable') : lowStockQuery.data ? formatNumber(lowStockQuery.data.total) : '…'}
               />
             </StaggerItem>
-            {canSeeCost && (
+            {canSeeCost && stats.avgMarginPercent !== undefined && (
               <StaggerItem>
                 <StatsCard
                   icon={Percent}
@@ -598,12 +598,8 @@ export function DashboardPage() {
                 </p>
               ) : (
                 <div className="divide-y divide-border-subtle">
-                  {stats.topProducts.map((tp) => (
-                    <Link
-                      key={tp.productId}
-                      to={`/admin/products/${tp.productId}/edit`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-lime-50/45"
-                    >
+                  {stats.topProducts.map((tp) => {
+                    const row = (
                       <div className="min-w-0">
                         <p className="truncate text-small font-semibold text-ink">
                           {getLocalized(tp.name, lang)}
@@ -612,6 +608,8 @@ export function DashboardPage() {
                           {tp.sku}
                         </p>
                       </div>
+                    );
+                    const trailing = (
                       <div className="shrink-0 text-right">
                         <p className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(tp.revenue)}
@@ -620,8 +618,27 @@ export function DashboardPage() {
                           {t('adminExtra.unitsSold', { count: tp.unitsSold })}
                         </span>
                       </div>
-                    </Link>
-                  ))}
+                    );
+                    const rowClass =
+                      'flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-lime-50/45';
+                    // Report rows are keyed on the frozen SKU; only rows with a
+                    // resolvable catalog id link to the product editor.
+                    return tp.productId ? (
+                      <Link
+                        key={tp.sku}
+                        to={`/admin/products/${tp.productId}/edit`}
+                        className={rowClass}
+                      >
+                        {row}
+                        {trailing}
+                      </Link>
+                    ) : (
+                      <div key={tp.sku} className={rowClass}>
+                        {row}
+                        {trailing}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

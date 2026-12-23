@@ -74,7 +74,9 @@ const DEFINITIONS: Record<ActionItemId, ActionDefinition> = {
   failedOutbox: { severity: 'critical', to: '/admin/outbox' },
   newOrders: { severity: 'warning', to: '/admin/orders?status=new' },
   atRiskOrders: { severity: 'warning', to: '/admin/orders?atRisk=1' },
-  pendingReturns: { severity: 'warning', to: '/admin/returns?status=requested' },
+  // Phase 03 §4 — the returns console retired; pending RMAs surface through the
+  // orders list "Returned" projection, which links to each order detail.
+  pendingReturns: { severity: 'warning', to: '/admin/orders?status=returned' },
   lowStock: { severity: 'warning', to: '/admin/products?stock=low' },
   missingPrices: { severity: 'warning', to: '/admin/products?health=missingPrices' },
   missingPhotos: { severity: 'warning', to: '/admin/products?health=missingPhotos' },

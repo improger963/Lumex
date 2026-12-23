@@ -83,6 +83,13 @@ export function useCreatePaymentAttempt() {
   );
 }
 
+/** Phase 03 — open (or reuse) the order's intent from the order detail page. */
+export function useCreatePaymentIntent() {
+  return usePaymentMutation<{ orderId: string; methodCode?: string }, { intent: BackendPaymentIntent }>(
+    ({ orderId, methodCode }) => api.commerceV7Api.adminCreatePaymentIntent(orderId, methodCode),
+  );
+}
+
 /** Cash collection is an explicit staff act with a server-checked amount (§08). */
 export function useConfirmCash() {
   return usePaymentMutation<{ attemptId: string; amountMinor: number; notes?: string }, { attempt: BackendPaymentAttempt }>(

@@ -32,6 +32,7 @@ import {
   REGIONS,
   SHIPPING_METHODS,
 } from '../../lib/constants';
+import { visiblePaymentMethodsFor } from '../../lib/paymentVisibility';
 import {
   calculateShippingCost,
   computeIncludedVat,
@@ -137,13 +138,12 @@ export function CheckoutPage() {
     return filtered;
   }, [shippingMethodConfigs, settings]);
 
-  const visiblePaymentMethods = useMemo(() => {
-    const enabled = settings?.enabledPaymentMethods;
-    if (!enabled || enabled.length === 0) return PAYMENT_METHODS;
-    const set = new Set(enabled);
-    const filtered = PAYMENT_METHODS.filter((m) => set.has(m.id));
-    return filtered.length > 0 ? filtered : PAYMENT_METHODS;
-  }, [settings?.enabledPaymentMethods]);
+  // Shared with the staff manual-order form so both surfaces offer exactly the
+  // channels the store has enabled (§3).
+  const visiblePaymentMethods = useMemo(
+    () => visiblePaymentMethodsFor(settings?.enabledPaymentMethods),
+    [settings?.enabledPaymentMethods],
+  );
 
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),

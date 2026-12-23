@@ -159,6 +159,7 @@ final class NotifyStaffOnTelegram
     {
         return [
             'orderNumber' => (string) $order->order_number,
+            'orderId' => (string) $order->id,
             'customerName' => $this->customerName($order),
             'itemsCount' => (string) $order->items()->count(),
             'total' => $this->renderer->formatAmd((int) $order->total_minor),
@@ -178,6 +179,7 @@ final class NotifyStaffOnTelegram
     {
         return [
             'orderNumber' => (string) $order->order_number,
+            'orderId' => (string) $order->id,
             'customerName' => $this->customerName($order),
             'total' => $this->renderer->formatAmd((int) $order->total_minor),
             'currency' => (string) ($order->currency ?: config('lumex.currency', 'AMD')),
@@ -205,6 +207,7 @@ final class NotifyStaffOnTelegram
 
             return [
                 'orderNumber' => (string) ($intent->order?->order_number ?? ''),
+                'orderId' => (string) ($intent->order?->id ?? ''),
                 'amount' => $this->renderer->formatAmd((int) $attempt->amount_minor),
                 'currency' => (string) ($intent->currency ?: config('lumex.currency', 'AMD')),
                 'method' => (string) ($attempt->provider_code ?: $intent->method_code),
@@ -224,6 +227,7 @@ final class NotifyStaffOnTelegram
             // intent's own collected total, never a guessed figure.
             return [
                 'orderNumber' => (string) ($intent->order?->order_number ?? ''),
+                'orderId' => (string) ($intent->order?->id ?? ''),
                 'amount' => $this->renderer->formatAmd((int) $intent->collected_minor),
                 'currency' => (string) ($intent->currency ?: config('lumex.currency', 'AMD')),
                 'method' => (string) $intent->method_code,
@@ -249,6 +253,7 @@ final class NotifyStaffOnTelegram
         return [
             'rmaNumber' => (string) $return->rma_number,
             'orderNumber' => (string) ($return->order?->order_number ?? ''),
+            'orderId' => (string) ($return->order?->id ?? ''),
             'customerName' => (string) ($return->contact_name ?? ''),
             'reasonCode' => (string) ($return->reason_code ?? ''),
             'createdAt' => self::businessStamp($return->created_at),
@@ -268,6 +273,7 @@ final class NotifyStaffOnTelegram
 
         return [
             'orderNumber' => (string) ($refund->order?->order_number ?? ''),
+            'orderId' => (string) ($refund->order?->id ?? ''),
             'amount' => $this->renderer->formatAmd((int) $refund->amount_minor),
             'currency' => (string) ($refund->currency ?: $refund->order?->currency ?: config('lumex.currency', 'AMD')),
             'method' => (string) ($refund->execution_method ?? ''),

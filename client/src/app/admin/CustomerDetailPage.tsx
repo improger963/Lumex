@@ -373,7 +373,8 @@ function ReturnHistory({ profile, lang }: { profile: CustomerProfile; lang: Loca
       <CardContent className="space-y-2 pt-4 text-small">
         {profile.returns.map((r) => (
           <div key={r.id} className="flex items-center justify-between gap-2">
-            <Link to={`/admin/returns/${r.id}`} className="text-lime-700 underline">{r.id}</Link>
+            {/* Phase 03 §4 — returns are operated from the order they belong to. */}
+            <Link to={`/admin/orders/${r.orderId}`} className="text-lime-700 underline">{r.id}</Link>
             <span className="text-ink-muted">
               {formatShortDate(r.createdAt, lang)} · {t(`adminV84.rma.status.${r.status}`)}
             </span>

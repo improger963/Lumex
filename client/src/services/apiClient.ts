@@ -29,7 +29,6 @@ import type {
   AdminGetChatConversationsArgs,
   AdminGetChatMessagesArgs,
   AdminGetDiscountsArgs,
-  AdminGetFinanceArgs,
   AdminGetNotificationTemplatesArgs,
   AdminGetOutboxArgs,
   AdminGetProductsArgs,
@@ -54,13 +53,11 @@ import type {
   AdminCategoryLifecycleArgs,
   AdminPurgeCategoryArgs,
   AdminRunProductOperationArgs,
-  AdminSimulatePriceChangeArgs,
   AdminToggleProductArgs,
   AdminToggleUserBlockArgs,
   AdminUpdateBrandArgs,
   AdminUpdateCategoryArgs,
   AdminUpdateCouponArgs,
-  AdminUpdateFinanceSettingsArgs,
   AdminUpdateNotificationTemplateArgs,
   AdminUpdateOrderNoteArgs,
   AdminUpdateOrderPaymentStatusArgs,
@@ -111,8 +108,7 @@ import { pricingTransport } from './http/pricingTransport';
 import { ordersTransport } from './http/ordersTransport';
 import * as ordersHttp from './http/orders';
 import { commerceV7Transport } from './http/commerceTransport';
-import { crmTransport, financeV83Transport } from './http/financeV83Transport';
-import { reportFinance, simulateFinance } from './http/finance';
+import { crmTransport } from './http/crmTransport';
 import { contentTransport } from './http/contentTransport';
 import { chatTransport, type ChatConversationPatch } from './http/chatTransport';
 import {
@@ -333,11 +329,9 @@ export const api = {
   // render time.
   commerceV7Api: commerceV7Transport,
 
-  // ---------------- V8.3 TREASURY, REPORTS & CRM (backend-native) ----------
-  // The treasury ledger, the §4 reports and the CRM work queue: methods without
-  // a server verb reject with a clear NOT_IMPLEMENTED instead of rendering
-  // invented balances, and a transport error surfaces as an error state (§6).
-  financeV83Api: financeV83Transport,
+  // ---------------- V8.3.2 CRM (backend-native) ----------------------------
+  // Phase 03 §6 — the treasury/report half of this surface retired with the
+  // accounting console; the §8 sales report is exposed via adminSalesReport.
   crmApi: crmTransport,
 
   // ---------------- ORDERS & CHECKOUT ----------------
@@ -355,6 +349,10 @@ export const api = {
   adminGetOrder: (id: string) => ordersTransport.adminGetOrder(id),
   // Cached global status counters for the unfiltered order directory (F32).
   adminGetOrderCounters: () => ordersTransport.adminOrderCounters(),
+  // Phase 03 §8 — the one sales report; every figure comes from the server.
+  adminSalesReport: (
+    params: { range?: 'today' | 'week' | 'month' | 'custom'; from?: string; to?: string } = {},
+  ) => ordersTransport.adminSalesReport(params),
 
   async createOrder(payload: CreateOrderArgs[0]): Promise<Order> {
     // §6 — orders are placed through the checkout session (commerceApi), which
@@ -662,24 +660,10 @@ export const api = {
     return next;
   },
 
-  async adminUpdateFinanceSettings(
-    ...args: AdminUpdateFinanceSettingsArgs
-  ) {
-    const next = await engagementHttp.updateFinanceSettings(args[0]);
-    broadcastDomainEvent('settingsChanged', 'default');
-    return next;
-  },
-
-  // §4 — the profitability report and the what-if simulator are computed
-  // server-side from real orders and the owner's finance settings; the browser
-  // only renders the projection. No IndexedDB business engine is involved.
-  adminGetFinance: (period?: AdminGetFinanceArgs[0]) =>
-    reportFinance(period),
-
-  adminSimulatePriceChange: (
-    input: AdminSimulatePriceChangeArgs[0],
-    period?: AdminSimulatePriceChangeArgs[1],
-  ) => simulateFinance(input, period),
+  // Phase 03 §6 — adminGetFinance / adminSimulatePriceChange / adminUpdateFinanceSettings
+  // retired together with the profitability report, the what-if simulator and the
+  // separate finance write surface (the owner cost/tax sheet saves through
+  // adminUpdateSettings → PUT /admin/settings/store).
 
   async adminGetUsers(...args: AdminGetUsersArgs) {
     return adminUsersTransport.list(...args);

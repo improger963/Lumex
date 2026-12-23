@@ -1993,6 +1993,97 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## Phase 03 simplification — order-linked payments/returns + single sales report, accounting retired
+
+- **Scope:** operator-approved simplification (not a defect): the daily money
+  workflow was reduced to *Receive order → Confirm → Process payment → Fulfill →
+  Print invoice*, with returns/refunds folded into the order detail page and one
+  Sales Reports page. Phases 01–02 are preserved; no replacement accounting
+  framework was introduced. `PaymentEngine` / `RefundEngine` / `ReturnEngine` /
+  `InventoryEngine` remain the sole authoritative writers.
+- **Server — active accounting surface fully removed:** the double-entry console,
+  chart of accounts, journals, financial periods, treasury/cash registers,
+  financial accounts/transfers, receivable/payable consoles, supplier accounting,
+  complex reports, price/profitability simulators and accounting config/alerts were
+  deleted at the root (124 files, ~11.2k lines: controllers, models, policies,
+  requests, resources, enums, jobs, listeners, the `App\Services\Finance\**`
+  engine tree, `SupplierLedger`/`ReceivableLedger`/`TreasuryLedger`/
+  `FinancialPostingCoordinator`, the finance/treasury/report/supplier admin
+  report routes, `ProcessFinancialPosting*`/`ProcessReceivableIntegration*`
+  commands, and the retired `FinanceContractTest`/`FinanceReportTest`/
+  `TreasuryContractTest`/`SupplierAccountingContractTest`/
+  `RevenueRecognitionContractTest`/`FinanceIntegrationContractTest` suites). The
+  `finance` permission, the `finance_posting_failed` Telegram template and the
+  stale `finance` category keys were retired by the versioned, forward-only,
+  non-destructive migration `2026_12_22_000300_retire_accounting_surface` (Ran).
+- **Server — decoupled retained flows:** `RestockReturnItems`, `PaymentEngine`,
+  `RefundEngine` and the order/fulfilment path no longer enqueue any journal
+  posting — they move stock/money through the authoritative engines at the frozen
+  cost snapshot only. New retail orders require no journal and no open accounting
+  period (verified live). The only surviving finance-named string is a read-only
+  `related_entity_type` allow-list in `OutboxMessageResource` that keeps already
+  archived outbox rows labelable; nothing writes new rows of those types.
+- **Server — one sales report:** `GET /api/v1/admin/reports/sales`
+  (`AdminSalesReportController`, gated `can.permission:orders` + `can:viewAny,Order`)
+  is now the single reporting surface. It returns order value, completed sales,
+  cancelled, payments received, refunds, net collected, COGS from per-line
+  acquisition-cost snapshots with an explicit `unknownCostLineCount`/
+  `unknownCostSalesMinor` (never zeroed), `grossProductProfit`/`grossMarginPercent`
+  (`null` when not honestly computable) and `isNetBusinessProfit:false`, plus
+  best-sellers and an opt-in `daily` series (`granularity=day`) that the dashboard
+  chart reuses. Redundant report/simulator endpoints were removed.
+- **Client — consoles removed, operations unified:** the standalone Payments,
+  Refunds, Returns/RMA, Finance and Treasury pages, their routes, sidebar nav,
+  hooks (`useAdminFinance`/`useFinanceReports`/`useTreasury`), the `finance`/
+  `financeV83` transports, `apiClient` finance facade methods and their hy/ru
+  translations were deleted. Payment recording, refund initiation and the whole
+  returns lifecycle now live inside `OrderDetailPage` (`OrderReturnsPanel` +
+  PaymentEngine actions); `ExecutiveSnapshot` and the dashboard now read only
+  `useSalesReport`. A single `SalesReportPage` (§8) replaces the Finance/Treasury
+  sections, and the admin `finance` capability was dropped from the type + nav +
+  route-capability map. The still-needed owner cost inputs (`lib/finance.ts`) were
+  reduced to the per-product margin warning only; the top-level `finance` i18n
+  namespace was removed and its product-warning strings relocated to
+  `admin.priceWarning` (hy/ru parity verified by the i18n keys test).
+- **Historical records preserved (read-only archive):** the pre-phase snapshot
+  `backups/lumex-pre-phase03-20261222-111430.sql` is intact, and every accounting
+  archive table stays in place untouched — live counts confirmed
+  `chart_of_accounts=26`, `financial_journals=1`, `financial_periods` (1 legacy
+  open row kept as archive), `supplier_payables`, `refunds` and
+  `payment_transactions` all present. Pending posting jobs = 0 and unsettled
+  supplier payables = 0, so no obligation was dropped and no unfinished
+  transaction was marked settled. Orders, payments, refunds and their snapshots
+  remain immutable and authoritative.
+- **Verification (live API + live MySQL):**
+  - Authenticated admin spot-check executed this phase via a temporary admin
+    account (created for the probe, then deleted along with its sessions — no
+    existing credential was reset): `GET /admin/reports/sales` → `200` for
+    `month`/`today`, `granularity=day` → `200` with a 23-point daily series;
+    `GET /admin/orders` → `200`, `GET /admin/orders/{id}` → `200` (order +
+    payment/return projections), `GET /admin/returns` → `200`.
+  - Retired surfaces verified gone: `/admin/finance/treasury`, `/admin/journals`,
+    `/admin/chart-of-accounts`, `/admin/receivables`, `/admin/financial-periods`,
+    `/admin/supplier-invoices` → `404`; the payment/refund/return lifecycle routes
+    remain registered and permission-gated.
+  - Gates: server PHPUnit **280 passed / 2 912 assertions** (full suite), Pint
+    **PASS** on every changed file; client `tsc --noEmit` **clean**,
+    `check-guards` **28 rules PASS**, Vitest **478 passed / 42 files**. The
+    pre-existing UUID-ordering flake in `test_f28_f30…` was fixed at the root
+    (deterministic disposition ordering + order-independent key assertion),
+    re-run 5× green.
+- **Remaining notes / blockers:**
+  - Isolated-database rehearsal remains impossible — the MySQL user lacks
+    `CREATE DATABASE` (error 1044) — so the recoverable full backup above is the
+    documented recovery path; no production safeguard was bypassed.
+  - Accounting archive tables are deliberately retained (not dropped) as protected
+    read-only history; removing their storage is out of scope and would violate the
+    "protect existing journals/balances" constraint.
+- **Status:** IMPLEMENTED, machine-verified (live API + live MySQL). Final manual
+  acceptance in the admin panel is left to the operator, who alone can mark an
+  issue VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

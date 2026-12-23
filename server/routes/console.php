@@ -40,18 +40,9 @@ Schedule::job(new ExpireCartsAndCheckouts)->everyFifteenMinutes()->withoutOverla
 // engine skips terminal intents, so overlapping runs never double-expire.
 Schedule::command('payments:expire-intents')->everyFiveMinutes()->withoutOverlapping();
 
-// Resolve durable financial posting intents (V8.2 §04). Resilience net for the
-// after-commit posting job: re-claims due pending intents and lease-expired
-// in-flight ones so a committed domain event is never left unposted. Idempotent
-// per source event (the FinanceEngine receipt), so overlapping runs are safe.
-Schedule::command('finance:process-postings')->everyFiveMinutes()->withoutOverlapping();
-
-// Resolve durable receivable integration intents (audit F35). Resilience net for
-// the after-commit payment-capture bookkeeping job: re-claims due pending intents
-// and lease-expired in-flight ones so a committed capture is never left unbooked
-// against the customer advance pool. Idempotent per payment transaction, so
-// overlapping runs never double-book.
-Schedule::command('finance:process-receivable-integrations')->everyFiveMinutes()->withoutOverlapping();
+// Phase 03 retired the financial posting and receivable-integration schedulers
+// with the double-entry console. The live queue was fully reconciled (0 pending
+// intents) before the processors were removed.
 
 // Deliver stranded outbox messages (V9 §3). Enqueue already dispatches the delivery
 // job; this pass only re-hands rows whose lease elapsed, and Outbox::deliver() claims

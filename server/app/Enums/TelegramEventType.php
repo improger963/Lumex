@@ -33,7 +33,6 @@ enum TelegramEventType: string
     case ChatMessage = 'chat_message';
     case LowStock = 'low_stock';
     case OutOfStock = 'out_of_stock';
-    case FinancePostingFailed = 'finance_posting_failed';
     case AppFailure = 'app_failure';
     case BackupFailure = 'backup_failure';
     case DailySummary = 'daily_summary';
@@ -46,7 +45,6 @@ enum TelegramEventType: string
             self::ReturnRequested, self::RefundCompleted => TelegramCategory::Returns,
             self::ChatMessage => TelegramCategory::Chat,
             self::LowStock, self::OutOfStock => TelegramCategory::Inventory,
-            self::FinancePostingFailed => TelegramCategory::Finance,
             self::AppFailure, self::BackupFailure => TelegramCategory::Operations,
             self::DailySummary => TelegramCategory::Summary,
         };
@@ -65,7 +63,6 @@ enum TelegramEventType: string
             self::ReturnRequested => Permission::RETURNS,
             self::ChatMessage => Permission::CHATS,
             self::LowStock, self::OutOfStock => Permission::INVENTORY,
-            self::FinancePostingFailed => Permission::FINANCE,
             self::AppFailure => Permission::SETTINGS,
             self::BackupFailure => Permission::BACKUP,
             self::DailySummary => Permission::DASHBOARD,
@@ -74,8 +71,8 @@ enum TelegramEventType: string
 
     /**
      * Whether this event's content carries money figures. Used two ways: the
-     * daily summary omits finance-gated lines for recipients without the
-     * `finance` capability, and the pre-delivery re-check treats a capability
+     * daily summary omits finance lines for recipients without the `payments`
+     * capability, and the pre-delivery re-check treats a capability
      * loss on a financial event as a hard stop (the message is parked, not
      * sent to someone who no longer may see it).
      */
@@ -83,7 +80,7 @@ enum TelegramEventType: string
     {
         return in_array($this, [
             self::PaymentConfirmed, self::PaymentFailed, self::RefundCompleted,
-            self::FinancePostingFailed, self::DailySummary,
+            self::DailySummary,
         ], true);
     }
 
@@ -111,16 +108,18 @@ enum TelegramEventType: string
     public function adminRoute(): string
     {
         return match ($this) {
-            self::OrderNew, self::OrderCancelled => '/admin/orders/{orderNumber}',
-            self::PaymentConfirmed, self::PaymentFailed => '/admin/payments',
-            self::ReturnRequested => '/admin/returns/{rmaNumber}',
-            self::RefundCompleted => '/admin/refunds',
+            // Phase 03 — every commerce alert deep-links into the order detail
+            // page, the single operational surface for orders, payments and
+            // returns/refunds.
+            self::OrderNew, self::OrderCancelled => '/admin/orders/{orderId}',
+            self::PaymentConfirmed, self::PaymentFailed => '/admin/orders/{orderId}',
+            self::ReturnRequested => '/admin/orders/{orderId}',
+            self::RefundCompleted => '/admin/orders/{orderId}',
             self::ChatMessage => '/admin/chats',
             self::LowStock, self::OutOfStock => '/admin/products?stock=low',
-            self::FinancePostingFailed => '/admin/finance',
             self::AppFailure => '/admin/audit',
             self::BackupFailure => '/admin/settings',
-            self::DailySummary => '/admin/finance/reports',
+            self::DailySummary => '/admin/reports/sales',
         };
     }
 
@@ -135,21 +134,20 @@ enum TelegramEventType: string
     {
         return match ($this) {
             self::OrderNew => [
-                'orderNumber', 'customerName', 'itemsCount', 'total', 'currency',
+                'orderId', 'orderNumber', 'customerName', 'itemsCount', 'total', 'currency',
                 'paymentMethod', 'paymentStatus', 'deliveryMethod', 'orderStatus',
                 'createdAt', 'adminUrl',
             ],
             self::OrderCancelled => [
-                'orderNumber', 'customerName', 'total', 'currency', 'reason',
+                'orderId', 'orderNumber', 'customerName', 'total', 'currency', 'reason',
                 'createdAt', 'adminUrl',
             ],
-            self::PaymentConfirmed => ['orderNumber', 'amount', 'currency', 'method', 'createdAt', 'adminUrl'],
-            self::PaymentFailed => ['orderNumber', 'amount', 'currency', 'method', 'reason', 'createdAt', 'adminUrl'],
-            self::ReturnRequested => ['rmaNumber', 'orderNumber', 'customerName', 'reasonCode', 'createdAt', 'adminUrl'],
-            self::RefundCompleted => ['orderNumber', 'amount', 'currency', 'method', 'createdAt', 'adminUrl'],
+            self::PaymentConfirmed => ['orderId', 'orderNumber', 'amount', 'currency', 'method', 'createdAt', 'adminUrl'],
+            self::PaymentFailed => ['orderId', 'orderNumber', 'amount', 'currency', 'method', 'reason', 'createdAt', 'adminUrl'],
+            self::ReturnRequested => ['orderId', 'rmaNumber', 'orderNumber', 'customerName', 'reasonCode', 'createdAt', 'adminUrl'],
+            self::RefundCompleted => ['orderId', 'orderNumber', 'amount', 'currency', 'method', 'createdAt', 'adminUrl'],
             self::ChatMessage => ['customerName', 'messagePreview', 'createdAt', 'adminUrl'],
             self::LowStock, self::OutOfStock => ['productName', 'sku', 'available', 'threshold', 'warehouse', 'adminUrl'],
-            self::FinancePostingFailed => ['postingType', 'sourceDomain', 'attempts', 'lastError', 'adminUrl'],
             self::AppFailure => ['exceptionClass', 'path', 'message', 'adminUrl'],
             self::BackupFailure => ['message', 'adminUrl'],
             self::DailySummary => [

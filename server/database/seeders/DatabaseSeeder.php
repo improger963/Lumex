@@ -23,7 +23,6 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             CatalogStructureSeeder::class,
             PricingConfigSeeder::class,
-            ChartOfAccountsSeeder::class,
             ContentDefaultsSeeder::class,
             NotificationTemplatesSeeder::class,
             TelegramTemplatesSeeder::class,

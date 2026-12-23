@@ -263,6 +263,14 @@ export const ordersTransport = {
     const { order } = await http.adminFulfillOrder(id, { expectedVersion });
     return http.normalizeOrder(order);
   },
+
+  // Phase 03 §8 — the single sales report is the server's projection; the
+  // transport passes it through untouched (no client-side money math).
+  adminSalesReport(
+    params: { range?: 'today' | 'week' | 'month' | 'custom'; from?: string; to?: string } = {},
+  ): Promise<http.BackendSalesReport> {
+    return http.salesReport(params);
+  },
 };
 
 /**

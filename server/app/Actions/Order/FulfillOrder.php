@@ -14,7 +14,6 @@ use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
-use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\Qty;
@@ -41,7 +40,6 @@ final class FulfillOrder
         private readonly Request $request,
         private readonly InventoryEngine $inventory,
         private readonly SellableItems $sellables,
-        private readonly ReceivableLedger $finance,
     ) {}
 
     /**
@@ -62,7 +60,6 @@ final class FulfillOrder
             $locked->load(['items', 'allocations']);
 
             $fulfilled = 0;
-            $issuedCostMinor = 0;
 
             foreach ($locked->items as $item) {
                 if ($itemIds !== null && ! in_array((int) $item->id, array_map(intval(...), $itemIds), true)) {
@@ -91,7 +88,7 @@ final class FulfillOrder
                     // cost snapshot so the issue cost is authoritative here and on the
                     // movement itself (avg-cost only moves on inbound, so recording the
                     // cost on a consumption is inert valuation-wise, never a rewrite).
-                    $consume = $this->inventory->apply($sellable, MovementType::ReservationConsumed, $take, [
+                    $this->inventory->apply($sellable, MovementType::ReservationConsumed, $take, [
                         'unit_cost_minor' => $item->cost_minor !== null ? (int) $item->cost_minor : null,
                         'currency' => (string) $item->currency,
                         'reference_type' => 'order',
@@ -102,13 +99,9 @@ final class FulfillOrder
                         'idempotency_key' => 'fulfill:'.$locked->id.':'.$allocation->id,
                     ]);
 
-                    // §08 — accumulate ORIGINAL issue cost (never current supplier price,
-                    // never a zero substitute): unknown-cost issues simply add nothing.
-                    $unitCost = $consume['movement']->unit_cost_minor;
-                    if ($unitCost !== null && (int) $unitCost > 0) {
-                        $issuedCostMinor += (int) round((float) $take * (int) $unitCost);
-                    }
-
+                    // §08 — the movement's ORIGINAL issue cost is the authoritative
+                    // acquisition-cost snapshot the sales report aggregates; unknown
+                    // cost stays null and is reported as unknown, never as zero.
                     $fullyDone = Qty::lte($take, (string) $allocation->quantity);
                     $allocation->forceFill([
                         'status' => OrderAllocationStatus::Consumed,
@@ -157,11 +150,10 @@ final class FulfillOrder
                 metadata: ['items' => $fulfilled],
             );
 
-            // §04 / §05 / §06 / §08 — durable revenue-cycle postings inside THIS
-            // transaction: recognise the incremental revenue + historical COGS at the
-            // transfer-of-control boundary and settle any received advance. Failures in
-            // posting never roll back or break fulfilment (§04); intents are parked.
-            $this->finance->onFulfilled($locked, $issuedCostMinor, $actor);
+            // Phase 03 — accounting posting retired with the double-entry console.
+            // The issue movements above already carry the original acquisition-cost
+            // snapshot, which is what the sales report reads; fulfilment needs no
+            // journal and no open accounting period.
 
             return ['order' => $locked, 'fulfilled' => $fulfilled, 'status' => $to];
         });

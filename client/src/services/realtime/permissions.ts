@@ -23,7 +23,7 @@ export interface RealtimeSessionContext {
 export const CHAT_CAPABILITIES = ['chats', 'inbox'] as const;
 
 /** Capabilities that may join `admin.commerce` (server: `routes/channels.php`). */
-export const COMMERCE_CAPABILITIES = ['orders', 'payments', 'delivery', 'returns', 'finance'] as const;
+export const COMMERCE_CAPABILITIES = ['orders', 'payments', 'delivery', 'returns'] as const;
 
 function isStaff(role: UserRole | 'visitor' | null | undefined): boolean {
   return role === 'admin' || role === 'manager';
@@ -52,7 +52,7 @@ export function hasStaffCapability(
  * 3. `chat:<conversationId>`: accessible only to staff (`admin`/`manager`) or the customer/visitor who owns that conversation.
  * 4. `admin`: accessible ONLY to `admin` and `manager`, and carries no confidential domain data.
  *    - Furthermore, managers NEVER receive admin-only domain events (`user.changed`, admin-secret `settings.changed`, or `audit`/`backup` fields).
- * 5. `admin.chats` / `admin.commerce` (audit F09): staff channels carrying confidential chat / commerce / finance traffic. Gated on the capability sets above; `finance` is admin-only by the server's own grant model.
+ * 5. `admin.chats` / `admin.commerce` (audit F09): staff channels carrying confidential chat / commerce (orders / payments / delivery / returns) traffic. Gated on the capability sets above. Phase 03 — accounting payloads left with the retired finance console, so no accounting capability is granted here.
  */
 export function canSubscribeTopic(
   topic: RealtimeTopic,

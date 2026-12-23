@@ -1473,16 +1473,6 @@ export function SettingsPage() {
             </div>
           )}
         </div>
-
-        <p className="text-caption text-ink-muted">
-          {t('admin.settings.pricing.financeHint')}{' '}
-          <Link
-            to="/admin/finance?tab=settings"
-            className="font-semibold text-lime-700 underline-offset-2 hover:underline"
-          >
-            {t('admin.settings.pricing.financeLink')}
-          </Link>
-        </p>
       </SettingsSection>
 
       <SettingsSection

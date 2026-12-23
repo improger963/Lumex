@@ -5,9 +5,11 @@ import type { PublicStoreSettings, StoreSettings } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 
 function useCanReadAdminSettings() {
+  // Phase 03 — the `finance` permission was retired with the accounting console;
+  // reading admin store settings now gates solely on the `settings` grant.
   return useAuthStore((s) => s.sessionStatus === 'authenticated'
     && (s.role === 'admin' || s.role === 'manager')
-    && Boolean(s.permissions?.some((p) => p === 'settings' || p === 'finance')));
+    && Boolean(s.permissions?.some((p) => p === 'settings')));
 }
 
 export function useStoreSettings() {

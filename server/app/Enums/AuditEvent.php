@@ -93,19 +93,8 @@ enum AuditEvent: string
     case CountCancelled = 'inventory.count.cancelled';
     case InventoryImported = 'inventory.import.completed';
 
-    // Procurement (Backend V4)
-    case SupplierCreated = 'procurement.supplier.created';
-    case SupplierUpdated = 'procurement.supplier.updated';
-    case SupplierProductUpdated = 'procurement.supplier_product.updated';
-    case PurchaseOrderCreated = 'procurement.purchase_order.created';
-    case PurchaseOrderUpdated = 'procurement.purchase_order.updated';
-    case PurchaseOrderApproved = 'procurement.purchase_order.approved';
-    case PurchaseOrderCancelled = 'procurement.purchase_order.cancelled';
-    case PurchaseOrderClosed = 'procurement.purchase_order.closed';
-    case GoodsReceived = 'procurement.receipt.posted';
-    case GoodsReceiptCancelled = 'procurement.receipt.cancelled';
-    case SupplierReturnIssued = 'procurement.supplier_return.issued';
-    case SupplierReturnCancelled = 'procurement.supplier_return.cancelled';
+    // Phase 02/03 — the procurement and supplier-audit cases were retired with
+    // the warehouse console; their historical audit rows stay in the archive.
 
     // Pricing & promotions (Backend V5 §32)
     case PriceListCreated = 'pricing.price_list.created';
@@ -181,33 +170,9 @@ enum AuditEvent: string
     // Delivery (Backend V7 §23)
     case DeliveryQuoteCreated = 'delivery.quote.created';
 
-    // Finance / accounting (Backend V8 §66) — sensitive financial operations.
-    case FinanceAccountCreated = 'finance.account.created';
-    case FinanceAccountUpdated = 'finance.account.updated';
-    case FinancialAccountCreated = 'finance.financial_account.created';
-    case FinancialAccountUpdated = 'finance.financial_account.updated';
-    case FinancialAccountDeactivated = 'finance.financial_account.deactivated';
-    case JournalEntryPosted = 'finance.journal.posted';
-    case JournalEntryReversed = 'finance.journal.reversed';
-    case FinancialAdjustmentPosted = 'finance.adjustment.posted';
-    case FinancialPeriodCreated = 'finance.period.created';
-    case FinancialPeriodClosed = 'finance.period.closed';
-    case FinancialPeriodReopened = 'finance.period.reopened';
-    case ChartOfAccountCreated = 'finance.chart_of_account.created';
-    case ChartOfAccountUpdated = 'finance.chart_of_account.updated';
-    case ChartOfAccountDeleted = 'finance.chart_of_account.deleted';
-    case FinancialReportExported = 'finance.report.exported';
-
-    // V8.2.3 Supplier accounting — procurement-side financial operations.
-    case SupplierInvoiceSubmitted = 'finance.supplier_invoice.submitted';
-    case SupplierInvoiceApproved = 'finance.supplier_invoice.approved';
-    case SupplierInvoiceRecognized = 'finance.supplier_invoice.recognized';
-    case SupplierInvoiceCancelled = 'finance.supplier_invoice.cancelled';
-    case SupplierPaymentConfirmed = 'finance.supplier_payment.confirmed';
-    case SupplierPaymentCancelled = 'finance.supplier_payment.cancelled';
-    case SupplierAdvanceAllocated = 'finance.supplier_advance.allocated';
-    case SupplierCreditIssued = 'finance.supplier_credit.issued';
-    case SupplierCreditApplied = 'finance.supplier_credit.applied';
+    // Phase 03 — the finance/accounting and supplier-accounting audit cases
+    // were retired with the double-entry console. Historical audit rows that
+    // carry those string keys stay untouched in the audit_logs archive.
 
     // CMS content (V9 §1) — every committed version is an audit-worthy write,
     // because a published document is customer-facing and reversible.
@@ -268,7 +233,6 @@ enum AuditEvent: string
     // last writes that only ever existed inside the browser's IndexedDB, so each
     // one now trails server-side like everything else.
     case StoreSettingsUpdated = 'settings.store.updated';
-    case FinanceSettingsUpdated = 'settings.finance.updated';
     case ReviewSubmitted = 'engagement.review.submitted';
     case ReviewModerated = 'engagement.review.moderated';
     case CallbackRequested = 'engagement.callback.requested';

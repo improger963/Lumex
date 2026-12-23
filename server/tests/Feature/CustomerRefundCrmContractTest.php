@@ -7,34 +7,26 @@ use App\Enums\OrderDeliveryStatus;
 use App\Enums\OrderFulfillmentStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
-use App\Enums\PostingDirection;
-use App\Enums\PostingJobStatus;
-use App\Models\ChartOfAccount;
 use App\Models\CustomerProfile;
-use App\Models\CustomerReceivable;
-use App\Models\FinancialAccount;
-use App\Models\FinancialJournalEntry;
-use App\Models\FinancialMovement;
-use App\Models\FinancialPostingJob;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentIntent;
+use App\Models\PaymentTransaction;
 use App\Models\Refund;
-use App\Models\ReturnRequest;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\Finance\Integration\ReceivableLedger;
-use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Contract coverage for Backend V8.3.2 — customer refund/return accounting (§2),
- * the practical CRM surface (§3) and authoritative reports (§4).
- *
- * The refund tests pin the core promises: only EXECUTED refunds post, revenue is
- * only reversed up to what was recognized, the un-recognized remainder unwinds the
- * advance liability, and restock COGS reversals derive from historical cost only.
+ * Contract coverage for the CRM surface and the REFUND FACTS that Phase 03
+ * keeps: refunds are money records, not journal postings. The accounting-bound
+ * halves of this suite (revenue/COGS reversal entries) were retired together
+ * with the double-entry console; what remains pins that an executed refund
+ * writes its own ledger row, updates the intent's refunded total and is
+ * counted honestly in the customer directory and reports.
  */
 final class CustomerRefundCrmContractTest extends TestCase
 {
@@ -44,83 +36,53 @@ final class CustomerRefundCrmContractTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesAndPermissionsSeeder::class);
-        $this->seed(ChartOfAccountsSeeder::class);
     }
 
-    // ── §2 refund accounting ─────────────────────────────────────────────────
+    // ── refund facts (no accounting engine) ──────────────────────────────────
 
-    public function test_executed_refund_reverses_recognized_revenue_and_tax(): void
+    public function test_executed_refund_writes_its_ledger_row_and_updates_the_intent(): void
     {
         $admin = $this->staffUser('admin');
         $order = $this->makeOrder($this->makeCustomer());
-        $this->makeReceivable($order, recognized: 12000, merch: 10000, tax: 2000, delivery: 0);
-        $refund = $this->makeRefund($order, 6000, 'manual_cash');
+        $this->makeCapturedIntent($order, 12000);
 
-        app(ReceivableLedger::class)->onRefundExecuted($refund, $admin);
+        $refundId = $this->actingAs($admin)
+            ->postJson('/api/v1/admin/refunds', [
+                'orderId' => $order->id,
+                'source' => 'cancellation',
+                'amountMinor' => 4000,
+            ])
+            ->assertCreated()->json('refund.id');
 
-        $entry = $this->entry('refund:'.$refund->id.':executed');
-        $this->assertLine($entry, PostingDirection::Debit, '4010', 5000);  // 6000 × 10000/12000
-        $this->assertLine($entry, PostingDirection::Debit, '2110', 1000);  // 6000 × 2000/12000
-        $this->assertLine($entry, PostingDirection::Credit, '1010', 6000); // cash out
-        $this->assertSame(6000, (int) $entry->lines->sum(fn ($l) => $l->direction === PostingDirection::Debit ? $l->amount_minor : 0));
+        $this->actingAs($admin)->postJson("/api/v1/admin/refunds/{$refundId}/approve")->assertOk();
+        $this->actingAs($admin)
+            ->postJson("/api/v1/admin/refunds/{$refundId}/execute", ['executionMethod' => 'manual_cash'])
+            ->assertOk()
+            ->assertJsonPath('refund.status', 'succeeded');
 
-        $this->assertSame(6000, (int) CustomerReceivable::where('order_id', $order->id)->value('refunded_minor'));
+        // The refund row + its payment ledger entry are the authoritative facts.
+        $this->assertSame(4000, (int) Refund::query()->findOrFail($refundId)->amount_minor);
+        $this->assertSame(1, PaymentTransaction::query()
+            ->where('idempotency_key', 'refund_execution:'.$refundId)->count());
+        $this->assertSame(4000, (int) PaymentIntent::query()->where('order_id', $order->id)->sole()->refunded_minor);
     }
 
-    public function test_unrecognized_refund_settles_against_advance_not_revenue(): void
+    public function test_refunds_never_exceed_the_collected_funds(): void
     {
         $admin = $this->staffUser('admin');
         $order = $this->makeOrder($this->makeCustomer());
-        $this->makeReceivable($order, recognized: 0, merch: 0, tax: 0, delivery: 0);
-        $refund = $this->makeRefund($order, 5000, 'manual_bank');
+        $this->makeCapturedIntent($order, 12000);
 
-        app(ReceivableLedger::class)->onRefundExecuted($refund, $admin);
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/refunds', [
+                'orderId' => $order->id,
+                'source' => 'cancellation',
+                'amountMinor' => 13000,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'REFUND_EXCEEDS_ELIGIBLE_FUNDS');
 
-        $entry = $this->entry('refund:'.$refund->id.':executed');
-        $this->assertLine($entry, PostingDirection::Debit, '2120', 5000); // advance unwound
-        $this->assertLine($entry, PostingDirection::Credit, '1020', 5000); // bank out
-        $this->assertTrue($entry->lines->every(
-            fn ($l) => $l->account?->code !== '4010',
-        ), 'No revenue may be reversed when none was recognized.');
-    }
-
-    public function test_cumulative_refunds_never_over_reverse_recognized_revenue(): void
-    {
-        $admin = $this->staffUser('admin');
-        $order = $this->makeOrder($this->makeCustomer());
-        $this->makeReceivable($order, recognized: 5000, merch: 5000, tax: 0, delivery: 0);
-
-        $first = $this->makeRefund($order, 4000, 'manual_cash');
-        $second = $this->makeRefund($order, 4000, 'manual_cash');
-
-        app(ReceivableLedger::class)->onRefundExecuted($first, $admin);
-        app(ReceivableLedger::class)->onRefundExecuted($second, $admin);
-
-        // First reverses 4000 of revenue; second may only touch the remaining 1000,
-        // the other 3000 settles against the advance liability.
-        $secondEntry = $this->entry('refund:'.$second->id.':executed');
-        $this->assertLine($secondEntry, PostingDirection::Debit, '4010', 1000);
-        $this->assertLine($secondEntry, PostingDirection::Debit, '2120', 3000);
-        $this->assertLine($secondEntry, PostingDirection::Credit, '1010', 4000);
-
-        $this->assertSame(5000, (int) CustomerReceivable::where('order_id', $order->id)->value('refunded_minor'));
-    }
-
-    public function test_restock_reverses_cogs_at_historical_cost_and_skips_unknown_cost(): void
-    {
-        $admin = $this->staffUser('admin');
-        $order = $this->makeOrder($this->makeCustomer());
-        $rma = $this->makeReturnRequest($order);
-
-        // Audit F30 — the reversal is keyed per disposition, never on a running total.
-        app(ReceivableLedger::class)->onReturnRestocked($rma, 8000, $admin, 'rma:'.$rma->id.':restock_disp:1');
-        $entry = $this->entry('rma:'.$rma->id.':restock_disp:1');
-        $this->assertLine($entry, PostingDirection::Debit, '1210', 8000);
-        $this->assertLine($entry, PostingDirection::Credit, '5000', 8000);
-
-        // §08 — zero/unknown cost never posts rather than fabricating a number.
-        app(ReceivableLedger::class)->onReturnRestocked($rma, 0, $admin, 'rma:'.$rma->id.':restock_disp:2');
-        $this->assertSame(1, FinancialPostingJob::where('source_event_id', 'like', 'rma:'.$rma->id.'%')->count());
+        $this->assertSame(0, Refund::query()->where('order_id', $order->id)->count());
     }
 
     // ── §3 CRM surface ───────────────────────────────────────────────────────
@@ -168,14 +130,17 @@ final class CustomerRefundCrmContractTest extends TestCase
         ])->assertOk()->assertJsonPath('data.status', 'completed');
 
         $this->actingAs($manager)->getJson('/api/v1/admin/crm/followups?overdue=1')
-            ->assertOk()->assertJsonCount(0, 'items');
+            ->assertOk()
+            ->assertJsonCount(0, 'items');
     }
 
-    public function test_crm_and_reports_denied_without_customer_or_finance_grant(): void
+    public function test_crm_and_reports_denied_without_customer_or_orders_grant(): void
     {
         $customer = $this->makeCustomer();
         $this->actingAs($customer)->getJson('/api/v1/admin/crm/followups')->assertForbidden();
-        $this->actingAs($customer)->getJson('/api/v1/admin/finance/reports/profit')->assertForbidden();
+        // Phase 03 — the sales report rides the `orders` capability; a plain
+        // customer holds neither grant.
+        $this->actingAs($customer)->getJson('/api/v1/admin/reports/sales')->assertForbidden();
     }
 
     public function test_customer_directory_offers_only_role_backed_customers(): void
@@ -216,38 +181,109 @@ final class CustomerRefundCrmContractTest extends TestCase
             ->assertJsonPath('data.lifetime_value_minor', 12000);
     }
 
-    // ── §4 reports ───────────────────────────────────────────────────────────
+    // ── §8 single sales report ───────────────────────────────────────────────
 
-    public function test_profit_report_aggregates_real_ledger_rows_only(): void
+    public function test_sales_report_separates_order_value_collected_money_and_unknown_cost(): void
+    {
+        $admin = $this->staffUser('admin');
+
+        // Completed 12000 with a known 3000×2 cost snapshot.
+        $costed = $this->makeOrder($this->makeCustomer());
+        OrderItem::query()->where('order_id', $costed->id)->update(['cost_minor' => 3000, 'fulfilled_qty' => 2]);
+
+        // Completed 9000 whose fulfilled line never got a cost snapshot.
+        $uncosted = $this->makeOrder($this->makeCustomer());
+        $uncosted->update(['total_minor' => 9000]);
+        OrderItem::query()->where('order_id', $uncosted->id)->update(['cost_minor' => null, 'fulfilled_qty' => 1]);
+
+        // Cancelled orders count separately and carry no fulfilled cost.
+        $cancelled = $this->makeOrder($this->makeCustomer());
+        $cancelled->update(['status' => OrderStatus::Cancelled]);
+        OrderItem::query()->where('order_id', $cancelled->id)->update(['fulfilled_qty' => 0]);
+
+        $this->makeCapturedIntent($costed, 12000);
+        Refund::query()->create([
+            'order_id' => $costed->id, 'source' => 'return', 'amount_minor' => 2000,
+            'currency' => 'AMD', 'status' => 'succeeded', 'executed_at' => now(),
+            'idempotency_key' => 'sr-test:'.$costed->id,
+        ]);
+
+        $report = $this->actingAs($admin)->getJson('/api/v1/admin/reports/sales?range=month')
+            ->assertOk()
+            ->assertJsonPath('margin.isNetBusinessProfit', false)
+            ->assertJsonPath('margin.basis', 'completed-sales-with-known-cost');
+
+        // Order value vs completed sales vs cancelled — three different truths.
+        $this->assertSame(3, (int) $report->json('orders.count'));
+        $this->assertSame(33000, (int) $report->json('orders.valueMinor'));
+        $this->assertSame(2, (int) $report->json('orders.completedCount'));
+        $this->assertSame(21000, (int) $report->json('orders.completedSalesMinor'));
+        $this->assertSame(1, (int) $report->json('orders.cancelledCount'));
+        $this->assertSame(12000, (int) $report->json('orders.cancelledValueMinor'));
+
+        // Collected money comes from real transactions, not order totals.
+        $this->assertSame(12000, (int) $report->json('collected.paymentsReceivedMinor'));
+        $this->assertSame(2000, (int) $report->json('collected.refundsMinor'));
+        $this->assertSame(10000, (int) $report->json('collected.netCollectedMinor'));
+
+        // Unknown cost is excluded from the margin basis — never priced at zero.
+        $this->assertSame(6000, (int) $report->json('cost.cogsMinor'));
+        $this->assertSame(1, (int) $report->json('cost.unknownCostLineCount'));
+        $this->assertSame(9000, (int) $report->json('cost.unknownCostSalesMinor'));
+        $this->assertSame(6000, (int) $report->json('margin.grossProductProfitMinor'));
+        $this->assertSame(50.0, (float) $report->json('margin.grossMarginPercent'));
+
+        // Best sellers aggregate on the frozen SKU snapshot.
+        $this->assertSame('LX-RF'.$this->skuSuffix($costed), (string) $report->json('bestSellers.0.sku'));
+        $this->assertSame(2.0, (float) $report->json('bestSellers.0.unitsSold'));
+
+        // The daily breakdown is opt-in and shares the same order population.
+        $report->assertJsonPath('daily', null);
+        $daily = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/reports/sales?range=month&granularity=day')
+            ->assertOk()
+            ->json('daily');
+        $today = now(config('lumex.business_timezone'))->toDateString();
+        $byDay = [];
+        foreach ($daily ?? [] as $row) {
+            $byDay[$row['date']] = $row;
+        }
+        $this->assertArrayHasKey($today, $byDay);
+        $this->assertSame(3, (int) $byDay[$today]['orders']);
+        $this->assertSame(21000, (int) $byDay[$today]['completedSalesMinor']);
+        // The series never runs past today into the still-open rest of the month.
+        $this->assertSame($today, end($daily)['date']);
+    }
+
+    public function test_sales_report_custom_window_is_inclusive_and_preserves_null_margin(): void
     {
         $admin = $this->staffUser('admin');
         $order = $this->makeOrder($this->makeCustomer());
-        $this->makeReceivable($order, recognized: 12000, merch: 10000, tax: 2000, delivery: 0, cogs: 7000);
+        OrderItem::query()->where('order_id', $order->id)->update(['cost_minor' => null]);
 
-        $this->actingAs($admin)->getJson('/api/v1/admin/finance/reports/profit')
+        $today = now()->toDateString();
+        $this->actingAs($admin)->getJson("/api/v1/admin/reports/sales?range=custom&from={$today}&to={$today}")
             ->assertOk()
-            ->assertJsonPath('revenue_minor', 10000)
-            ->assertJsonPath('tax_minor', 2000)
-            ->assertJsonPath('cogs_minor', 7000)
-            ->assertJsonPath('gross_profit_minor', 3000);
-    }
+            ->assertJsonPath('orders.count', 1)
+            // A fully uncosted window has NO profit basis — null, not zero.
+            ->assertJsonPath('margin.grossMarginPercent', null)
+            // Units sold are still real — best sellers do not depend on cost.
+            ->assertJsonCount(1, 'bestSellers');
 
-    public function test_cash_flow_report_excludes_voided_movements(): void
-    {
-        $admin = $this->staffUser('admin');
-        $income = $this->makeMovement($admin, 'income', 9000, now()->toDateString(), 'recorded');
-        $this->makeMovement($admin, 'expense', 5000, now()->toDateString(), 'voided');
-        $this->makeMovement($admin, 'income', 1500, now()->toDateString(), 'recorded');
-
-        $response = $this->actingAs($admin)->getJson('/api/v1/admin/finance/reports/cash-flow')->assertOk();
-
-        $response->assertJsonPath('income_minor', 10500);
-        $response->assertJsonPath('expense_minor', 0);
-        $response->assertJsonPath('net_minor', 10500);
-        $this->assertNotNull($income->id);
+        $yesterday = now()->subMonth()->toDateString();
+        $this->actingAs($admin)->getJson("/api/v1/admin/reports/sales?range=custom&from={$yesterday}&to={$yesterday}")
+            ->assertOk()
+            ->assertJsonPath('orders.count', 0)
+            ->assertJsonPath('collected.netCollectedMinor', 0);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** The uniqid tail of an order's generated SKU (helper rows use 'LX-RF+'). */
+    private function skuSuffix(Order $order): string
+    {
+        return substr((string) $order->items->first()->sku, strlen('LX-RF'));
+    }
 
     private function staffUser(string $role): User
     {
@@ -314,103 +350,34 @@ final class CustomerRefundCrmContractTest extends TestCase
         return $order->load('items');
     }
 
-    private function makeReceivable(
-        Order $order,
-        int $recognized,
-        int $merch,
-        int $tax,
-        int $delivery,
-        int $cogs = 0,
-    ): CustomerReceivable {
-        return CustomerReceivable::query()->create([
+    /**
+     * A captured intent is what makes money refundable — the RefundEngine
+     * fences obligations against collected funds minus open claims.
+     */
+    private function makeCapturedIntent(Order $order, int $collected): PaymentIntent
+    {
+        $intent = PaymentIntent::query()->create([
             'order_id' => $order->id,
-            'order_number' => $order->order_number,
-            'customer_id' => $order->user_id,
-            'currency' => 'AMD',
-            'recognized_minor' => $recognized,
-            'merchandise_minor' => $merch,
-            'tax_minor' => $tax,
-            'delivery_minor' => $delivery,
-            'cogs_minor' => $cogs,
-            'advanced_minor' => $recognized,
-            'allocated_minor' => $recognized,
+            'method_code' => 'cash_on_delivery',
+            'status' => 'captured',
+            'amount_minor' => $collected,
+            'collected_minor' => $collected,
             'refunded_minor' => 0,
-        ]);
-    }
-
-    private function makeRefund(Order $order, int $amount, string $executionMethod): Refund
-    {
-        return Refund::query()->create([
-            'order_id' => $order->id,
-            'source' => 'customer_return',
-            'amount_minor' => $amount,
             'currency' => 'AMD',
+            'expires_at' => now()->addDay(),
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+
+        PaymentTransaction::query()->create([
+            'payment_intent_id' => $intent->id,
+            'order_id' => $order->id,
+            'type' => 'capture',
             'status' => 'succeeded',
-            'execution_method' => $executionMethod,
-            'idempotency_key' => 'test-'.uniqid((string) $amount, true),
-            'executed_at' => now(),
-        ]);
-    }
-
-    private function makeReturnRequest(Order $order): ReturnRequest
-    {
-        return ReturnRequest::query()->create([
-            'order_id' => $order->id,
-            'user_id' => $order->user_id,
-            'rma_number' => 'RMA-'.strtoupper(substr(uniqid(), -6)),
-            'status' => 'under_inspection',
-            'return_type' => 'refund',
-            'reason_code' => 'defective',
-            'resolution_requested' => 'refund',
-        ]);
-    }
-
-    private function makeMovement(User $actor, string $direction, int $amount, string $date, string $status): FinancialMovement
-    {
-        $ledger = ChartOfAccount::where('code', $direction === 'income' ? '1010' : '6010')->firstOrFail();
-        $account = FinancialAccount::query()->firstOrCreate(
-            ['code' => 'TST-'.$direction],
-            [
-                'name_en' => ['en' => 'Test account'],
-                'name_hy' => ['hy' => 'Test account'],
-                'name_ru' => ['ru' => 'Test account'],
-                'kind' => $direction === 'income' ? 'cash' : 'bank',
-                'currency' => 'AMD',
-                'ledger_account_id' => $ledger->id,
-                'is_active' => true,
-            ],
-        );
-
-        return FinancialMovement::query()->create([
-            'movement_number' => 'MOV-TEST-'.uniqid($direction, true).'-'.random_int(1000, 9999),
-            'direction' => $direction,
-            'financial_account_id' => $account->id,
-            'amount_minor' => $amount,
+            'amount_minor' => $collected,
             'currency' => 'AMD',
-            'occurred_at' => $date,
-            'status' => $status,
-            'recorded_by' => $actor->id,
-            'notes' => 'contract test movement',
+            'idempotency_key' => 'test-capture:'.$intent->id.':'.uniqid(),
         ]);
-    }
 
-    private function entry(string $sourceEventId): FinancialJournalEntry
-    {
-        $job = FinancialPostingJob::where('source_event_id', $sourceEventId)->firstOrFail();
-        if ($job->status !== PostingJobStatus::Posted) {
-            $status = $job->status instanceof PostingJobStatus ? $job->status->value : (string) $job->status;
-            $this->fail("Posting job not settled: status={$status} last_error=".json_encode($job->last_error));
-        }
-
-        return FinancialJournalEntry::with('lines.account')->findOrFail($job->journal_entry_id);
-    }
-
-    private function assertLine(FinancialJournalEntry $entry, PostingDirection $direction, string $accountCode, int $amount): void
-    {
-        $line = $entry->lines->first(
-            fn ($l) => $l->direction === $direction && $l->account?->code === $accountCode,
-        );
-        $this->assertNotNull($line, "Expected {$direction->value} line on account {$accountCode}.");
-        $this->assertSame($amount, (int) $line->amount_minor, "{$direction->value} {$accountCode} amount mismatch.");
+        return $intent;
     }
 }

@@ -3,14 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountStatus;
-use App\Enums\FinancialPostingType;
 use App\Enums\OrderDeliveryStatus;
 use App\Enums\OrderFulfillmentStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
-use App\Enums\PostingJobStatus;
-use App\Models\CustomerReceivable;
-use App\Models\FinancialPostingJob;
 use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -18,20 +14,16 @@ use App\Models\PaymentAttempt;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
-use App\Models\ReceivableIntegrationJob;
 use App\Models\Refund;
 use App\Models\ReturnDisposition;
 use App\Models\ReturnItem;
 use App\Models\ReturnRequest;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\Finance\Integration\ReceivableIntegrationQueue;
-use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\PaymentEngine;
 use App\Services\Payments\Providers\IdramPaymentProvider;
 use App\Services\Returns\RefundAllocator;
 use App\Services\Returns\RefundEngine;
-use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\PricingConfigSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,10 +51,10 @@ use Tests\TestCase;
  *  - F26  open obligations fence the collected funds of the settled intent.
  *  - F27  execution is claimed once, replays honestly, never blind-re-calls a
  *         provider refund already in flight.
- *  - F28  fulfilment carries the ORIGINAL acquisition cost into COGS.
- *  - F29  an executed refund unwinds the unearned customer-advance pool.
- *  - F30  restock COGS reversals are keyed per disposition, never per total.
- *  - F35  the receivable integration is a durable, idempotent outbox intent.
+ *  - F28  fulfilment carries the ORIGINAL acquisition cost into the consumption
+ *         movement (Phase 03 — the accounting COGS posting retired with the
+ *         double-entry console; the movement stamp feeds the sales report).
+ *  - F30  restock reports its historical cost per disposition, never per total.
  */
 final class AuditRemediation02ContractTest extends TestCase
 {
@@ -72,7 +64,6 @@ final class AuditRemediation02ContractTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesAndPermissionsSeeder::class);
-        $this->seed(ChartOfAccountsSeeder::class);
         $this->seed(PricingConfigSeeder::class);
     }
 
@@ -605,7 +596,7 @@ final class AuditRemediation02ContractTest extends TestCase
 
     // ── F28 / F30 — fulfilment cost capture and per-disposition reversals ─────
 
-    public function test_f28_f30_fulfilment_posts_historical_cogs_and_restock_reverses_per_disposition(): void
+    public function test_f28_f30_fulfilment_stamps_historical_cost_and_restock_reports_per_disposition(): void
     {
         $admin = $this->makeAdmin();
         $customer = $this->makeCustomer();
@@ -624,11 +615,6 @@ final class AuditRemediation02ContractTest extends TestCase
             ->where('reference_id', (string) $orderId)
             ->sole();
         $this->assertSame(3000, (int) $movement->unit_cost_minor);
-
-        // 2 units × 3000 = 6000 COGS posted at the transfer-of-control boundary.
-        $cogsJob = FinancialPostingJob::query()->where('source_event_id', 'order:'.$orderId.':cogs:6000')->sole();
-        $this->assertSame(PostingJobStatus::Posted, $cogsJob->status);
-        $this->assertSame(6000, (int) CustomerReceivable::query()->where('order_id', $orderId)->sole()->cogs_minor);
 
         // Full RMA for both units, resellable, split into two dispositions.
         $returnId = $this->actingAs($customer)
@@ -658,97 +644,35 @@ final class AuditRemediation02ContractTest extends TestCase
             ->where('return_request_id', $returnId)->orderBy('id')->pluck('id')->all();
         $this->assertCount(2, $dispositionIds);
 
-        // F30 — the restock reverses 6000 total, one posting per disposition.
+        // F30 — the restock returns 6000 historical cost, one movement per disposition.
         $restock = $this->actingAs($admin)->postJson("/api/v1/admin/returns/{$returnId}/restock", [
             'dispositionIds' => $dispositionIds,
         ])->assertOk();
         $this->assertSame(6000, (int) $restock->json('restock_cost_minor'));
 
-        $reversals = FinancialPostingJob::query()
-            ->where('posting_type', FinancialPostingType::CustomerReturnRestocked->value)
+        $reversals = InventoryMovement::query()
+            ->where('type', 'customer_return')
+            ->where('reference_type', 'return_request')
+            ->where('reference_id', (string) $returnId)
             ->orderBy('id')
             ->get();
         $this->assertCount(2, $reversals);
-        foreach ($reversals as $index => $job) {
-            $this->assertSame(PostingJobStatus::Posted, $job->status);
-            $this->assertSame(3000, (int) $job->payload['cost_minor']);
-            $this->assertSame(
-                'rma:'.$returnId.':restock_disp:'.$dispositionIds[$index],
-                $job->source_event_id,
-                'F30 — each reversal carries its own stable per-disposition key.',
+        // Movement ids are UUIDs, so row order carries no meaning — match each
+        // disposition to its deterministic key instead of assuming insertion order.
+        $byKey = $reversals->keyBy('idempotency_key');
+        foreach ($dispositionIds as $dispositionId) {
+            $movement = $byKey->get('rma:'.$returnId.':disp:'.$dispositionId);
+            $this->assertNotNull(
+                $movement,
+                'F30 — each restock movement carries its own stable per-disposition key.',
             );
+            $this->assertSame(3000, (int) $movement->unit_cost_minor);
         }
 
         // The shelf is whole again.
         $this->actingAs($admin)->getJson("/api/v1/admin/inventory/product:{$productId}")
             ->assertOk()
             ->assertJsonPath('totals.onHand', 4);
-    }
-
-    // ── F29 — an executed refund unwinds the unearned advance ─────────────────
-
-    public function test_f29_an_executed_refund_unwinds_the_unearned_advance_pool(): void
-    {
-        $admin = $this->makeAdmin();
-        $order = $this->makeOrder($this->makeCustomer(), 5000);
-
-        // Money arrives before any recognition: it only credits the advance pool.
-        app(ReceivableLedger::class)->onPaymentReceived($order, 5000, 'AMD', $admin);
-        $receivable = CustomerReceivable::query()->where('order_id', $order->id)->sole();
-        $this->assertSame(5000, $receivable->advanced_minor);
-        $this->assertSame(0, $receivable->recognized_minor);
-
-        $this->makeCapturedIntent($order, 5000);
-
-        $refundId = $this->actingAs($admin)
-            ->postJson('/api/v1/admin/refunds', [
-                'orderId' => $order->id,
-                'source' => 'cancellation',
-                'amountMinor' => 5000,
-            ])
-            ->assertCreated()->json('refund.id');
-        $this->actingAs($admin)->postJson("/api/v1/admin/refunds/{$refundId}/approve")->assertOk();
-        $this->actingAs($admin)
-            ->postJson("/api/v1/admin/refunds/{$refundId}/execute", ['executionMethod' => 'manual_cash'])
-            ->assertOk();
-
-        // F29 — never-earned money leaves the pool; nothing is fabricated.
-        $receivable->refresh();
-        $this->assertSame(0, $receivable->advanced_minor);
-        $this->assertSame(0, $receivable->refunded_minor);
-    }
-
-    // ── F35 — durable receivable integration intent ───────────────────────────
-
-    public function test_f35_a_cash_capture_books_a_durable_idempotent_receivable_intent(): void
-    {
-        $customer = $this->makeCustomer();
-        $admin = $this->makeAdmin();
-        $this->seedCashPaymentMethod();
-        $order = $this->makeOrder($customer, 10000);
-
-        $intentId = $this->actingAs($customer)
-            ->postJson("/api/v1/account/orders/{$order->id}/payments", ['methodCode' => 'cash_on_delivery'])
-            ->assertCreated()->json('intent.id');
-        $attemptId = $this->actingAs($admin)
-            ->postJson("/api/v1/admin/payments/intents/{$intentId}/attempts")
-            ->assertCreated()->json('attempt.id');
-        $this->actingAs($admin)
-            ->postJson("/api/v1/admin/payments/attempts/{$attemptId}/confirm-cash", ['amountMinor' => 10000])
-            ->assertOk();
-
-        // F35 — the integration intent committed with the payment and resolved.
-        $txn = PaymentTransaction::query()->where('order_id', $order->id)->sole();
-        $job = ReceivableIntegrationJob::query()->sole();
-        $this->assertSame('payment_received', $job->kind);
-        $this->assertSame(PostingJobStatus::Posted, $job->status);
-        $this->assertSame('payment_transaction:'.$txn->id.':receivable', $job->source_event_id);
-        $this->assertSame(10000, (int) $job->payload['amount_minor']);
-        $this->assertSame(10000, (int) CustomerReceivable::query()->where('order_id', $order->id)->sole()->advanced_minor);
-
-        // F35 — re-enqueueing the same transaction never forks the intent.
-        app(ReceivableIntegrationQueue::class)->enqueuePaymentReceived($txn, (int) $order->id, 'AMD', $admin);
-        $this->assertSame(1, ReceivableIntegrationJob::query()->count());
     }
 
     // ─── Helpers ───────────────────────────────────────────────────────────────

@@ -274,6 +274,11 @@ export function InvoicePage() {
                     <p className="break-words font-medium text-ink">
                       {getLocalized(item.name, lang)}
                     </p>
+                    {/* Frozen at placement (§5): the line's own SKU, never the
+                      * current catalog code. Demo-mode lines have none. */}
+                    {item.sku && (
+                      <p className="font-mono text-caption text-ink-muted">{item.sku}</p>
+                    )}
                     {item.variantLabel && (
                       <p className="text-caption text-ink-muted">
                         {getLocalized(item.variantLabel, lang)}

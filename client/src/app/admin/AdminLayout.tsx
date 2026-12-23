@@ -209,7 +209,7 @@ function AuthenticatedAdminLayout() {
     if (pathname.startsWith('/admin/users')) return t('admin.sidebar.users');
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');
     if (pathname.startsWith('/admin/audit')) return t('adminExtra.auditTitle');
-    if (pathname.startsWith('/admin/finance')) return t('finance.title');
+    if (pathname.startsWith('/admin/reports')) return t('adminV83.nav.salesReport');
     return t('admin.sidebar.dashboard');
   };
 

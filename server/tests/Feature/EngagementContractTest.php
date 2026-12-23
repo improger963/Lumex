@@ -249,17 +249,18 @@ final class EngagementContractTest extends TestCase
 
     public function test_finance_settings_mirror_vat_into_the_order_rate(): void
     {
-        $this->actingAs($this->admin())->putJson('/api/v1/admin/settings/finance', [
-            'taxMode' => 'vat',
-            'vatRate' => 20,
+        // Phase 03 — the standalone settings/finance endpoint retired with the
+        // accounting console; the store form owns the finance block now, and the
+        // VAT mirror rule travels with it.
+        $this->actingAs($this->admin())->putJson('/api/v1/admin/settings/store', [
+            'finance' => ['taxMode' => 'vat', 'vatRate' => 20],
         ])->assertOk()->assertJsonPath('finance.taxMode', 'vat');
 
         $doc = $this->actingAs($this->admin())->getJson('/api/v1/admin/settings')->assertOk()->json();
         $this->assertSame(20.0, (float) $doc['vatRate']);
 
-        $this->actingAs($this->admin())->putJson('/api/v1/admin/settings/finance', [
-            'taxMode' => 'none',
-            'vatRate' => 20,
+        $this->actingAs($this->admin())->putJson('/api/v1/admin/settings/store', [
+            'finance' => ['taxMode' => 'none', 'vatRate' => 20],
         ])->assertOk();
 
         // "No VAT regime" legitimately means no VAT line — the document says so too.

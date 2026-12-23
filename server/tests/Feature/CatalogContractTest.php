@@ -581,8 +581,6 @@ final class CatalogContractTest extends TestCase
             '/api/v1/admin/catalog/attributes',
             '/api/v1/admin/pricing/promotions',
             '/api/v1/admin/pricing/product-discounts',
-            '/api/v1/admin/finance/reports/best-sellers',
-            '/api/v1/admin/finance/reports/product-profitability',
         ];
 
         foreach ($routes as $route) {

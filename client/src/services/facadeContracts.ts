@@ -6,7 +6,7 @@
 // every method now delegates to its HTTP transport, which accepts the same
 // shapes.
 
-import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
+import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, GetProductsParams, Locale, NotificationTemplateKey, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
 
 export type AdminAdjustOrderPromiseArgs = [
   id: string,
@@ -197,10 +197,6 @@ export type AdminGetDiscountsArgs = [
   params?: AdminDiscountsParams,
 ];
 
-export type AdminGetFinanceArgs = [
-  period?: AdminStatsPeriod,
-];
-
 export type AdminGetNotificationTemplatesArgs = [
 
 ];
@@ -269,11 +265,6 @@ export type AdminRestoreProductsArgs = [
   products: Product[],
 ];
 
-export type AdminSimulatePriceChangeArgs = [
-  input: FinanceSimulatorInput,
-  period?: AdminStatsPeriod,
-];
-
 export type AdminToggleProductArgs = [
   id: string,
 ];
@@ -296,10 +287,6 @@ export type AdminUpdateCategoryArgs = [
 export type AdminUpdateCouponArgs = [
   id: string,
   payload: Partial<CouponPayload>,
-];
-
-export type AdminUpdateFinanceSettingsArgs = [
-  payload: Partial<FinanceSettings>,
 ];
 
 export type AdminUpdateNotificationTemplateArgs = [

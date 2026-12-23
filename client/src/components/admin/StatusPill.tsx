@@ -52,7 +52,7 @@ export const PAYMENT_STATUS_TONES: Record<PaymentStatus, StatusPillTone> = {
   refunded: 'neutral',
 };
 
-export function getPaymentStatusTone(status?: PaymentStatus): StatusPillTone {
+export function getPaymentStatusTone(status?: PaymentStatus | null): StatusPillTone {
   return PAYMENT_STATUS_TONES[status ?? 'unpaid'] ?? 'neutral';
 }
 

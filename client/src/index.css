@@ -748,6 +748,14 @@ body:has(.lumex-admin-surface) :is([data-slot='dropdown-menu-item'], [data-slot=
 }
 
 @media print {
+  /* Clean A4 delivery (§5): predictable margins for both printing and the
+     browser's "Save as PDF"; the invoice page already strips its own chrome
+     via print: utilities and the .no-print rule below. */
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
   [data-admin-chrome],
   [data-fixed-layer],
   .no-print {

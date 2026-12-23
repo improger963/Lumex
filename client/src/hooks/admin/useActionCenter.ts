@@ -40,8 +40,9 @@ export function useActionCenter() {
   const lateOrdersQuery = useAdminOrders({ ...PROBE, lateOnly: true });
   const atRiskOrdersQuery = useAdminOrders({ ...PROBE, atRiskOnly: true });
   const newOrdersQuery = useAdminOrders({ ...PROBE, status: 'new' });
-  // The RMA queue the console opens on: `ReturnEngine` parks new claims in
-  // `pending_review`, which is what /admin/returns filters on by default.
+  // The RMA queue the action centre counts: `ReturnEngine` parks new claims in
+  // `pending_review`; the console retired in Phase 03, so these surface through
+  // the order detail returns panel and the orders list filter.
   const returnsQuery = useRmas({ ...PROBE, status: 'pending_review' });
   const outOfStockQuery = useAdminProducts({ ...PROBE, stock: 'out', archived: false });
   const missingPricesQuery = useAdminProducts({ ...PROBE, health: 'missingPrices', archived: false });

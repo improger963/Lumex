@@ -13,7 +13,6 @@ use App\Models\Refund;
 use App\Models\RefundAllocation;
 use App\Models\ReturnRequest;
 use App\Models\User;
-use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\PaymentEngine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +41,6 @@ class RefundEngine
 
     public function __construct(
         protected PaymentEngine $paymentEngine,
-        protected ?ReceivableLedger $finance = null,
     ) {}
 
     /**
@@ -313,9 +311,8 @@ class RefundEngine
 
             $this->updateOrderPaymentStatus($lockedIntent);
 
-            // V8.3.2 §2 — connect the executed refund to FinanceEngine (revenue /
-            // advance reversal). Null-guarded so the engine still works standalone.
-            $this->finance?->onRefundExecuted($lockedRefund, $admin);
+            // Phase 03 — accounting reversal retired with the double-entry console;
+            // the refund row + payment ledger remain the authoritative money facts.
 
             Log::info('Refund executed', [
                 'refund_id' => $lockedRefund->id,

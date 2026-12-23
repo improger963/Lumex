@@ -134,9 +134,9 @@ final class BroadcastingAuthContractTest extends TestCase
 
     public function test_commerce_channel_is_gated_on_the_operations_capabilities(): void
     {
-        // Order/payment/delivery/return/finance envelopes carry internal amounts,
+        // Order/payment/delivery/return envelopes carry internal amounts,
         // so any one of the operations capabilities authorizes the channel.
-        foreach (['orders', 'payments', 'delivery', 'returns', 'finance'] as $capability) {
+        foreach (['orders', 'payments', 'delivery', 'returns'] as $capability) {
             $this->actingAs($this->makeStaff($capability))
                 ->postJson('/broadcasting/auth', [
                     'channel_name' => 'private-admin.commerce',

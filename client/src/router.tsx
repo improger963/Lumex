@@ -447,20 +447,6 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            path: 'returns',
-            lazy: async () => {
-              const { RmaConsole } = await import('./app/admin/RmaConsole');
-              return { Component: RmaConsole };
-            },
-          },
-          {
-            path: 'returns/:id',
-            lazy: async () => {
-              const { RmaDetailConsole } = await import('./app/admin/RmaConsole');
-              return { Component: RmaDetailConsole };
-            },
-          },
-          {
             path: 'customers',
             lazy: async () => {
               const { CustomersPage } = await import('./app/admin/CustomersPage');
@@ -563,41 +549,12 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            path: 'finance',
+            // Phase 03 §8 — the single sales report replaces the retired
+            // finance/treasury/payments/refunds consoles.
+            path: 'reports/sales',
             lazy: async () => {
-              const { FinancePage } = await import('./app/admin/FinancePage');
-              return { Component: FinancePage };
-            },
-          },
-          // V8.3.3 §5 — treasury console and the §4 reporting surface.
-          {
-            path: 'finance/treasury',
-            lazy: async () => {
-              const { default: TreasuryPage } = await import('./app/admin/TreasuryPage');
-              return { Component: TreasuryPage };
-            },
-          },
-          {
-            path: 'finance/reports',
-            lazy: async () => {
-              const { default: FinanceReportsPage } = await import('./app/admin/FinanceReportsPage');
-              return { Component: FinanceReportsPage };
-            },
-          },
-          // V8.3.4 §01 — Backend V7 money consoles. The endpoints shipped with V7;
-          // these are the screens that finally consume them.
-          {
-            path: 'payments',
-            lazy: async () => {
-              const { PaymentsPage } = await import('./app/admin/PaymentsPage');
-              return { Component: PaymentsPage };
-            },
-          },
-          {
-            path: 'refunds',
-            lazy: async () => {
-              const { RefundsPage } = await import('./app/admin/RefundsPage');
-              return { Component: RefundsPage };
+              const { SalesReportPage } = await import('./app/admin/SalesReportPage');
+              return { Component: SalesReportPage };
             },
           },
           {

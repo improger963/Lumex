@@ -146,7 +146,7 @@ export function fetchPublicSettings(): Promise<PublicStoreSettings> {
   return request<PublicStoreSettings>('/settings', { anonymous: true });
 }
 
-/** Full staff document, finance block included. `settings` or `finance` capability. */
+/** Full staff document, owner cost/tax block included. Gated on the `settings` grant. */
 export function fetchAdminSettings(): Promise<StoreSettings> {
   return request<StoreSettings>('/admin/settings');
 }
@@ -167,16 +167,6 @@ export function updateStoreSettings(
   return request<StoreSettings>('/admin/settings/store', {
     method: 'PUT',
     body: version === undefined ? body : { ...body, expectedVersion: version },
-  });
-}
-
-/** Saves the owner's cost / tax sheet. `finance` capability. */
-export function updateFinanceSettings(
-  payload: Partial<StoreSettings['finance']>,
-): Promise<StoreSettings> {
-  return request<StoreSettings>('/admin/settings/finance', {
-    method: 'PUT',
-    body: payload,
   });
 }
 

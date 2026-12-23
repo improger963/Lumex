@@ -472,7 +472,7 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     queryClient.clear();
   });
 
-  it('10. role permission UI boundaries: hides admin-only links from manager and redirects /admin/finance to /403', async () => {
+  it('10. role permission UI boundaries: hides admin-only links from manager and redirects /admin/users to /403', async () => {
     useAuthStore.setState({
       user: {
         id: 'mgr-1',
@@ -491,10 +491,10 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     const { unmount, queryClient } = renderWithProviders(
       <Routes>
         <Route
-          path="/admin/finance"
+          path="/admin/users"
           element={
             <RequireCapability>
-              <div>Secret Finance View</div>
+              <div>Secret Users View</div>
             </RequireCapability>
           }
         />
@@ -504,7 +504,9 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
       { initialEntries: ['/admin/orders'] },
     );
 
-    expect(screen.queryByText(i18n.t('finance.title'))).toBeNull();
+    // Phase 03: the finance console was retired entirely — its entry must not
+    // come back for any role.
+    expect(screen.queryByText('Ֆինանսներ և շահութաբերություն')).toBeNull();
     expect(screen.queryByText(i18n.t('admin.sidebar.settings'))).toBeNull();
     expect(screen.queryByText(i18n.t('admin.sidebar.users'))).toBeNull();
     expect(screen.getByText(i18n.t('admin.sidebar.products'))).toBeTruthy();
@@ -514,21 +516,21 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     const financeMount = renderWithProviders(
       <Routes>
         <Route
-          path="/admin/finance"
+          path="/admin/users"
           element={
             <RequireCapability>
-              <div>Secret Finance View</div>
+              <div>Secret Users View</div>
             </RequireCapability>
           }
         />
         <Route path="/403" element={<div data-testid="forbidden-page">403 Forbidden</div>} />
       </Routes>,
-      { initialEntries: ['/admin/finance'] },
+      { initialEntries: ['/admin/users'] },
     );
 
     await waitFor(() => {
       expect(screen.getByTestId('forbidden-page')).toBeTruthy();
-      expect(screen.queryByText('Secret Finance View')).toBeNull();
+      expect(screen.queryByText('Secret Users View')).toBeNull();
     });
 
     financeMount.unmount();

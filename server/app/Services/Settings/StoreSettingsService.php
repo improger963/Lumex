@@ -146,6 +146,11 @@ final class StoreSettingsService
                     : $this->normalizeFinance(null, $previous['vatRate'] ?? null);
             }
 
+            // One source of truth for VAT, kept from the retired finance endpoint:
+            // the order rate mirrors the finance mode, and turnover/none
+            // legitimately mean "no VAT line".
+            $next['vatRate'] = $next['finance']['taxMode'] === 'vat' ? $next['finance']['vatRate'] : 0;
+
             return $next;
         }, AuditEvent::StoreSettingsUpdated, 'settings.changed', Permission::SETTINGS, ['store'],
             adminOnly: false,
@@ -176,27 +181,6 @@ final class StoreSettingsService
             || serialize($previous['shippingMethods'] ?? null) !== serialize($next['shippingMethods'] ?? null);
 
         return $moved ? [...$fields, 'delivery'] : $fields;
-    }
-
-    /**
-     * Saves the owner's cost / tax / margin inputs.
-     *
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    public function updateFinance(array $payload, User $actor): array
-    {
-        return $this->mutate($actor, null, function (array $previous) use ($payload): array {
-            $finance = $this->normalizeFinance($payload, $previous['vatRate'] ?? null);
-            $finance['updatedAt'] = now()->toIso8601String();
-
-            // One source of truth for VAT: the order rate mirrors the finance
-            // mode, and turnover/none legitimately mean "no VAT line".
-            return array_merge($previous, [
-                'finance' => $finance,
-                'vatRate' => $finance['taxMode'] === 'vat' ? $finance['vatRate'] : 0,
-            ]);
-        }, AuditEvent::FinanceSettingsUpdated, 'settings.changed', Permission::FINANCE, ['finance', 'vatRate']);
     }
 
     /**

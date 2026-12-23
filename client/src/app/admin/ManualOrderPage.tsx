@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, ArrowLeft } from 'lucide-react';
@@ -13,11 +13,12 @@ import { PresenceFade } from '../../components/common/MotionPrimitives';
 import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { useAdminProducts } from '../../features/admin';
+import { useAdminCustomers, useAdminProducts, useStoreSettings } from '../../features/admin';
 import { useAdminCreateManualOrder, useAdminQuoteOrder } from '../../hooks/admin/useAdminOrders';
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import { formatAmd, getLocalized } from '../../lib/utils';
-import { REGIONS, SHIPPING_METHODS, PAYMENT_METHODS } from '../../lib/constants';
+import { REGIONS, SHIPPING_METHODS } from '../../lib/constants';
+import { visiblePaymentMethodsFor } from '../../lib/paymentVisibility';
 import { api } from '../../services/apiClient';
 import { ApiError, type Locale, type OrderSource, type PaymentMethod, type ShippingMethod } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -70,7 +71,50 @@ export function ManualOrderPage() {
   const [quote, setQuote] = useState<{ session: string; fingerprint: string; total: number; discount: number; shippingCost: number; subtotal: number; promisedMinDate?: string; promisedMaxDate?: string } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // §2 — pick an existing account instead of typing an id. The directory also
+  // holds guest contacts without a users row; those cannot back `customerId`
+  // (the server casts it to an int), so only linked rows are selectable.
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('');
+
   const products = useAdminProducts({ q: search || undefined, page, pageSize: 25 });
+  const customers = useAdminCustomers({
+    q: debouncedCustomerSearch || undefined,
+    pageSize: 25,
+  });
+  const settingsQuery = useStoreSettings();
+  // §3 — only channels the store really supports; unimplemented providers stay
+  // out of the list, exactly as in customer checkout.
+  const paymentOptions = useMemo(
+    () => visiblePaymentMethodsFor(settingsQuery.data?.enabledPaymentMethods),
+    [settingsQuery.data?.enabledPaymentMethods],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedCustomerSearch(customerSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [customerSearch]);
+
+  useEffect(() => {
+    if (paymentOptions.length > 0 && !paymentOptions.some((m) => m.id === payment)) {
+      setPayment(paymentOptions[0].id);
+    }
+  }, [paymentOptions, payment]);
+
+  const pickCustomer = (value: string) => {
+    setCustomerId(value);
+    setDirty(true);
+    if (!value) return;
+    const row = (customers.data?.items ?? []).find((entry) => entry.userId === value);
+    if (row) {
+      // Prefill the contact block from the real directory row; the server still
+      // re-resolves the identity, nothing is trusted from here.
+      setCustomerName(row.name);
+      setCustomerPhone(row.phone);
+      setCustomerEmail(row.email ?? '');
+      setQuote(null);
+    }
+  };
 
   const quoteMutation = useAdminQuoteOrder();
   const createMutation = useAdminCreateManualOrder();
@@ -168,7 +212,29 @@ export function ManualOrderPage() {
               </select>
             </FieldWrapper>
             <FieldWrapper htmlFor="manual-customer-id" label={t('retail.existingCustomer')} hint={t('retail.existingCustomerHint')}>
-              <Input id="manual-customer-id" value={customerId} onChange={(e) => { setCustomerId(e.target.value); setDirty(true); }} placeholder={t('retail.optional')} />
+              <select
+                id="manual-customer-id"
+                className={retailSelectClass}
+                value={customerId}
+                onChange={(e) => pickCustomer(e.target.value)}
+              >
+                <option value="">{t('retail.guestCustomer')}</option>
+                {(customers.data?.items ?? [])
+                  .filter((entry) => entry.userId)
+                  .map((entry) => (
+                    <option key={entry.id} value={entry.userId}>
+                      {entry.name} · {entry.phone}
+                    </option>
+                  ))}
+              </select>
+            </FieldWrapper>
+            <FieldWrapper htmlFor="manual-customer-search" label={t('retail.search')}>
+              <Input
+                id="manual-customer-search"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder={t('retail.existingCustomer')}
+              />
             </FieldWrapper>
             <FieldWrapper htmlFor="manual-name" label={t('retail.customerName')} required>
               <Input id="manual-name" required value={customerName} onChange={(e) => { setCustomerName(e.target.value); setDirty(true); setQuote(null); }} />
@@ -203,7 +269,7 @@ export function ManualOrderPage() {
             </FieldWrapper>
             <FieldWrapper htmlFor="manual-payment" label={t('retail.paymentMethod')}>
               <select id="manual-payment" className={retailSelectClass} value={payment} onChange={(e) => { setPayment(e.target.value as PaymentMethod); setDirty(true); }}>
-                {PAYMENT_METHODS.map((p) => <option key={p.id} value={p.id}>{getLocalized(p.label, lang)}</option>)}
+                {paymentOptions.map((p) => <option key={p.id} value={p.id}>{getLocalized(p.label, lang)}</option>)}
               </select>
             </FieldWrapper>
             <FieldWrapper htmlFor="manual-coupon" label={t('retail.couponCode')} hint={t('retail.couponRejectHint')}>

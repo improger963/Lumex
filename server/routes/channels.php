@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\Broadcast;
 | carries non-confidential operational signals, while confidential audiences
 | each get their own capability-gated channel — support transcripts ride
 | `admin.chats` (chats/inbox), money and order data ride `admin.commerce`
-| (orders/payments/delivery/returns/finance), and finance itself is
-| admin-only. A staff member without the matching capability simply cannot
-| subscribe, so confidential payloads never reach their socket.
+| (orders/payments/delivery/returns), and accounting payloads left with the
+| finance console (Phase 03). A staff member without the matching capability
+| simply cannot subscribe, so confidential payloads never reach their socket.
 |
 | Backend V2 enforces identity §17: chat and customer topics require either
 | the owner or an actor with the matching `chats` / `customers` permission.
@@ -53,11 +53,11 @@ Broadcast::channel('admin.chats', function (User $user) {
     return $user->canPermission('chats') || $user->canPermission('inbox');
 });
 
-// Commerce/finance operations (audit F09/F10): order, payment, delivery,
-// return and financial envelopes carry internal amounts and status data, so
-// the channel is gated on the operations capabilities that need them.
+// Commerce operations (audit F09/F10): order, payment, delivery and return
+// envelopes carry internal amounts and status data, so the channel is gated
+// on the operations capabilities that need them.
 Broadcast::channel('admin.commerce', function (User $user) {
-    foreach (['orders', 'payments', 'delivery', 'returns', 'finance'] as $capability) {
+    foreach (['orders', 'payments', 'delivery', 'returns'] as $capability) {
         if ($user->canPermission($capability)) {
             return true;
         }

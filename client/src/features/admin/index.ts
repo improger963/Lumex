@@ -73,40 +73,9 @@ export {
 } from '../../hooks/admin/useAdminUsers';
 export { useAdminStats } from '../../hooks/admin/useAdminStats';
 export { useActionCenter } from '../../hooks/admin/useActionCenter';
-export {
-  useAdminFinance,
-  useFinanceSimulator,
-  useAdminUpdateFinanceSettings,
-} from '../../hooks/admin/useAdminFinance';
-// V8.3.3 — backend-only treasury, §4 reports and the CRM work queue.
-export {
-  useSettlementAccounts,
-  useCreateTreasuryCategory,
-  useCreateTreasuryMovement,
-  useCreateTreasuryTransfer,
-  useCancelTreasuryTransfer,
-  usePostTreasuryTransfer,
-  useTreasuryCategories,
-  useTreasuryMovements,
-  useTreasuryTransfers,
-  useTreasuryBalances,
-  useUpdateTreasuryCategory,
-  useVoidTreasuryMovement,
-} from '../../hooks/admin/useTreasury';
-export {
-  currentReportRange,
-  useBestSellersReport,
-  useCashFlowReport,
-  useCustomerDebtsReport,
-  useCustomerStatsReport,
-  useInventoryValueReport,
-  usePayableLedger,
-  useProductProfitabilityReport,
-  useProfitReport,
-  useReceivableLedger,
-  useSalesReport,
-  useSupplierDebtsReport,
-} from '../../hooks/admin/useFinanceReports';
+// Phase 03 — the accounting console, treasury ledger and §4 report hooks were
+// retired with their server surfaces; the one sales report lives with orders.
+export { useSalesReport, type SalesReportRange } from '../../hooks/admin/useSalesReport';
 export {
   useAssignedCustomerTags,
   useCreateCustomerNote,
@@ -137,6 +106,7 @@ export {
   useConfirmCash,
   useCreateRma,
   useCreatePaymentAttempt,
+  useCreatePaymentIntent,
   useCreateRefund,
   useExecuteRefund,
   useFailPaymentAttempt,

@@ -122,7 +122,7 @@ final class Permission
 
     public const CONTENT_HOME_BUILDER = 'content.homeBuilder';
 
-    // Identity, settings, audit, backup, finance (admin only)
+    // Identity, settings, audit, backup (admin only)
     public const USERS = 'users';
 
     public const ROLES = 'roles';
@@ -132,8 +132,6 @@ final class Permission
     public const AUDIT = 'audit';
 
     public const BACKUP = 'backup';
-
-    public const FINANCE = 'finance';
 
     /**
      * Capabilities granted to `manager` by default. Mirrors
@@ -205,7 +203,6 @@ final class Permission
             self::SETTINGS,
             self::AUDIT,
             self::BACKUP,
-            self::FINANCE,
         ];
     }
 
@@ -218,7 +215,8 @@ final class Permission
     {
         return [
             'cockpit' => [self::DASHBOARD],
-            'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS],
+            // Phase 03 — payments live with orders; the accounting domain is retired.
+            'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS, self::PAYMENTS],
             'inventory' => [self::INVENTORY, self::RETURNS, self::RETURNS_REFUND],
             'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS],
             'pricing' => [
@@ -236,7 +234,6 @@ final class Permission
                 self::CONTENT_SEO, self::CONTENT_HOME_BUILDER,
             ],
             'identity' => [self::USERS, self::ROLES, self::SETTINGS],
-            'finance' => [self::FINANCE, self::PAYMENTS],
             'operations' => [self::AUDIT, self::BACKUP, self::DELIVERY],
         ];
     }

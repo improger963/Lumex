@@ -91,16 +91,6 @@
                 "ru": "Товар: {{productName}}\nКод: {{sku}}\nОстаток: {{available}}\nПорог пополнения: {{threshold}}\nСклад: {{warehouse}}\n{{adminUrl}}"
             }
         },
-        "finance_posting_failed": {
-            "title": {
-                "hy": "Ֆինանսական արձանագրման ձախողում",
-                "ru": "Сбой финансового проводок"
-            },
-            "body": {
-                "hy": "Տեսակ՝ {{postingType}}\nԱղբյուր՝ {{sourceDomain}}\nՓորձեր՝ {{attempts}}\nՎերջին սխալ՝ {{lastError}}\n{{adminUrl}}",
-                "ru": "Тип: {{postingType}}\nИсточник: {{sourceDomain}}\nПопыток: {{attempts}}\nПоследняя ошибка: {{lastError}}\n{{adminUrl}}"
-            }
-        },
         "app_failure": {
             "title": {
                 "hy": "Հավելվածի սխալ",

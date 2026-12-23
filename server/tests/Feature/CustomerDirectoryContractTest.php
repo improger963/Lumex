@@ -10,9 +10,9 @@ use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Models\CustomerAddress;
 use App\Models\CustomerPricingAssignment;
-use App\Models\CustomerReceivable;
 use App\Models\Order;
 use App\Models\OrderAddress;
+use App\Models\PaymentTransaction;
 use App\Models\Refund;
 use App\Models\ReturnRequest;
 use App\Models\Role;
@@ -28,9 +28,10 @@ use Tests\TestCase;
  * browser CRM workspace (Backend V5 §08–§11 / V8.3.2 §3).
  *
  * The point of these tests is that the console no longer computes anything of its own:
- * a tier comes from the live pricing assignment, a balance comes from the receivable
- * ledger, a refund comes from the refund ledger, and a guest contact only ever exposes
- * the orders whose stored phone normalizes to exactly the digits in its id.
+ * a tier comes from the live pricing assignment, an outstanding balance from orders
+ * minus succeeded payment transactions (Phase 03), a refund comes from the refund
+ * ledger, and a guest contact only ever exposes the orders whose stored phone
+ * normalizes to exactly the digits in its id.
  */
 final class CustomerDirectoryContractTest extends TestCase
 {
@@ -121,7 +122,9 @@ final class CustomerDirectoryContractTest extends TestCase
         $shopper = $this->customer('Ledger Shopper');
         $order = $this->makeOrder($shopper, total: 20000, status: OrderStatus::Delivered);
 
-        $this->makeReceivable($order, recognized: 20000, allocated: 8000);
+        // Phase 03 — outstanding is orders minus SUCCEEDED payment transactions
+        // (8000 of 20000 collected), no receivable ledger involved.
+        $this->makePayment($order, 8000);
         $this->makeRefund($order, 5000, 'succeeded');
         $this->makeRefund($order, 1000, 'requested');
         $this->makeAddress($shopper, 'Home', default: true);
@@ -175,7 +178,7 @@ final class CustomerDirectoryContractTest extends TestCase
         $this->assertSame(1, $response->json('data.orderCount'));
         $this->assertSame([(string) $mine->id], array_column($response->json('data.orders'), 'id'));
         $this->assertNotContains((string) $theirs->id, array_column($response->json('data.orders'), 'id'));
-        $this->assertNull($response->json('data.outstandingMinor'), 'Guests have no receivable row to read.');
+        $this->assertNull($response->json('data.outstandingMinor'), 'Guests have no orders on the account path to sum.');
         $this->assertSame([], $response->json('data.addresses'));
 
         $this->actingAs($admin)->getJson('/api/v1/admin/crm/directory/overview?id=guest:0000000')
@@ -338,21 +341,16 @@ final class CustomerDirectoryContractTest extends TestCase
         return $order;
     }
 
-    private function makeReceivable(Order $order, int $recognized, int $allocated): CustomerReceivable
+    private function makePayment(Order $order, int $amount): PaymentTransaction
     {
-        return CustomerReceivable::query()->create([
+        return PaymentTransaction::query()->create([
             'order_id' => $order->id,
-            'order_number' => $order->order_number,
-            'customer_id' => $order->user_id,
+            'payment_intent_id' => null,
+            'type' => 'cash_collection',
+            'status' => 'succeeded',
+            'amount_minor' => $amount,
             'currency' => 'AMD',
-            'recognized_minor' => $recognized,
-            'merchandise_minor' => $recognized,
-            'tax_minor' => 0,
-            'delivery_minor' => 0,
-            'cogs_minor' => 0,
-            'advanced_minor' => $allocated,
-            'allocated_minor' => $allocated,
-            'refunded_minor' => 0,
+            'idempotency_key' => 'dir-test:'.$order->id.':'.uniqid(),
         ]);
     }
 

@@ -6,7 +6,6 @@ use App\Enums\MovementType;
 use App\Models\ReturnDisposition;
 use App\Models\ReturnRequest;
 use App\Models\User;
-use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use Illuminate\Support\Facades\DB;
@@ -14,25 +13,23 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
- * V8.3.2 §2 — execute the restock of resellable returned goods and connect it to
- * FinanceEngine.
+ * V8.3.2 §2 — execute the restock of resellable returned goods.
  *
  * Restocking was deliberately never implicit in V7 (ReturnEngine only records
- * dispositions). This action is the single authorized path that:
- *  1. moves physical stock back through InventoryEngine (the only inventory
- *     writer) as a CustomerReturn movement at the item's ORIGINAL cost snapshot,
- *  2. enqueues the matching COGS reversal (Dr inventory / Cr COGS) through
- *     ReceivableLedger → the posting outbox (§08 — unknown cost never posts).
+ * dispositions). This action is the single authorized path that moves physical
+ * stock back through InventoryEngine (the only inventory writer) as a
+ * CustomerReturn movement at the item's ORIGINAL cost snapshot (Phase 03 —
+ * accounting COGS reversal retired with the double-entry console; the movement
+ * itself keeps the historical cost for the sales report).
  *
  * Idempotent per disposition row via deterministic inventory idempotency keys,
- * so a replayed restock can never double-count stock or COGS.
+ * so a replayed restock can never double-count stock.
  */
 final class RestockReturnItems
 {
     public function __construct(
         private readonly InventoryEngine $inventory,
         private readonly SellableItems $sellables,
-        private readonly ReceivableLedger $finance,
     ) {}
 
     /**
@@ -49,6 +46,7 @@ final class RestockReturnItems
             ->whereIn('id', $dispositionIds)
             ->where('return_request_id', $request->id)
             ->where('disposition_type', 'resellable')
+            ->orderBy('id')
             ->with('item.orderItem')
             ->get();
 
@@ -112,21 +110,10 @@ final class RestockReturnItems
                 $restockedQty += (float) $qty;
                 $movementIds[] = $result['movement']->id;
 
-                // Audit F30 — one COGS reversal PER DISPOSITION with a stable
-                // operation key. A running-total key collided whenever two
-                // batches reached the same cumulative cost and silently dropped
-                // a reversal; per-disposition keys are unique forever and the
-                // replayed restock above can never re-post one.
+                // Historical cost roll-up for the response only (Phase 03: no
+                // accounting posting; unknown cost stays out of the total).
                 if ($unitCost !== null && $unitCost > 0) {
-                    $dispositionCost = (int) round((float) $qty * $unitCost);
-                    $totalCost += $dispositionCost;
-
-                    $this->finance->onReturnRestocked(
-                        $request,
-                        $dispositionCost,
-                        $actor,
-                        'rma:'.$request->id.':restock_disp:'.$disposition->id,
-                    );
+                    $totalCost += (int) round((float) $qty * $unitCost);
                 }
             }
 

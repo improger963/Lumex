@@ -231,6 +231,7 @@ export function normalizeOrder(raw: BackendOrder): Order {
   const items: OrderItem[] = (raw.items ?? []).map((i) => ({
     productId: i.productId ?? i.sellableId,
     variantId: i.variantId ?? undefined,
+    sku: i.sku ?? null,
     name: localized(i.name ?? i.sku),
     price: i.unitPrice,
     qty: i.quantity,
@@ -662,4 +663,61 @@ export async function manualPlaceOrder(input: ManualOrderPlaceInput): Promise<Ma
     // Placement must survive slow commits; the server is idempotent on operationId.
     timeoutMs: 20_000,
   });
+}
+
+/**
+ * Phase 03 §8 — the single sales report. The payload is the server's honest
+ * projection over authoritative retail records (orders, succeeded payment
+ * transactions, executed refunds, frozen `cost_minor` line snapshots); the
+ * client never re-derives a figure. `margin.isNetBusinessProfit` is false by
+ * contract: expenses and taxes are outside this report's knowledge, and
+ * `cost.unknownCostLineCount` counts fulfilled lines whose acquisition cost is
+ * unknown — those orders are EXCLUDED from profit rather than costed at zero.
+ */
+export interface BackendSalesReport {
+  range: 'today' | 'week' | 'month' | 'custom';
+  from: string;
+  to: string;
+  currency: string;
+  orders: {
+    count: number;
+    valueMinor: number;
+    completedCount: number;
+    completedSalesMinor: number;
+    cancelledCount: number;
+    cancelledValueMinor: number;
+  };
+  collected: {
+    paymentsReceivedMinor: number;
+    paymentsCount: number;
+    refundsMinor: number;
+    refundsCount: number;
+    netCollectedMinor: number;
+  };
+  cost: {
+    cogsMinor: number;
+    unknownCostLineCount: number;
+    unknownCostSalesMinor: number;
+  };
+  margin: {
+    basis: string;
+    grossProductProfitMinor: number;
+    grossMarginPercent: number | null;
+    isNetBusinessProfit: false;
+  };
+  bestSellers: Array<{
+    sku: string;
+    name: string;
+    unitsSold: number;
+    revenueMinor: number;
+  }>;
+  /** Present only when `granularity=day` was requested — same order population. */
+  daily: Array<{ date: string; orders: number; completedSalesMinor: number }> | null;
+  generatedAt: string;
+}
+
+export async function salesReport(
+  params: { range?: 'today' | 'week' | 'month' | 'custom'; from?: string; to?: string; granularity?: 'day' } = {},
+): Promise<BackendSalesReport> {
+  return request<BackendSalesReport>('/admin/reports/sales', { query: { ...params } });
 }

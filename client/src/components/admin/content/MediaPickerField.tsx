@@ -210,7 +210,7 @@ export function MediaPickerField({
       />
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent width="2xl">
+        <DialogContent width="3xl" className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.mediaPicker.title')}</DialogTitle>
             <DialogDescription>

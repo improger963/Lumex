@@ -53,13 +53,14 @@ final class OutboxMessageResource extends JsonResource
         }
 
         // The staff-facing Telegram channel attaches its own entity kinds
-        // (stock balances, payables, posting jobs, …) alongside the customer
-        // ones; both sets are part of the ledger's honest record.
+        // (stock balances, daily summaries, …) alongside the customer ones.
+        // Phase 04 §9 — the supplier-payable and accounting-posting kinds were
+        // retired with their workflows; no live producer remains and the ledger
+        // carries no historical rows of those types.
         if (in_array($message->related_entity_type, [
             'order', 'product', 'callback', 'user', 'chat_conversation',
             'payment_attempt', 'payment_intent', 'return_request', 'refund',
-            'inventory_balance', 'supplier_payable', 'daily_summary',
-            'financial_posting_job', 'app_failure', 'backup',
+            'inventory_balance', 'daily_summary', 'app_failure', 'backup',
         ], true)) {
             $out['relatedEntityType'] = (string) $message->related_entity_type;
         }

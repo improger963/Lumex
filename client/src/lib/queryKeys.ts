@@ -253,19 +253,15 @@ export const queryKeys = {
       window: (params: Record<string, unknown> = {}) =>
         ['admin', 'sales-report', params] as const,
     },
-    // ---------------- V8.3.3 CRM work queue (backend-only) -----------------
+    // ---------------- CRM surface (backend-only) ------------------------------
     // These read models exist only on the server, so no demo key collides with
-    // them. Each list key is a prefix of its filtered variants.
+    // them. Each list key is a prefix of its filtered variants. Phase 04 §2
+    // retired the tag / follow-up / classification keys with the advanced CRM.
     crmSurface: {
       all: ['admin', 'crm'] as const,
       customers: (term: string = '') => ['admin', 'crm', 'customers', term] as const,
       notes: (customerId?: number, params: Record<string, unknown> = {}) =>
         ['admin', 'crm', 'notes', customerId, params] as const,
-      tags: ['admin', 'crm', 'tags'] as const,
-      customerTags: (customerId?: number) => ['admin', 'crm', 'tags', 'customer', customerId] as const,
-      followups: (params: Record<string, unknown> = {}) =>
-        ['admin', 'crm', 'followups', params] as const,
-      profile: (customerId?: number) => ['admin', 'crm', 'profile', customerId] as const,
     },
     // ---------------- V8.3.4 payments / refunds / RMA console (backend-only) ----
     // The server owns every row here: payment intents, collection attempts,

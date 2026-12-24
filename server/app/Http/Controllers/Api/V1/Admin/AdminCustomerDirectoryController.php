@@ -45,9 +45,9 @@ use UnitEnum;
  *
  * "Group" is deliberately the *commercial* classification — the same live
  * `customer_pricing_assignments` row that {@see \App\Services\Pricing\PricingContext::forUser()}
- * resolves for the engine — falling back to order history. The marketing
- * `customer_profiles.segment` is a separate fact edited through the CRM classification
- * panel, so the two never overwrite each other.
+ * resolves for the engine — falling back to order history. Phase 04 §2 retired
+ * the marketing `customer_profiles.segment` classification with the advanced
+ * CRM, so the commercial group is the only grouping fact on this screen.
  *
  * Amounts are integer luma in the database and are rendered to AMD major units only at
  * this boundary. A sum over no rows is 0: that is the true total, not a placeholder.
@@ -83,10 +83,12 @@ class AdminCustomerDirectoryController extends Controller
         }
 
         if ($group !== '' && $group !== 'all') {
-            $items = array_values(array_filter(
-                $items,
-                static fn (array $row): bool => ($row['group'] ?? null) === $group,
-            ));
+            // Phase 04 §4 — "Regular" is the no-live-tier state: both
+            // history-derived labels (new/returning) resolve to it.
+            $matches = $group === 'regular'
+                ? static fn (array $row): bool => in_array($row['group'] ?? null, ['new', 'returning'], true)
+                : static fn (array $row): bool => ($row['group'] ?? null) === $group;
+            $items = array_values(array_filter($items, $matches));
         }
 
         usort($items, static fn (array $a, array $b): int => strcmp(
@@ -186,7 +188,7 @@ class AdminCustomerDirectoryController extends Controller
     {
         /** @var Collection<int, User> $users */
         $users = User::query()
-            ->select('id', 'name', 'email', 'phone', 'created_at')
+            ->select('id', 'name', 'email', 'phone', 'status', 'created_at')
             ->whereHas('roles', static fn (Builder $q): Builder => $q->where('roles.name', 'customer'))
             ->when($term !== '', static function (Builder $q) use ($term): void {
                 $digits = self::phoneDigits($term);
@@ -220,6 +222,9 @@ class AdminCustomerDirectoryController extends Controller
                 'phone' => (string) ($user->phone ?? ''),
                 'email' => $user->email ?: null,
                 'group' => $tiers[$user->id] ?? ($row['count'] > 0 ? 'returning' : 'new'),
+                // Phase 04 §3 — the account status is a directory fact, never a
+                // CRM classification: active / suspended / archived.
+                'accountStatus' => self::backingValue($user->status),
                 'source' => 'account',
                 'linked' => true,
                 'orderCount' => $row['count'],
@@ -291,6 +296,8 @@ class AdminCustomerDirectoryController extends Controller
                 'phone' => (string) $entry['phone'],
                 'email' => $email,
                 'group' => $entry['count'] > 0 ? 'returning' : 'new',
+                // A guest has no account — the status is null, never invented.
+                'accountStatus' => null,
                 'source' => 'guest',
                 'linked' => false,
                 'orderCount' => $entry['count'],
@@ -309,9 +316,8 @@ class AdminCustomerDirectoryController extends Controller
 
         /** @var User|null $user */
         $user = User::query()
-            ->select('id', 'name', 'email', 'phone', 'admin_note', 'created_at', 'updated_at')
+            ->select('id', 'name', 'email', 'phone', 'status', 'admin_note', 'created_at', 'updated_at')
             ->whereKey($customer)
-            ->with('profile:id,user_id,segment,lifecycle_stage,company_name,tax_id,last_contacted_at')
             ->first();
 
         abort_if($user === null, 404, 'Customer not found.');
@@ -325,6 +331,9 @@ class AdminCustomerDirectoryController extends Controller
             ->get();
 
         $tier = $this->livePricingGroups([$customer])[$customer] ?? null;
+        // Phase 04 §4 — show the effective pricing source: an individually
+        // assigned commercial price list outranks the generic tier label.
+        $priceListCode = $this->livePriceListCodes([$customer])[$customer] ?? null;
         $completed = $this->completedStats('user_id', [$customer]);
 
         return response()->json([
@@ -336,13 +345,14 @@ class AdminCustomerDirectoryController extends Controller
                     'phone' => (string) ($user->phone ?? ''),
                     'email' => $user->email ?: null,
                     'notes' => $user->admin_note ?: null,
-                    'segment' => $user->profile?->segment,
+                    'accountStatus' => self::backingValue($user->status),
                     'source' => 'account',
                     'linked' => true,
                     'createdAt' => $user->created_at?->toIso8601String(),
                     'updatedAt' => $user->updated_at?->toIso8601String(),
                 ],
                 group: $tier,
+                priceListCode: $priceListCode,
                 stats: $this->orderStatsByOwner('user_id', [$customer])[$customer] ?? self::NO_ORDERS,
                 completed: $completed,
                 netMinor: max(0, $completed['net_minor'] - $this->refundedMinor('user_id', [$customer])),
@@ -408,13 +418,14 @@ class AdminCustomerDirectoryController extends Controller
                     'phone' => $phone,
                     'email' => $contact?->email ? (string) $contact->email : null,
                     'notes' => null,
-                    'segment' => null,
+                    'accountStatus' => null,
                     'source' => 'guest',
                     'linked' => false,
                     'createdAt' => null,
                     'updatedAt' => null,
                 ],
                 group: null,
+                priceListCode: null,
                 stats: $this->orderStatsByIds($orderIds),
                 completed: $completed,
                 netMinor: max(0, $completed['net_minor'] - $this->refundedMinor('id', $orderIds)),
@@ -588,6 +599,36 @@ class AdminCustomerDirectoryController extends Controller
             ->all();
     }
 
+    /**
+     * Phase 04 §4 — the effective pricing source for individually assigned
+     * commercial prices: the live assignment that binds a customer-specific
+     * price list (group null). Displayed as a fact only; never invented.
+     *
+     * @param  list<int>  $customerIds
+     * @return array<int, string>
+     */
+    private function livePriceListCodes(array $customerIds): array
+    {
+        if ($customerIds === []) {
+            return [];
+        }
+
+        return CustomerPricingAssignment::query()
+            ->select('user_id', 'price_list_id', 'assigned_at')
+            ->whereIn('user_id', $customerIds)
+            ->whereNull('group')
+            ->whereNotNull('price_list_id')
+            ->live()
+            ->orderByDesc('assigned_at')
+            ->get()
+            ->unique(static fn (CustomerPricingAssignment $a): int => (int) $a->user_id)
+            ->mapWithKeys(static fn (CustomerPricingAssignment $a): array => [
+                (int) $a->user_id => (string) ($a->priceList?->code ?? ''),
+            ])
+            ->filter(static fn (string $code): bool => $code !== '')
+            ->all();
+    }
+
     // ── Guest plumbing ───────────────────────────────────────────────────────
 
     /**
@@ -682,6 +723,7 @@ class AdminCustomerDirectoryController extends Controller
     private function overviewPayload(
         array $identity,
         ?string $group,
+        ?string $priceListCode,
         array $stats,
         array $completed,
         int $netMinor,
@@ -716,6 +758,9 @@ class AdminCustomerDirectoryController extends Controller
 
         return array_merge($identity, [
             'group' => $group ?? ($stats['count'] > 0 ? 'returning' : 'new'),
+            // Phase 04 §4 — effective pricing source: null unless a live
+            // individually assigned commercial price list exists.
+            'priceListCode' => $priceListCode,
             'orderCount' => $stats['count'],
             'lastOrderAt' => $stats['last'],
             'orders' => $orders->map(fn (Order $o): array => [

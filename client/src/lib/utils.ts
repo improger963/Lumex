@@ -66,6 +66,30 @@ export function formatPhone(phone: string): string {
   return phone;
 }
 
+/**
+ * Phase 04 §9 — delivery-history recipients are shown masked by default.
+ * An email keeps its first local characters and full domain (enough to
+ * recognise the audience), a phone keeps the country prefix and the last
+ * digits; anything shorter than a maskable identifier stays as-is.
+ */
+export function maskRecipient(recipient: string): string {
+  const at = recipient.indexOf('@');
+  if (at > 0) {
+    const local = recipient.slice(0, at);
+    const domain = recipient.slice(at + 1);
+    const head = local.slice(0, Math.min(2, local.length));
+    return `${head}\u2022\u2022\u2022@${domain}`;
+  }
+  const digits = recipient.replace(/\D/g, '');
+  if (digits.length >= 7) {
+    return `${recipient.slice(0, 4)}\u2022\u2022\u2022${recipient.slice(-2)}`;
+  }
+  if (recipient.length > 4) {
+    return `${recipient.slice(0, 3)}\u2022\u2022\u2022${recipient.slice(-1)}`;
+  }
+  return recipient;
+}
+
 export function getLocalized(
   value: LocalizedString | string,
   locale: Locale,

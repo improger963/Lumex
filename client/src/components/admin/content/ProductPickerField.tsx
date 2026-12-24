@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Search, Star, X } from 'lucide-react';
+import { Check, Loader2, Search, Star, X } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
@@ -11,7 +11,8 @@ import { useAdminProduct, useAdminProducts } from '../../../hooks/admin/useAdmin
 import type { AdminProduct } from '../../../services/types';
 
 /**
- * Product selector for the daily offer.
+ * Product selector for the daily offer, a banner's promotion link and the
+ * manual homepage rail (`multiple`).
  *
  * Search runs against the existing admin product list (name, SKU and category
  * are all matched server-side), and a second rail lists products that already
@@ -31,10 +32,12 @@ function ProductRow({
   product,
   onPick,
   showPromo,
+  selected,
 }: {
   product: AdminProduct;
   onPick: () => void;
   showPromo?: boolean;
+  selected?: boolean;
 }) {
   const { t } = useTranslation();
   const lang = useUiStore((state) => state.lang);
@@ -42,7 +45,11 @@ function ProductRow({
     <button
       type="button"
       onClick={onPick}
-      className="flex w-full min-w-0 items-center gap-3 rounded-control border border-border-subtle bg-surface p-2 text-left transition-colors hover:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
+      aria-pressed={selected ? true : undefined}
+      className={cn(
+        'flex w-full min-w-0 items-center gap-3 rounded-control border bg-surface p-2 text-left transition-colors hover:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
+        selected ? 'border-lime-700 bg-lime-50' : 'border-border-subtle',
+      )}
     >
       <span className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted">
         <LumexImage
@@ -63,6 +70,9 @@ function ProductRow({
           {product.sku}
         </span>
       </span>
+      {selected && (
+        <Check className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
+      )}
       <span className="shrink-0 text-right">
         <span className="block text-small font-semibold text-ink tabular-nums">
           {formatAmd(product.price)}
@@ -85,13 +95,18 @@ export function ProductPickerField({
   id,
   label,
   value,
+  values,
+  multiple = false,
   onChange,
   hint,
 }: {
   id: string;
   label: string;
   value?: string;
-  onChange: (productId: string | undefined) => void;
+  /** Selected ids in `multiple` mode. */
+  values?: string[];
+  multiple?: boolean;
+  onChange: (productId: string | undefined, productIds?: string[]) => void;
   hint?: string;
 }) {
   const { t } = useTranslation();
@@ -110,6 +125,105 @@ export function ProductPickerField({
   const promos = (promoQuery.data?.items ?? []).filter(
     (product) => product.id !== value,
   );
+
+  const chosen = values ?? [];
+  const chosenQuery = useAdminProducts(
+    { ids: chosen, page: 1, pageSize: Math.max(chosen.length, 1), status: 'all' },
+    multiple && chosen.length > 0,
+  );
+  const chosenProducts = chosenQuery.data?.items ?? [];
+  const unresolved = chosen.length - chosenProducts.length;
+
+  const toggle = (productId: string) => {
+    onChange(
+      undefined,
+      chosen.includes(productId)
+        ? chosen.filter((entry) => entry !== productId)
+        : [...chosen, productId],
+    );
+  };
+
+  if (multiple) {
+    return (
+      <div className="min-w-0 space-y-3">
+        <Label htmlFor={`${id}-search`} className="text-small font-medium text-ink">
+          {label}
+        </Label>
+        {chosen.length > 0 && (
+          <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/40 p-3">
+            <p className="text-caption font-medium text-ink-muted">
+              {t('admin.cms.productPicker.chosen')}
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {chosenProducts.map((product) => (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(product.id)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 text-caption font-medium text-ink transition-colors hover:border-status-danger/40 hover:text-status-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
+                  >
+                    <span className="max-w-40 truncate">
+                      {getLocalized(product.name, lang)}
+                    </span>
+                    <X className="size-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {chosenQuery.isSuccess && unresolved > 0 && (
+              <p role="alert" className="text-caption text-status-danger">
+                {t('admin.cms.productPicker.unresolved', { count: unresolved })}
+              </p>
+            )}
+            {hint && <p className="text-caption text-ink-muted">{hint}</p>}
+          </div>
+        )}
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
+            aria-hidden="true"
+          />
+          <Input
+            id={`${id}-search`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('admin.cms.productPicker.search')}
+            aria-label={t('admin.cms.productPicker.search')}
+            className="pl-9"
+          />
+        </div>
+        {chosen.length === 0 && hint && (
+          <p className="text-caption text-ink-muted">{hint}</p>
+        )}
+        <div className="space-y-2">
+          <p className="text-caption font-medium text-ink-muted">
+            {search.trim()
+              ? t('admin.cms.productPicker.results')
+              : t('admin.cms.productPicker.suggestions')}
+          </p>
+          {resultsQuery.isLoading ? (
+            <p className="text-small text-ink-muted">{t('common.loading')}</p>
+          ) : results.length === 0 ? (
+            <p className="text-small text-ink-muted">
+              {t('admin.cms.productPicker.empty')}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {results.map((product) => (
+                <li key={product.id}>
+                  <ProductRow
+                    product={product}
+                    selected={chosen.includes(product.id)}
+                    onPick={() => toggle(product.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-2">

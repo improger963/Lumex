@@ -675,11 +675,36 @@ export type StoreSettings = {
   delivery?: DeliverySettings;
   /** Cost & profitability inputs entered by the owner (admin-only). */
   finance?: FinanceSettings;
+  /**
+   * Phase 05 §10: per-method availability as the server sees it, so the payment
+   * screen can report what is genuinely operational instead of guessing.
+   * `online` marks methods that need a provider, `configured` whether that
+   * provider exists and is configured. Never credential material.
+   */
+  paymentAvailability?: Partial<Record<PaymentMethod, PaymentAvailability>>;
   updatedAt: string;
   version?: number;
 };
 
+export type PaymentAvailability = {
+  /** The method is in the settings list the storefront offers. */
+  offered: boolean;
+  /** The method needs a server-side provider to be usable. */
+  online: boolean;
+  /** Its provider is registered and configured (true for offline methods). */
+  configured: boolean;
+};
+
 export type PublicStoreSettings = Omit<StoreSettings, 'finance'>;
+
+/**
+ * Phase 05 §8 — a settings save may carry only the keys one workspace tab owns.
+ * `StoreSettingsService::updateStore` merges the payload over the stored
+ * document (`array_merge($previous, $next)`), so an omitted key keeps its
+ * persisted value and one tab can never blank out another tab's data.
+ * `version` is converted into the server's `expectedVersion` by the transport.
+ */
+export type StoreSettingsPatch = Partial<Omit<StoreSettings, 'updatedAt'>>;
 
 export type WishlistEntry = {
   id: string; // `${ownerKey}:${productId}`

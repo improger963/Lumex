@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
-import { AdminPage } from '../../components/admin/AdminPage';
 import { getChatStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -70,7 +69,7 @@ type LocalPendingReply = {
 /** Orders the thread picker offers per search; the server paginates the rest. */
 const ORDER_PICKER_SIZE = 8;
 
-export function ChatsPage() {
+export function ChatsPanel() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
@@ -82,7 +81,20 @@ export function ChatsPage() {
   const unreadOnly = searchParams.get('unread') === '1';
   const [statusFilter, setStatusFilter] = useState<ChatConversationStatus | 'all'>('all');
   const [searchQ, setSearchQ] = useState('');
-  const [selectedId, setSelectedId] = useState<string>('');
+  // Phase 04 §7 — the selected conversation lives in the URL so switching
+  // workspace tabs and reloading never loses the open thread.
+  const selectedId = searchParams.get('conv') ?? '';
+  const setSelectedId = useCallback(
+    (id: string) => {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        if (id) next.set('conv', id);
+        else next.delete('conv');
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
   const [replyText, setReplyText] = useState('');
   const [notesDraft, setNotesDraft] = useState('');
   const [visitorTypingName, setVisitorTypingName] = useState<string | null>(null);
@@ -322,10 +334,7 @@ export function ChatsPage() {
   );
 
   return (
-    <AdminPage
-      title={t('comm.chatsAdmin.title')}
-      subtitle={t('comm.chatsAdmin.subtitle')}
-    >
+    <>
       <InlineProgressTrack
         active={
           (convsQuery.isFetching && !convsQuery.isLoading) ||
@@ -863,6 +872,6 @@ export function ChatsPage() {
           </DialogContent>
         </Dialog>
       )}
-    </AdminPage>
+    </>
   );
 }

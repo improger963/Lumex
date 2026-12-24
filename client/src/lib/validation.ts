@@ -396,6 +396,13 @@ export const settingsFormSchema = z.object({
     .optional(),
   defaultLowStockThreshold: z.number().int().min(0).max(100).optional(),
   vatRate: z.number().min(0).max(50).optional(),
+  /**
+   * Phase 05 §10: the tax regime lives in the `finance` block, which is what
+   * `StoreSettingsService` mirrors into the top-level `vatRate` and syncs into
+   * `TaxConfiguration`. The form therefore carries the mode alongside the rate,
+   * so the saved rate can never be silently dropped by an inactive mode.
+   */
+  taxMode: z.enum(['vat', 'turnover', 'none']).optional(),
   communication: z
     .object({
       telegram: z.object({

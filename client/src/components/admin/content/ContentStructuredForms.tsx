@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MediaPickerField } from './MediaPickerField';
 import { Button } from '../../ui/button';
 import { useCategories } from '../../../hooks/useCategories';
@@ -13,8 +13,10 @@ import { ProductPickerField } from './ProductPickerField';
 import { Label } from '../../ui/label';
 import { Textarea } from '../../ui/textarea';
 import { plainTextToRichText, richTextToPlainText } from '../../../lib/richText';
+import { cn } from '../../../lib/utils';
 import type {
   Banner,
+  BannerPlacement,
   BannersContent,
   BenefitItem,
   BenefitsContent,
@@ -216,6 +218,20 @@ export function HomeBlockFields({ block, update }: { block: HomeBlock; update: (
               <option value="manual">{t('admin.cms.rail.manual')}</option>
             </select>
           </div>
+          {/* Popular rails are planned from verified sales; only a manual rail
+              lets the operator pick products, so no selection is offered here
+              for a source the storefront computes on its own. */}
+          {block.source === 'manual' && (
+            <ProductPickerField
+              id={`rail-products-${block.id}`}
+              multiple
+              label={t('admin.cms.rail.products')}
+              value={block.productIds?.[0]}
+              values={block.productIds ?? []}
+              onChange={(_id, ids) => update({ ...block, productIds: ids })}
+              hint={t('admin.cms.rail.productsHint')}
+            />
+          )}
         </>
       );
     case 'categoryTiles':
@@ -229,7 +245,7 @@ export function HomeBlockFields({ block, update }: { block: HomeBlock; update: (
     case 'darkCta':
       return <div className="space-y-2">
         <p className="text-caption text-ink-muted">{t('admin.cms.home.contentManagedHere')}</p>
-        <Link to={`/admin/content/${block.kind === 'benefits' ? 'benefits' : 'cta'}`} className="inline-flex min-h-11 items-center text-lime-700 underline">{t(`admin.cms.kinds.${block.kind === 'benefits' ? 'benefits' : 'cta'}`)}</Link>
+        <Link to={`/admin/website?tab=home&section=${block.kind === 'benefits' ? 'benefits' : 'cta'}`} className="inline-flex min-h-11 items-center text-lime-700 underline">{t(`admin.cms.kinds.${block.kind === 'benefits' ? 'benefits' : 'cta'}`)}</Link>
       </div>;
     case 'newsletter':
     case 'callback':
@@ -270,9 +286,9 @@ function BannerStripFields({ block, update }: { block: Extract<HomeBlock, { kind
   const { banners } = useBanners('home');
   return <div className="space-y-3">
     <p className="text-caption text-ink-muted">{t('admin.cms.home.bannerHint')}</p>
-    <Link to="/admin/content/banners" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.banners')}</Link>
+    <Link to="/admin/website?tab=sliders&view=banners&placement=home" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.banners')}</Link>
     <ToggleField id={`banners-all-${block.id}`} label={t('admin.cms.home.allBanners')} checked={block.useAllBanners ?? false} onChange={(useAllBanners) => update({ ...block, useAllBanners })} />
-    {!block.useAllBanners && banners.map((banner) => <ToggleField key={banner.id} id={`banner-${block.id}-${banner.id}`} label={banner.title.hy || banner.title.ru || banner.id} checked={block.bannerIds.includes(banner.id)} onChange={(selected) => update({ ...block, bannerIds: selected ? [...block.bannerIds, banner.id] : block.bannerIds.filter((id) => id !== banner.id) })} />)}
+    {!block.useAllBanners && banners.map((banner) => <ToggleField key={banner.id} id={`banner-${block.id}-${banner.id}`} label={banner.title.hy.trim() || banner.title.ru.trim() || t('admin.cms.kinds.banners')} checked={block.bannerIds.includes(banner.id)} onChange={(selected) => update({ ...block, bannerIds: selected ? [...block.bannerIds, banner.id] : block.bannerIds.filter((id) => id !== banner.id) })} />)}
     <p className="text-caption text-ink-muted">{t('admin.cms.home.emptySelection')}</p>
   </div>;
 }
@@ -284,7 +300,7 @@ function HomeEditor({ value, onChange }: { value: HomeContent; onChange: (n: Hom
   const sections = blocks.filter((block) => block.kind !== 'hero');
   return (
     <Section title={t('admin.cms.home.blocks')} description={t('admin.cms.home.blocksHint')}>
-      <Link to="/admin/content/slider" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.hero.managedHere')}</Link>
+      <Link to="/admin/website?tab=sliders&view=hero" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.hero.managedHere')}</Link>
       {sections.map((block, index) => {
         const update = (next: HomeBlock) =>
           setBlocks(blocks.map((b) => (b.id === block.id ? next : b)));
@@ -312,32 +328,145 @@ function HomeEditor({ value, onChange }: { value: HomeContent; onChange: (n: Hom
 
 // ---------------------------------------------------------------- BANNERS
 
+/** Placements the storefront actually renders, in the order the editor groups them. */
+const PLACEMENT_ORDER: BannerPlacement[] = ['home', 'catalog', 'category', 'cart', 'checkout'];
+
 function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (n: BannersContent) => void }) {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const categories = useCategories();
   const items = value.items;
   const set = (next: Banner[]) => onChange({ items: next });
   const update = (index: number, patch: Partial<Banner>) =>
     set(items.map((b, i) => (i === index ? { ...b, ...patch } : b)));
+
+  // Phase 05 §3 — one banner list organized by placement. The active placement
+  // comes from the URL so the sliders tab can deep-link a placement.
+  const requested = searchParams.get('placement');
+  const placement = PLACEMENT_ORDER.includes(requested as BannerPlacement)
+    ? (requested as BannerPlacement)
+    : undefined;
+
+  const setPlacement = (next: BannerPlacement | undefined) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next) params.set('placement', next);
+      else params.delete('placement');
+      return params;
+    }, { replace: true });
+  };
+
+  type BannerRow = { banner: Banner; index: number };
+
+  /** One placement group, ordered the way the storefront renders it (priority desc). */
+  const groupOf = (target: BannerPlacement): BannerRow[] =>
+    items
+      .map((banner, index) => ({ banner, index }))
+      .filter(({ banner }) => banner.placement === target)
+      .sort((a, b) => (b.banner.priority ?? 0) - (a.banner.priority ?? 0) || a.index - b.index);
+
+  /**
+   * Moving a banner changes its priority, which is what the projection sorts on.
+   * Ties are made explicit so the move is always visible to the operator.
+   */
+  const reorder = (rows: BannerRow[], pos: number, dir: -1 | 1) => {
+    const target = pos + dir;
+    if (target < 0 || target >= rows.length) return;
+    const a = rows[pos].banner;
+    const b = rows[target].banner;
+    if (a.priority !== b.priority) {
+      set(items.map((item) => (item.id === a.id
+        ? { ...item, priority: b.priority }
+        : item.id === b.id
+          ? { ...item, priority: a.priority }
+          : item)));
+      return;
+    }
+    const ordered = [...rows];
+    const [moved] = ordered.splice(pos, 1);
+    ordered.splice(target, 0, moved);
+    const ranks = new Map(ordered.map((row, i) => [row.banner.id, ordered.length - i]));
+    set(items.map((item) => (ranks.has(item.id) ? { ...item, priority: ranks.get(item.id) ?? item.priority } : item)));
+  };
+
+  const groups = (placement ? [placement] : PLACEMENT_ORDER)
+    .map((target) => ({ placement: target, rows: groupOf(target) }))
+    .filter((group) => group.rows.length > 0 || group.placement === placement);
+
   return (
-    <Section
-      title={t('admin.cms.kinds.banners')}
-      actions={
-        <AddRowButton
-          label={t('admin.cms.addRow')}
-          onClick={() =>
-            set([
-              ...items,
-              { id: uid('banner'), title: L(), placement: 'home', priority: 0, enabled: true },
-            ])
-          }
-        />
-      }
-    >
-      {items.length === 0 ? (
-        <p className="text-caption text-ink-muted">{t('admin.cms.empty')}</p>
-      ) : (
-        items.map((banner, index) => {
+    <div className="min-w-0 space-y-4">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label={t('admin.cms.field.placement')}
+      >
+        <button
+          type="button"
+          onClick={() => setPlacement(undefined)}
+          aria-current={!placement ? 'true' : undefined}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 text-caption font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none',
+            !placement
+              ? 'border-lime-700 bg-lime-50 text-lime-800'
+              : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
+          )}
+        >
+          {t('admin.website.all')}
+          <span className="tabular-nums text-ink-muted">{items.length}</span>
+        </button>
+        {PLACEMENT_ORDER.map((target) => (
+          <button
+            key={target}
+            type="button"
+            onClick={() => setPlacement(target)}
+            aria-current={placement === target ? 'true' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 text-caption font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none',
+              placement === target
+                ? 'border-lime-700 bg-lime-50 text-lime-800'
+                : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
+            )}
+          >
+            {t(`admin.cms.placement.${target}`)}
+            <span className="tabular-nums text-ink-muted">
+              {items.filter((banner) => banner.placement === target).length}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <Section
+        title={placement ? t(`admin.cms.placement.${placement}`) : t('admin.cms.kinds.banners')}
+        description={placement ? t(`admin.cms.bannerHints.${placement}`) : undefined}
+        actions={
+          <AddRowButton
+            label={t('admin.cms.addRow')}
+            onClick={() =>
+              set([
+                ...items,
+                { id: uid('banner'), title: L(), placement: placement ?? 'home', priority: 0, enabled: true },
+              ])
+            }
+          />
+        }
+      >
+        {items.length === 0 ? (
+          <p className="text-caption text-ink-muted">{t('admin.cms.empty')}</p>
+        ) : (
+          groups.map((group) => (
+            <div key={group.placement} className="space-y-3">
+              {!placement && (
+                <h3 className="font-heading text-small font-bold uppercase tracking-wider text-ink-muted">
+                  {t(`admin.cms.placement.${group.placement}`)}
+                  <span className="ms-2 font-mono text-micro normal-case text-ink-subtle">
+                    {group.rows.length}
+                  </span>
+                </h3>
+              )}
+              {group.rows.length === 0 ? (
+                <p className="text-caption text-ink-muted">{t('admin.cms.empty')}</p>
+              ) : (
+                group.rows.map(({ banner, index }, pos) => {
           const copy = [
             banner.title.hy,
             banner.title.ru,
@@ -350,11 +479,11 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
           return (
           <ItemShell
             key={banner.id}
-            index={index}
-            count={items.length}
-            title={banner.title.hy || t('admin.cms.kinds.banners')}
-            onMove={(from, to) => set(moveItem(items, from, to))}
-            onRemove={(i) => set(items.filter((_, idx) => idx !== i))}
+            index={pos}
+            count={group.rows.length}
+            title={banner.title.hy.trim() || banner.title.ru.trim() || t('admin.cms.kinds.banners')}
+            onMove={(from, to) => reorder(group.rows, from, to > from ? 1 : -1)}
+            onRemove={() => set(items.filter((item) => item.id !== banner.id))}
           >
             <LocalizedField idPrefix={`bn-title-${index}`} label={t('admin.cms.field.title')} value={banner.title} onChange={(title) => update(index, { title })} />
             <LocalizedField idPrefix={`bn-text-${index}`} label={t('admin.cms.field.text')} value={banner.text ?? L()} onChange={(text) => update(index, { text })} multiline rows={2} />
@@ -415,9 +544,13 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
             <ToggleField id={`bn-en-${index}`} label={t('admin.cms.field.enabled')} checked={banner.enabled} onChange={(enabled) => update(index, { enabled })} />
           </ItemShell>
           );
-        })
-      )}
-    </Section>
+                })
+              )}
+            </div>
+          ))
+        )}
+      </Section>
+    </div>
   );
 }
 

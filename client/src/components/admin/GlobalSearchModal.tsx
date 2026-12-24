@@ -71,10 +71,10 @@ export function GlobalSearchModal({
   const quickShortcuts = [
     { label: t('admin.sidebar.products'), to: '/admin/products' },
     { label: t('admin.sidebar.orders'), to: '/admin/orders' },
-    { label: t('admin.sidebar.chats'), to: '/admin/chats' },
+    { label: t('admin.communication.tabs.chat'), to: '/admin/communication?tab=chat' },
     ...(role === 'admin'
       ? [
-          { label: t('admin.sidebar.users'), to: '/admin/users' },
+          { label: t('admin.sidebar.users'), to: '/admin/settings?tab=staff' },
           { label: t('admin.sidebar.settings'), to: '/admin/settings' },
         ]
       : []),
@@ -268,7 +268,7 @@ export function GlobalSearchModal({
                           key={u.id}
                           type="button"
                           onClick={() =>
-                            go(`/admin/users?q=${encodeURIComponent(u.email)}`)
+                            go(`/admin/settings?tab=staff&q=${encodeURIComponent(u.email)}`)
                           }
                           className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-lime-50/50 active:scale-[0.995] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100"
                         >

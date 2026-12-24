@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { ArrowLeft, MessageSquare, Phone, Save, Users } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Phone, Save, ShoppingBag, Users } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -27,13 +27,13 @@ import { useUiStore } from '../../store/uiStore';
 import type { CustomerGroup, Locale } from '../../services/types';
 import type { CustomerProfile } from '../../services/apiClient';
 import {
-  CustomerClassificationCard,
   CustomerNotesCard,
-  CustomerTagsCard,
   useFail,
 } from './crm/CustomerCrmPanels';
 
-const GROUP_KEYS: CustomerGroup[] = ['new', 'returning', 'wholesale', 'vip'];
+// Phase 04 §4 — the simple pricing-group model: Regular (no live tier),
+// Wholesale and VIP. `new`/`returning` are history-derived labels for Regular.
+const GROUP_KEYS = ['regular', 'wholesale', 'vip'] as const;
 
 /**
  * The customer record behind one directory row.
@@ -53,6 +53,7 @@ export function CustomerDetailPage() {
 function CustomerViewPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((state) => state.role);
   const query = useAdminCustomer(id);
 
   if (query.isLoading) {
@@ -78,10 +79,17 @@ function CustomerViewPage({ id }: { id: string }) {
   return (
     <AdminPage title={profile.name} subtitle={t(`crm.sourceMap.${profile.source}`)}>
       <InlineProgressTrack active={query.isFetching && !query.isLoading} />
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" nativeButton={false} render={<Link to="/admin/customers" />} size="sm">
           <ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}
         </Button>
+        {/* Phase 04 §3 — direct access to creating a manual order for this
+            contact; the manual-order workspace itself stays the single entry. */}
+        {can(role, 'orders') && (
+          <Button variant="secondary" nativeButton={false} render={<Link to="/admin/orders/new" />} size="sm">
+            <ShoppingBag className="size-4 mr-1" />{t('retail.manualOrderTitle')}
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
@@ -100,8 +108,6 @@ function CustomerViewPage({ id }: { id: string }) {
         </div>
         <div className="space-y-6">
           <SummaryCard profile={profile} lang={lang} />
-          {crmCustomerId !== null && <CustomerTagsCard customerId={crmCustomerId} />}
-          {crmCustomerId !== null && <CustomerClassificationCard customerId={crmCustomerId} lang={lang} />}
         </div>
       </div>
     </AdminPage>
@@ -185,24 +191,27 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
  * Commercial tier editor.
  *
  * `wholesale`/`vip` map onto a live per-customer pricing assignment (the row the
- * pricing engine itself resolves), while `new`/`returning` mean "no live tier" and are
- * derived from order history server-side. The browser labels; Laravel prices (§4).
+ * pricing engine itself resolves), while "Regular" means "no live tier": the
+ * history-derived `new`/`returning` labels both drop back to it. The browser
+ * labels; Laravel prices (§4).
  */
 function GroupEditor({ profile }: { profile: CustomerProfile }) {
   const { t } = useTranslation();
   const fail = useFail();
   const role = useAuthStore((state) => state.role);
   const groupMutation = useAdminAssignCustomerGroup();
-  const currentGroup = profile.group ?? '';
+  const isRegular = profile.group === 'new' || profile.group === 'returning';
   const userId = profile.userId;
   // Reading the directory needs `customers`; moving a tier needs the `customerPricing`
   // grant the server enforces on the pricing route, which managers do not hold.
   const canPrice = can(role, 'customerPricing');
 
-  const assign = (group: CustomerGroup) => {
+  const assign = (group: (typeof GROUP_KEYS)[number]) => {
     if (!userId || !canPrice || groupMutation.isPending) return;
+    // "Regular" assigns `new`, which revokes the live tier server-side.
+    const target: CustomerGroup = group === 'regular' ? 'new' : group;
     groupMutation.mutate(
-      { userId, group },
+      { userId, group: target },
       { onSuccess: () => toast.success(t('crm.groupUpdatedToast')), onError: fail },
     );
   };
@@ -214,7 +223,7 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
       </CardHeader>
       <CardContent className="space-y-3 pt-4">
         <p className="text-micro text-ink-muted">{t(canPrice ? 'crm.groupHint' : 'crm.previewOnlyHint')}</p>
-        <PresenceFade show={currentGroup === 'wholesale' || currentGroup === 'vip'}>
+        <PresenceFade show={profile.group === 'wholesale' || profile.group === 'vip'}>
           <div
             data-testid="customer-wholesale-banner"
             className="flex items-start gap-2 rounded-control border border-lime-200 bg-lime-50 px-3 py-2 text-small text-lime-800"
@@ -228,7 +237,11 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
               key={g}
               type="button"
               size="sm"
-              variant={currentGroup === g ? 'default' : 'secondary'}
+              variant={
+                (g === 'regular' && isRegular) || (!isRegular && profile.group === g)
+                  ? 'default'
+                  : 'secondary'
+              }
               disabled={!canPrice || groupMutation.isPending}
               onClick={() => assign(g)}
             >
@@ -236,6 +249,14 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
             </Button>
           ))}
         </div>
+        {/* Phase 04 §4 — the effective pricing source, as a server fact: an
+            individually assigned commercial price list outranks the tier. */}
+        <p className="text-micro text-ink-muted">
+          {t('crm.pricingSource')}:{' '}
+          {profile.priceListCode
+            ? t('crm.pricingSourceList', { code: profile.priceListCode })
+            : t(isRegular ? 'crm.groupMap.regular' : `crm.groupMap.${profile.group ?? 'new'}`)}
+        </p>
       </CardContent>
     </Card>
   );
@@ -258,7 +279,7 @@ function PromoteNotice() {
       </CardHeader>
       <CardContent className="space-y-3 pt-4">
         <p className="text-small text-ink-muted">{t('admin.users.subtitle')}</p>
-        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/users" />} size="sm">
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/settings?tab=staff" />} size="sm">
           <Users className="size-4 mr-1" />
           <span>{t('crm.createCustomer')}</span>
         </Button>
@@ -277,6 +298,15 @@ function SummaryCard({ profile, lang }: { profile: CustomerProfile; lang: Locale
         <CardTitle>{t('crm.summary')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 pt-4 text-small">
+        {/* Phase 04 §3 — account status is a directory fact; guests have none. */}
+        <SummaryRow
+          label={t('adminV83.crm.accountStatus')}
+          value={
+            profile.accountStatus
+              ? t(`adminV83.crm.accountStatusMap.${profile.accountStatus}`)
+              : '—'
+          }
+        />
         <SummaryRow label={t('crm.deliveredCount')} value={String(profile.deliveredCount)} />
         <SummaryRow label={t('crm.completedPurchaseCount')} value={String(profile.completedPurchaseCount)} />
         <SummaryRow label={t('crm.netCompletedTotal')} value={formatAmd(profile.netCompletedTotal)} />

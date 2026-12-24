@@ -4,12 +4,15 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { MediaPickerField } from './MediaPickerField';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
-import { useContentList, useHomeContent, useSiteInfo } from '../../../hooks/useContent';
+import { useContentList, useHomeContent, useSiteBrand, useSiteInfo } from '../../../hooks/useContent';
 import { useCategories } from '../../../hooks/useCategories';
 import { useBrands } from '../../../hooks/useBrands';
+import { useUiStore } from '../../../store/uiStore';
+import { getLocalized } from '../../../lib/utils';
+import { DEFAULT_TITLE_TEMPLATE, resolveBrandTitle } from '../../../lib/brand';
+import { PRODUCTION_ORIGIN } from '../../../lib/seoConfig';
 import { isSeoOverridePath, STOREFRONT_SEO_PATHS } from '../../../lib/contentRules';
 import { AddRowButton, ItemShell, LocalizedField, Section, TextField, ToggleField } from './contentFields';
-import { DEFAULT_TITLE_TEMPLATE } from '../../../lib/brand';
 import { StructuredContentForm } from './ContentStructuredForms';
 import type {
   AnnouncementContent,
@@ -99,7 +102,7 @@ function SiteInfoEditor({ value, onChange }: FormProps<'siteInfo'>) {
         <MediaPickerField id="site-logo" label={t('admin.cms.field.logo')} value={v.logoMediaId} onChange={(logoMediaId) => set({ logoMediaId: logoMediaId ?? '' })} />
         <MediaPickerField id="site-favicon" label={t('admin.cms.field.favicon')} value={v.faviconMediaId} onChange={(faviconMediaId) => set({ faviconMediaId: faviconMediaId ?? '' })} previewClassName="aspect-square" />
         <p className="text-caption text-ink-muted">{t('admin.cms.identity.ogHint')}</p>
-        <Link to="/admin/content/seo" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.seo')}</Link>
+        <Link to="/admin/website?tab=seo" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.kinds.seo')}</Link>
       </Section>
     </div>
   );
@@ -210,10 +213,51 @@ function ConsentEditor({ value, onChange }: FormProps<'consent'>) {
   );
 }
 
+/**
+ * Phase 05 §6 — what the row will look like in search results. Same resolution
+ * order as `usePageSeo`: an override title wins, otherwise the page title is
+ * rendered through the configured brand template. Nothing here reaches the
+ * document; it is a read-only mirror of the draft.
+ */
+function SeoPreviewCard({
+  brandName,
+  path,
+  title,
+  description,
+}: {
+  brandName: string;
+  path: string;
+  title: string;
+  description: string;
+}) {
+  const { t } = useTranslation();
+  const host = PRODUCTION_ORIGIN.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const resolvedTitle = resolveBrandTitle(title, brandName);
+  return (
+    <div className="min-w-0 space-y-1 rounded-control border border-border-subtle bg-surface-muted/40 p-3">
+      <p className="text-micro uppercase text-ink-muted">
+        {t('admin.website.seo.previewLabel')}
+      </p>
+      <p className="truncate font-mono text-caption text-ink-muted">
+        {host}
+        {path}
+      </p>
+      <p className="break-words text-small font-semibold text-lime-700">
+        {resolvedTitle || t('admin.website.seo.previewNoTitle')}
+      </p>
+      <p className="line-clamp-2 break-words text-caption text-ink-secondary">
+        {description.trim() || t('admin.website.seo.previewNoDescription')}
+      </p>
+    </div>
+  );
+}
+
 function SeoEditor({ value, onChange }: FormProps<'seo'>) {
   const { t } = useTranslation();
   const v = value as SeoDefaultsContent;
+  const lang = useUiStore((state) => state.lang);
   const { siteInfo } = useSiteInfo();
+  const { brandName } = useSiteBrand();
   const pages = useContentList('page');
   const categories = useCategories();
   const brands = useBrands();
@@ -242,10 +286,22 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
           </div>
         )}
         <MediaPickerField id="seo-og" label={t('admin.cms.field.ogImage')} value={v.ogImageMediaId ?? siteInfo?.ogImageMediaId} onChange={(ogImageMediaId) => set({ ogImageMediaId: ogImageMediaId ?? '' })} />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <TextField id="seo-hreflang-hy" label={t('admin.cms.field.hreflangHy')} value={v.hreflang.hy} onChange={(hy) => set({ hreflang: { ...v.hreflang, hy } })} mono />
-          <TextField id="seo-hreflang-ru" label={t('admin.cms.field.hreflangRu')} value={v.hreflang.ru} onChange={(ru) => set({ hreflang: { ...v.hreflang, ru } })} mono />
-        </div>
+        <SeoPreviewCard
+          brandName={brandName}
+          path="/"
+          title={t('pages.homeSeoTitle')}
+          description={getLocalized(v.defaultDescription, lang)}
+        />
+        <details className="rounded-control border border-border-subtle bg-surface-muted/40 p-3">
+          <summary className="cursor-pointer text-small font-semibold text-ink">
+            {t('admin.website.seo.advanced')}
+          </summary>
+          <p className="mt-2 text-caption text-ink-muted">{t('admin.website.seo.advancedHint')}</p>
+          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <TextField id="seo-hreflang-hy" label={t('admin.cms.field.hreflangHy')} value={v.hreflang.hy} onChange={(hy) => set({ hreflang: { ...v.hreflang, hy } })} mono />
+            <TextField id="seo-hreflang-ru" label={t('admin.cms.field.hreflangRu')} value={v.hreflang.ru} onChange={(ru) => set({ hreflang: { ...v.hreflang, ru } })} mono />
+          </div>
+        </details>
       </Section>
       <datalist id="seo-storefront-paths">{suggestions.map((path) => <option key={path} value={path} />)}</datalist>
       <Section
@@ -276,6 +332,12 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
               {isSeoOverridePath(o.path) && <Link to={o.path} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-lime-700 underline">{t('admin.cms.viewStore')}</Link>}
               <LocalizedField idPrefix={`seo-otitle-${index}`} label={t('admin.cms.field.title')} value={o.title ?? L()} onChange={(title) => set({ overrides: v.overrides.map((x, idx) => (idx === index ? { ...x, title } : x)) })} />
               <LocalizedField idPrefix={`seo-odesc-${index}`} label={t('admin.cms.field.description')} value={o.description ?? L()} onChange={(description) => set({ overrides: v.overrides.map((x, idx) => (idx === index ? { ...x, description } : x)) })} multiline rows={2} />
+              <SeoPreviewCard
+                brandName={brandName}
+                path={o.path}
+                title={getLocalized(o.title ?? L(), lang)}
+                description={getLocalized(o.description ?? L(), lang)}
+              />
             </ItemShell>
           ))
         )}

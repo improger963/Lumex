@@ -1,4 +1,4 @@
-import type { LocalizedString, MediaAsset } from '../types';
+import type { LocalizedString } from '../types';
 import { ApiError } from '../types';
 import * as http from './media';
 
@@ -34,15 +34,21 @@ export type MediaUploadRequest = {
 
 /** A feature the demo cannot represent honestly. */
 
+/**
+ * What the library screen gets back: the storefront `MediaAsset` plus the
+ * admin-only projection (folder, visibility, bytes, version, optimized preview).
+ */
+export type MediaProjection = http.BackendMediaAsset;
+
 export const mediaTransport = {
 
-  /** Newest first. The screen filters by search/folder client-side. */
-  listMediaAssets(params: http.MediaListParams = {}): Promise<MediaAsset[]> {
+  /** Newest first. `q`, `folder` and `visibility` are applied by the server. */
+  listMediaAssets(params: http.MediaListParams = {}): Promise<MediaProjection[]> {
     return http.listMediaAssets(params);
   },
 
   /** Stores a new image and returns the optimized projection. */
-  upload(request: MediaUploadRequest): Promise<MediaAsset> {
+  upload(request: MediaUploadRequest): Promise<MediaProjection> {
     if (!request.file) {
       return Promise.reject(
         new ApiError(400, 'MEDIA_FILE_REQUIRED', 'The image file is required to upload'),
@@ -61,12 +67,12 @@ export const mediaTransport = {
    * Swaps the bytes behind an existing asset so every content record referencing
    * it keeps rendering.
    */
-  replace(id: string, file: File): Promise<MediaAsset> {
+  replace(id: string, file: File): Promise<MediaProjection> {
     return http.replaceMediaAsset(id, file);
   },
 
   /** Alt text, and optionally the folder the asset is organized under. */
-  updateAlt(id: string, alt: LocalizedString, folder?: string): Promise<MediaAsset> {
+  updateAlt(id: string, alt: LocalizedString, folder?: string): Promise<MediaProjection> {
     return http.updateMediaAssetAlt(id, alt, folder);
   },
 

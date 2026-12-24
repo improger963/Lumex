@@ -6,7 +6,7 @@
 // every method now delegates to its HTTP transport, which accepts the same
 // shapes.
 
-import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, GetProductsParams, Locale, NotificationTemplateKey, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
+import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, GetProductsParams, Locale, NotificationTemplateKey, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, ProductVariantPayload, PromoRulePayload, StoreSettingsPatch, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
 
 export type AdminAdjustOrderPromiseArgs = [
   id: string,
@@ -329,10 +329,11 @@ export type AdminUpdatePromoRuleArgs = [
 ];
 
 export type AdminUpdateSettingsArgs = [
-  // `updatedAt` is server-owned document metadata and is never sent on save;
-  // `version` (when present) is converted into the optimistic-concurrency
-  // `expectedVersion` the server enforces.
-  payload: Omit<StoreSettings, 'updatedAt'> & { expectedVersion?: number },
+  // Phase 05 §8: a settings save carries only the keys the editing tab owns —
+  // the server merges them into the stored document. `updatedAt` is server-owned
+  // metadata and is never sent; `version` (when present) is converted into the
+  // optimistic-concurrency `expectedVersion` the server enforces.
+  payload: StoreSettingsPatch & { version?: number; expectedVersion?: number },
 ];
 
 export type AdminUpdateUserNoteArgs = [

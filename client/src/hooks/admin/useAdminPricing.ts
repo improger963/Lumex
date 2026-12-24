@@ -13,6 +13,7 @@ import type {
   BackendCoupon,
   BackendPromotion,
   CouponPayload,
+  DailyOfferPayload,
   Paginated,
   PromotionAction,
   PromotionPayload,
@@ -193,6 +194,36 @@ export function usePromotionTransition() {
 export function useDeletePromotion() {
   return usePricingMutation<{ id: string }, { deleted: boolean }>(({ id }) =>
     api.pricingApi.deletePromotion(id),
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Daily offers — flagged unified promotions (§20); same engines, same busts
+// -----------------------------------------------------------------------------
+
+export function useSaveDailyOffer() {
+  return usePricingMutation<
+    { id?: string; payload: DailyOfferPayload },
+    { dailyOffer: BackendPromotion; created: boolean }
+  >(({ id, payload }) =>
+    id
+      ? api.pricingApi.updateDailyOffer(id, payload)
+      : api.pricingApi.createDailyOffer(payload),
+  );
+}
+
+export function useDailyOfferTransition() {
+  return usePricingMutation<
+    { id: string; action: PromotionAction; expectedVersion?: number },
+    { dailyOffer: BackendPromotion }
+  >(({ id, action, expectedVersion }) =>
+    api.pricingApi.transitionDailyOffer(id, action, expectedVersion),
+  );
+}
+
+export function useDeleteDailyOffer() {
+  return usePricingMutation<{ id: string }, { deleted: boolean }>(({ id }) =>
+    api.pricingApi.deleteDailyOffer(id),
   );
 }
 

@@ -3,19 +3,18 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Download, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPage } from '../../components/admin/AdminPage';
-import { DataTable } from '../../components/admin/DataTable';
-import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
-import { TablePagination } from '../../components/admin/TablePagination';
-import { ErrorState } from '../../components/common/ErrorState';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
-import { useAdminAuditLogs } from '../../features/admin';
-import { downloadCsvFile } from '../../lib/csv';
-import { formatDateTime } from '../../lib/utils';
-import { api } from '../../services/apiClient';
-import type { AuditLogEntry, Locale } from '../../services/types';
-import { useUiStore } from '../../store/uiStore';
+import { DataTable } from '../../../components/admin/DataTable';
+import { EmptyStateAdmin } from '../../../components/admin/EmptyStateAdmin';
+import { TablePagination } from '../../../components/admin/TablePagination';
+import { ErrorState } from '../../../components/common/ErrorState';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { useAdminAuditLogs } from '../../../features/admin';
+import { downloadCsvFile } from '../../../lib/csv';
+import { formatDateTime } from '../../../lib/utils';
+import { api } from '../../../services/apiClient';
+import type { AuditLogEntry, Locale } from '../../../services/types';
+import { useUiStore } from '../../../store/uiStore';
 
 const ENTITY_TYPES = [
   'product',
@@ -32,7 +31,12 @@ const ENTITY_TYPES = [
   'system',
 ] as const;
 
-export function AuditLogPage() {
+/**
+ * Phase 05 §8 — the activity-history tab: the retired `/admin/audit` screen
+ * moved verbatim. It reads its own audit endpoint and exports CSV, so it never
+ * writes the settings document (SETTINGS_TAB_FIELDS.history is empty).
+ */
+export function HistoryPanel() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const [entityType, setEntityType] = useState('');
@@ -160,54 +164,52 @@ export function AuditLogPage() {
   }
 
   return (
-    <AdminPage
-      title={t('adminExtra.auditTitle')}
-      actions={
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
-          <div className="relative min-w-0 flex-1 basis-64">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
-              aria-hidden="true"
-            />
-            <Input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t('adminExtra.auditSearch')}
-              aria-label={t('adminExtra.auditSearchLabel')}
-              type="search"
-              className="h-11 pl-9 text-base sm:h-10 sm:text-small"
-            />
-          </div>
-          <select
-            value={entityType}
-            onChange={(e) => {
-              setEntityType(e.target.value);
-              setPage(1);
-            }}
-            aria-label={t('adminExtra.auditEntityFilter')}
-            className="h-11 min-w-0 max-w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
-          >
-            <option value="">{t('adminExtra.auditFilterAll')}</option>
-            {ENTITY_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-11 shrink-0 sm:h-10"
-            onClick={() => void handleExport()}
-            loading={exporting}
-          >
-            {!exporting && <Download className="size-4" aria-hidden="true" />}
-            <span>{t('adminExtra.auditExport')}</span>
-          </Button>
+    // The workspace tab names this area, so the retired page heading is gone;
+    // the filter toolbar keeps its place above the table.
+    <section aria-label={t('adminExtra.auditTitle')} className="min-w-0 space-y-4">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-1 basis-64">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
+            aria-hidden="true"
+          />
+          <Input
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={t('adminExtra.auditSearch')}
+            aria-label={t('adminExtra.auditSearchLabel')}
+            type="search"
+            className="h-11 pl-9 text-base sm:h-10 sm:text-small"
+          />
         </div>
-      }
-    >
+        <select
+          value={entityType}
+          onChange={(e) => {
+            setEntityType(e.target.value);
+            setPage(1);
+          }}
+          aria-label={t('adminExtra.auditEntityFilter')}
+          className="h-11 min-w-0 max-w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+        >
+          <option value="">{t('adminExtra.auditFilterAll')}</option>
+          {ENTITY_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="h-11 shrink-0 sm:h-10"
+          onClick={() => void handleExport()}
+          loading={exporting}
+        >
+          {!exporting && <Download className="size-4" aria-hidden="true" />}
+          <span>{t('adminExtra.auditExport')}</span>
+        </Button>
+      </div>
 
       <DataTable
         data={logsQuery.data?.items ?? []}
@@ -232,6 +234,6 @@ export function AuditLogPage() {
           }}
         />
       )}
-    </AdminPage>
+    </section>
   );
 }

@@ -19,6 +19,11 @@ final class Permission
     // Cockpit
     public const DASHBOARD = 'dashboard';
 
+    // Phase 04 §1 — confidential acquisition-cost / gross-profit / margin
+    // visibility in the sales report. Admin-only by design: it is absent from
+    // managerDefaults(), so ordinary order permissions never leak it.
+    public const REPORTS_PROFIT = 'reports.profit';
+
     // Orders / fulfilment
     public const ORDERS = 'orders';
 
@@ -183,6 +188,7 @@ final class Permission
     {
         return [
             ...self::managerDefaults(),
+            self::REPORTS_PROFIT,
             self::PRICE_LISTS,
             self::CUSTOMER_PRICING,
             self::TAX_CONFIG,
@@ -215,6 +221,8 @@ final class Permission
     {
         return [
             'cockpit' => [self::DASHBOARD],
+            // Phase 04 §1 — the sales report's confidential profit block.
+            'reports' => [self::REPORTS_PROFIT],
             // Phase 03 — payments live with orders; the accounting domain is retired.
             'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS, self::PAYMENTS],
             'inventory' => [self::INVENTORY, self::RETURNS, self::RETURNS_REFUND],

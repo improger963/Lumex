@@ -43,9 +43,9 @@ const ADMIN_ROUTES = [
   '/admin/orders',
   '/admin/products',
   '/admin/settings',
-  '/admin/content',
-  '/admin/content/home',
-  '/admin/content/media',
+  '/admin/website',
+  '/admin/website?tab=home',
+  '/admin/website?tab=media',
 ];
 
 async function auditCurrentPage(page, route, vp, lang, checkTouchTargets) {

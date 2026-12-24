@@ -21,7 +21,6 @@ import {
 import { toast } from 'sonner';
 import { apiErrorReference } from '../../services/http/client';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
-import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -106,7 +105,7 @@ function actionToastKey(action: PromotionAction): string {
   }
 }
 
-export function PromotionsPage() {
+export function PromotionsPanel() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -630,19 +629,16 @@ export function PromotionsPage() {
   const isError = serverPromotionsQuery.isError;
 
   return (
-    <AdminPage
-      title={t('admin.promotions.title')}
-      subtitle={t('admin.promotions.subtitle')}
-      actions={
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-lime-700/30 bg-lime-50 px-3 py-2 text-caption text-lime-800">
+        <span className="flex min-w-0 items-center gap-2">
+          <Zap className="size-4 shrink-0" aria-hidden="true" />
+          <span>{t('admin.promotions.authoritativeNote')}</span>
+        </span>
         <Button size="sm" onClick={() => setParam('new', '1')}>
           <Plus className="size-4" aria-hidden="true" />
           <span>{t('admin.promotions.create')}</span>
         </Button>
-      }
-    >
-      <div className="flex items-center gap-2 rounded-control border border-lime-700/30 bg-lime-50 px-3 py-2 text-caption text-lime-800">
-        <Zap className="size-4 shrink-0" aria-hidden="true" />
-        <span>{t('admin.promotions.authoritativeNote')}</span>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -780,7 +776,7 @@ export function PromotionsPage() {
                 {t('admin.promotions.couponsDescription')}
               </p>
               <Link
-                to="/admin/coupons"
+                to="/admin/marketing?view=coupons"
                 className="inline-flex min-h-11 items-center text-small font-semibold text-lime-700 hover:underline"
               >
                 {t('admin.promotions.couponsCta')}
@@ -843,6 +839,6 @@ export function PromotionsPage() {
         loading={serverDeleteMutation.isPending}
         onConfirm={() => void confirmDelete()}
       />
-    </AdminPage>
+    </>
   );
 }

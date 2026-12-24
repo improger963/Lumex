@@ -94,10 +94,16 @@ export function SalesReportPage() {
   }
 
   const data = report.data;
+  // Phase 04 §1 — the confidential cost/margin blocks exist only when the
+  // server reports `profitVisible` (admin-only `reports.profit` grant); they
+  // are structurally absent otherwise and never rendered as zeros.
+  const cost = data?.cost;
+  const margin = data?.margin;
+  const confidential = data?.profitVisible === true && cost !== undefined && margin !== undefined;
   // Gross product profit needs a fully-costed window; the server returns a
   // null margin percentage when it cannot be established honestly.
-  const profitKnown = data !== undefined && data.margin.grossMarginPercent !== null;
-  const unknownCount = data?.cost.unknownCostLineCount ?? 0;
+  const profitKnown = confidential && margin !== undefined && margin.grossMarginPercent !== null;
+  const unknownCount = cost?.unknownCostLineCount ?? 0;
 
   return (
     <AdminPage title={t('admin.sales.title')} subtitle={t('admin.sales.subtitle')}>
@@ -180,32 +186,40 @@ export function SalesReportPage() {
             emphasis
             hint={t('admin.sales.netCollectedHint')}
           />
-          <Metric
-            label={t('admin.sales.cogsTitle')}
-            value={formatMinor(data.cost.cogsMinor)}
-            hint={
-              unknownCount > 0
-                ? t('admin.sales.unknownLines', { count: unknownCount })
-                : t('admin.sales.cogsHint')
-            }
-          />
-          <Metric
-            label={t('admin.sales.grossProfitTitle')}
-            value={profitKnown ? formatMinor(data.margin.grossProductProfitMinor) : '—'}
-            hint={
-              profitKnown
-                ? t('admin.sales.marginPercent', { margin: data.margin.grossMarginPercent ?? 0 })
-                : unknownCount > 0
-                  ? t('admin.sales.unknownProfit', { count: unknownCount })
-                  : t('admin.sales.noCostBasis')
-            }
-          />
+          {confidential && cost !== undefined && (
+            <Metric
+              label={t('admin.sales.cogsTitle')}
+              value={formatMinor(cost.cogsMinor)}
+              hint={
+                unknownCount > 0
+                  ? t('admin.sales.unknownLines', { count: unknownCount })
+                  : t('admin.sales.cogsHint')
+              }
+            />
+          )}
+          {confidential && margin !== undefined && (
+            <Metric
+              label={t('admin.sales.grossProfitTitle')}
+              value={profitKnown ? formatMinor(margin.grossProductProfitMinor) : '—'}
+              hint={
+                profitKnown
+                  ? t('admin.sales.marginPercent', { margin: margin.grossMarginPercent ?? 0 })
+                  : unknownCount > 0
+                    ? t('admin.sales.unknownProfit', { count: unknownCount })
+                    : t('admin.sales.noCostBasis')
+              }
+            />
+          )}
         </div>
       )}
 
-      {data && data.cost.unknownCostSalesMinor > 0 && (
+      {data && !data.profitVisible && (
+        <p className="text-caption text-ink-muted">{t('admin.sales.profitRestricted')}</p>
+      )}
+
+      {confidential && cost !== undefined && cost.unknownCostSalesMinor > 0 && (
         <p className="text-caption text-ink-muted">
-          {t('admin.sales.unknownSales', { value: formatMinor(data.cost.unknownCostSalesMinor) })}
+          {t('admin.sales.unknownSales', { value: formatMinor(cost.unknownCostSalesMinor) })}
         </p>
       )}
 
@@ -246,7 +260,7 @@ export function SalesReportPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface-soft shadow-none">
         <CardContent className="space-y-1 p-4 text-caption text-ink-muted">
-          <p>{t('admin.sales.marginBasis')}</p>
+          {confidential && <p>{t('admin.sales.marginBasis')}</p>}
           <p>{t('admin.sales.disclaimer')}</p>
         </CardContent>
       </Card>

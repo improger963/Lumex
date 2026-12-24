@@ -28,11 +28,8 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerAddress;
-use App\Models\CustomerFollowup;
 use App\Models\CustomerNote;
 use App\Models\CustomerPricingAssignment;
-use App\Models\CustomerProfile;
-use App\Models\CustomerTag;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
 use App\Models\Order;
@@ -308,11 +305,10 @@ class AppServiceProvider extends ServiceProvider
         // retired with the double-entry console; their historical rows remain as
         // read-only archive data with no active policy surface.
 
-        // V8.3 — CRM surfaces (deny-by-default).
+        // Phase 04 §2 — customer notes only; the tag/follow-up/classification
+        // policy surfaces retired with the advanced CRM (their rows remain as
+        // read-only archive data).
         Gate::policy(CustomerNote::class, CustomerCrmPolicy::class);
-        Gate::policy(CustomerTag::class, CustomerCrmPolicy::class);
-        Gate::policy(CustomerFollowup::class, CustomerCrmPolicy::class);
-        Gate::policy(CustomerProfile::class, CustomerCrmPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

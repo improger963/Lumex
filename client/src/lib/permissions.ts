@@ -21,6 +21,9 @@ import type { UserRole } from '../services/types';
 export type Capability =
   // Operations cockpit
   | 'dashboard'
+  // Phase 04 §1 — confidential cost/profit/margin blocks in the sales report
+  // (admin-only; mirrors server Permission::REPORTS_PROFIT).
+  | 'reports.profit'
   | 'orders'
   | 'orders.fulfill'
   | 'orders.documents'
@@ -115,6 +118,7 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
 /** Every capability — admin implicitly holds all of them. */
 export const ALL_CAPABILITIES: readonly Capability[] = [
   ...MANAGER_CAPABILITIES,
+  'reports.profit',
   'priceLists',
   'customerPricing',
   'taxConfig',
@@ -213,27 +217,15 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   outbox: 'outbox',
   inbox: 'inbox',
   customers: 'customers',
-  // V8.3.2 §3 — the CRM queue (follow-ups) shares the customers grant server-side.
+  // Phase 04 §2 — only the customer notes endpoints remain under /admin/crm,
+  // and they still share the customers grant server-side.
   crm: 'customers',
-  users: 'users',
   settings: 'settings',
-  audit: 'audit',
   backup: 'backup',
   // Phase 03 — the single sales report rides the `orders` grant.
   'reports/sales': 'orders',
-  content: null, // hub — any staff member sees the entries they can manage
-  'content/site-info': 'content.siteInfo',
-  'content/navigation': 'content.navigation',
-  'content/home': 'content.homeBuilder',
-  'content/banners': 'content.banners',
-  'content/slider': 'content.merchandising',
-  'content/daily-offer': 'content.merchandising',
-  'content/announcement': 'content.announcement',
-  'content/benefits': 'content.benefits',
-  'content/cta': 'content.cta',
-  'content/faq': 'content.faq',
-  'content/pages': 'content.pages',
-  'content/legal': 'content.legal',
-  'content/seo': 'content.seo',
-  'content/media': 'content.media',
+  // Phase 05 §1/§8 — the CMS screens, the users console and the audit log are
+  // tabs of a workspace now: the route only needs a staff session and each tab
+  // gates on its own capability (WEBSITE_TAB_CAPABILITIES, SETTINGS_TAB_CAPABILITIES).
+  website: null,
 };

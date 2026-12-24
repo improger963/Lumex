@@ -156,11 +156,11 @@ export function DashboardPage() {
   const quickActionCards = [
     { to: '/admin/products/new', icon: Plus, title: t('admin.dashboard.quickActions.addProduct') },
     { to: '/admin/products?stock=low', icon: Package, title: t('adminV7.updateInventory') },
-    { to: '/admin/promotions?new=1', icon: Percent, title: t('adminV7.createDiscount') },
-    { to: '/admin/content/slider', icon: Sparkles, title: t('adminV7.changeBanner') },
-    { to: '/admin/content/daily-offer', icon: Ticket, title: t('adminV7.changeDailyOffer') },
+    { to: '/admin/marketing?view=promotions&new=1', icon: Percent, title: t('adminV7.createDiscount') },
+    { to: '/admin/website?tab=sliders&view=hero', icon: Sparkles, title: t('adminV7.changeBanner') },
+    { to: '/admin/marketing?view=daily-offer', icon: Ticket, title: t('adminV7.changeDailyOffer') },
     { to: '/admin/products?import=1', icon: Plus, title: t('adminV7.importProducts') },
-    { to: '/admin/coupons?new=1', icon: Ticket, title: t('admin.dashboard.quickActions.createCoupon') },
+    { to: '/admin/marketing?view=coupons&new=1', icon: Ticket, title: t('admin.dashboard.quickActions.createCoupon') },
   ];
   const taskLinks = actionCenter.items.slice(0, 6);
 
@@ -331,7 +331,7 @@ export function DashboardPage() {
 
           {totalOutboxQueued > 0 && (
             <Link
-              to="/admin/outbox"
+              to="/admin/communication?tab=history"
               className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-lime-700 sm:min-h-9"
             >
               <Clock className="size-4 shrink-0 text-lime-700" />
@@ -748,7 +748,7 @@ export function DashboardPage() {
               {t('adminExtra.auditFeedTitle')}
             </CardTitle>
             <Link
-              to="/admin/audit"
+              to="/admin/settings?tab=history"
               className="text-caption font-semibold text-lime-700 transition-colors hover:underline"
             >
               {t('common.viewAll')}

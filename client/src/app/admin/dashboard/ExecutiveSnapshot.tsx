@@ -65,8 +65,15 @@ export function ExecutiveSnapshot() {
 
   const data = report.data;
   const topSeller = data?.bestSellers[0];
+  // Phase 04 §1 — acquisition costs and gross profit are confidential: the
+  // server omits the cost/margin blocks for staff without the admin-only
+  // `reports.profit` grant, so the tile is not rendered for them at all.
+  const cost = data?.cost;
+  const margin = data?.margin;
+  const confidential = data?.profitVisible === true && cost !== undefined && margin !== undefined;
   /** Unknown acquisition costs are never zeroed (§8), so profit stays unshown. */
-  const unknownCost = (data?.cost.unknownCostLineCount ?? 0) > 0;
+  const unknownCost = (cost?.unknownCostLineCount ?? 0) > 0;
+  const profitKnown = confidential && margin !== undefined && margin.grossMarginPercent !== null;
 
   return (
     <section aria-label={t('adminV83.dashboard.title')} className="space-y-3">
@@ -105,32 +112,33 @@ export function ExecutiveSnapshot() {
               refunds: formatMinor(data?.collected.refundsMinor ?? 0),
             })}
           />
-          <Tile
-            label={t('adminV83.dashboard.grossProfit')}
-            value={
-              data && !unknownCost && data.margin.grossMarginPercent !== null
-                ? formatMinor(data.margin.grossProductProfitMinor)
-                : '—'
-            }
-            negative={
-              !unknownCost &&
-              data !== undefined &&
-              data.margin.grossMarginPercent !== null &&
-              data.margin.grossProductProfitMinor < 0
-            }
-            hint={
-              unknownCost
-                ? t('adminV83.dashboard.grossProfitUnknownHint', {
-                    count: data?.cost.unknownCostLineCount ?? 0,
-                  })
-                : t('adminV83.dashboard.grossProfitHint', {
-                    margin:
-                      data?.margin.grossMarginPercent != null
-                        ? `${data.margin.grossMarginPercent}%`
-                        : '—',
-                  })
-            }
-          />
+          {confidential && (
+            <Tile
+              label={t('adminV83.dashboard.grossProfit')}
+              value={
+                profitKnown && margin !== undefined
+                  ? formatMinor(margin.grossProductProfitMinor)
+                  : '—'
+              }
+              negative={
+                profitKnown &&
+                margin !== undefined &&
+                margin.grossProductProfitMinor < 0
+              }
+              hint={
+                unknownCost
+                  ? t('adminV83.dashboard.grossProfitUnknownHint', {
+                      count: cost?.unknownCostLineCount ?? 0,
+                    })
+                  : t('adminV83.dashboard.grossProfitHint', {
+                      margin:
+                        margin?.grossMarginPercent != null
+                          ? `${margin.grossMarginPercent}%`
+                          : '—',
+                    })
+              }
+            />
+          )}
           <Tile
             icon={Package}
             label={t('adminV83.dashboard.bestSeller')}
@@ -155,11 +163,13 @@ export function ExecutiveSnapshot() {
           {t('adminV83.dashboard.openSalesReport')}
           <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
+        {/* Phase 04 §2 — the follow-ups console retired with the advanced CRM;
+            the link goes to the customer directory instead. */}
         <Link
-          to="/admin/crm/followups"
+          to="/admin/customers"
           className="inline-flex items-center gap-1 text-small font-semibold text-lime-700 underline-offset-2 hover:underline"
         >
-          {t('adminV83.dashboard.openFollowups')}
+          {t('adminV83.dashboard.openCustomers')}
           <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
       </div>

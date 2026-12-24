@@ -77,22 +77,11 @@ export { useActionCenter } from '../../hooks/admin/useActionCenter';
 // retired with their server surfaces; the one sales report lives with orders.
 export { useSalesReport, type SalesReportRange } from '../../hooks/admin/useSalesReport';
 export {
-  useAssignedCustomerTags,
   useCreateCustomerNote,
-  useCreateCustomerTag,
-  useCreateFollowup,
   useCrmCustomerLookup,
   useDeleteCustomerNote,
-  useDeleteFollowup,
-  useDetachCustomerTag,
-  useAssignCustomerTag,
   useCustomerNotes,
-  useCustomerProfile,
-  useCustomerTagChart,
-  useFollowups,
   useTogglePinCustomerNote,
-  useUpdateCustomerProfile,
-  useUpdateFollowup,
 } from '../../hooks/admin/useCustomerCrm';
 // V8.3.4 §01 — the Backend V7 money consoles (payments, refunds, RMAs).
 export {

@@ -4,26 +4,25 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Ban, CheckCircle2, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPage } from '../../components/admin/AdminPage';
-import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
-import { DataTable } from '../../components/admin/DataTable';
-import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
-import { StatusPill } from '../../components/admin/StatusPill';
-import { TablePagination } from '../../components/admin/TablePagination';
-import { ErrorState } from '../../components/common/ErrorState';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
+import { ConfirmDialog } from '../../../components/admin/ConfirmDialog';
+import { DataTable } from '../../../components/admin/DataTable';
+import { EmptyStateAdmin } from '../../../components/admin/EmptyStateAdmin';
+import { StatusPill } from '../../../components/admin/StatusPill';
+import { TablePagination } from '../../../components/admin/TablePagination';
+import { ErrorState } from '../../../components/common/ErrorState';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
 import {
   useAdminToggleUserBlock,
   useAdminUpdateUserRole,
   useAdminUserOrderCounts,
   useAdminUserOrderStats,
   useAdminUsers,
-} from '../../features/admin';
-import { formatAmd, formatPhone, formatShortDate } from '../../lib/utils';
-import { ApiError, type Locale, type User, type UserRole } from '../../services/types';
-import { useAuthStore } from '../../store/authStore';
-import { useUiStore } from '../../store/uiStore';
+} from '../../../features/admin';
+import { formatAmd, formatPhone, formatShortDate } from '../../../lib/utils';
+import { ApiError, type Locale, type User, type UserRole } from '../../../services/types';
+import { useAuthStore } from '../../../store/authStore';
+import { useUiStore } from '../../../store/uiStore';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -31,7 +30,13 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-export function UsersPage() {
+/**
+ * Phase 05 §8 — the staff and permissions tab. This is the retired
+ * `/admin/users` screen moved verbatim: the user list, role changes, blocking
+ * and session revocation all keep their own endpoints and permissions, so this
+ * tab never writes the settings document (SETTINGS_TAB_FIELDS.staff is empty).
+ */
+export function StaffPanel() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -90,7 +95,14 @@ export function UsersPage() {
 
   const resetFilters = () => {
     setSearchInput('');
-    setSearchParams(new URLSearchParams());
+    // The workspace keeps the active tab in the same URL, so clearing filters
+    // must drop only the filter params.
+    setSearchParams((prev) => {
+      const next = new URLSearchParams();
+      const tab = prev.get('tab');
+      if (tab) next.set('tab', tab);
+      return next;
+    });
   };
 
   const usersQuery = useAdminUsers({
@@ -310,10 +322,9 @@ export function UsersPage() {
   }
 
   return (
-    <AdminPage
-      title={t('admin.users.title')}
-      subtitle={t('admin.users.subtitle')}
-    >
+    // The workspace tab already names this area, so the old page heading is
+    // dropped; the region label keeps it reachable for assistive tech.
+    <section aria-label={t('admin.users.title')} className="min-w-0 space-y-4">
       <div className="grid min-w-0 grid-cols-1 gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 xl:grid-cols-4">
         <div className="relative min-w-0 sm:col-span-2">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
@@ -444,6 +455,6 @@ export function UsersPage() {
         loading={toggleBlockMutation.isPending}
         onConfirm={() => void handleConfirmBlock()}
       />
-    </AdminPage>
+    </section>
   );
 }

@@ -472,7 +472,7 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     queryClient.clear();
   });
 
-  it('10. role permission UI boundaries: hides admin-only links from manager and redirects /admin/users to /403', async () => {
+  it('10. role permission UI boundaries: hides admin-only links from manager and redirects /admin/settings to /403', async () => {
     useAuthStore.setState({
       user: {
         id: 'mgr-1',
@@ -491,10 +491,10 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     const { unmount, queryClient } = renderWithProviders(
       <Routes>
         <Route
-          path="/admin/users"
+          path="/admin/settings"
           element={
             <RequireCapability>
-              <div>Secret Users View</div>
+              <div>Secret Settings View</div>
             </RequireCapability>
           }
         />
@@ -513,28 +513,30 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
 
     unmount();
 
-    const financeMount = renderWithProviders(
+    // Phase 05 §8: /admin/users and /admin/audit are settings tabs now, so the
+    // workspace route is the one that has to deny a manager.
+    const settingsMount = renderWithProviders(
       <Routes>
         <Route
-          path="/admin/users"
+          path="/admin/settings"
           element={
             <RequireCapability>
-              <div>Secret Users View</div>
+              <div>Secret Settings View</div>
             </RequireCapability>
           }
         />
         <Route path="/403" element={<div data-testid="forbidden-page">403 Forbidden</div>} />
       </Routes>,
-      { initialEntries: ['/admin/users'] },
+      { initialEntries: ['/admin/settings?tab=staff'] },
     );
 
     await waitFor(() => {
       expect(screen.getByTestId('forbidden-page')).toBeTruthy();
-      expect(screen.queryByText('Secret Users View')).toBeNull();
+      expect(screen.queryByText('Secret Settings View')).toBeNull();
     });
 
-    financeMount.unmount();
-    financeMount.queryClient.clear();
+    settingsMount.unmount();
+    settingsMount.queryClient.clear();
     queryClient.clear();
   });
 });

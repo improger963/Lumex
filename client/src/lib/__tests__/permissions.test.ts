@@ -113,10 +113,14 @@ describe('permissions · combinators', () => {
 
 describe('permissions · route map', () => {
   it('gates admin-only routes to admin-only capabilities', () => {
-    expect(ROUTE_CAPABILITY_MAP['users']).toBe('users');
     expect(ROUTE_CAPABILITY_MAP['settings']).toBe('settings');
-    expect(ROUTE_CAPABILITY_MAP['content/site-info']).toBe('content.siteInfo');
-    expect(ROUTE_CAPABILITY_MAP['content/media']).toBe('content.media');
+    // Phase 05 §1 — the Website Management workspace gates per tab, not per route.
+    expect(ROUTE_CAPABILITY_MAP['website']).toBeNull();
+    expect(ROUTE_CAPABILITY_MAP['content']).toBeUndefined();
+    // Phase 05 §8 — the users console and the audit log retired as routes: they
+    // are tabs of the settings workspace, gated on their own capabilities there.
+    expect(ROUTE_CAPABILITY_MAP['users']).toBeUndefined();
+    expect(ROUTE_CAPABILITY_MAP['audit']).toBeUndefined();
   });
 
   it('every mapped capability is a real capability', () => {

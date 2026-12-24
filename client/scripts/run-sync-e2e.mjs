@@ -361,13 +361,20 @@ async function setProductActive(admin, sku, active) {
 }
 
 async function saveSettings(admin) {
-  await admin.locator('form button[type="submit"]').first().click();
+  await admin.locator('[data-testid="sticky-save-submit"]').first().click();
   await waitForToast(admin);
 }
 
-async function openSettings(admin) {
-  await goto(admin, '/admin/settings');
-  await admin.locator('#store-phone').waitFor({ state: 'visible', timeout: 15000 });
+/**
+ * Phase 05 §8 — the settings workspace mounts one tab at a time, so a caller has
+ * to select the tab that owns the control it is checking.
+ */
+async function openSettings(admin, tab = 'store') {
+  await goto(admin, tab === 'store' ? '/admin/settings' : `/admin/settings?tab=${tab}`);
+  await admin
+    .locator('section[id^="settings-"]')
+    .first()
+    .waitFor({ state: 'visible', timeout: 15000 });
 }
 
 async function saveContentDraft(admin, locale) {
@@ -653,13 +660,28 @@ async function runLocale(browser, locale) {
         await addCurrentProductToCart(storefront);
         await goto(storefront, '/cart');
         await waitForBodyText(storefront, '֏', 8000);
-        await openSettings(admin);
-        await admin.fill('#settings-free-shipping', '1');
+        await openSettings(admin, 'delivery');
+        // Phase 05 §9 — the free-delivery threshold is authored per region.
+        const thresholdFields = await admin.locator('[name$=".freeAbove"]').all();
+        assert(
+          thresholdFields.length > 0,
+          'Delivery tab exposed no region rows to set a free-shipping threshold on',
+        );
+        const previousThresholds = [];
+        for (const field of thresholdFields) previousThresholds.push(await field.inputValue());
+        for (const field of thresholdFields) await field.fill('1');
         await saveSettings(admin);
         await waitForBodyText(storefront, UI[locale].freeShippingUnlocked);
         await assertPersistsAfterReload(storefront, () =>
           waitForBodyText(storefront, UI[locale].freeShippingUnlocked, 8000),
         );
+        // Leave the owner's thresholds exactly as they were found.
+        await openSettings(admin, 'delivery');
+        const restoredFields = await admin.locator('[name$=".freeAbove"]').all();
+        for (let i = 0; i < restoredFields.length; i += 1) {
+          await restoredFields[i].fill(previousThresholds[i] ?? '');
+        }
+        await saveSettings(admin);
       },
     );
 
@@ -711,7 +733,7 @@ async function runLocale(browser, locale) {
       'announcement edit -> storefront bar',
       async () => {
         await goto(storefront, '/');
-        await goto(admin, '/admin/content/announcement');
+        await goto(admin, '/admin/website?tab=home&section=announcement');
         await admin.locator('#ann-enabled').waitFor({ state: 'visible', timeout: 15000 });
         if (!(await admin.locator('#ann-enabled').isChecked())) {
           await admin.check('#ann-enabled');
@@ -733,7 +755,7 @@ async function runLocale(browser, locale) {
       'brand edit -> title, schedule expiry + return',
       async () => {
         await goto(storefront, productPath);
-        await goto(admin, '/admin/content/site-info');
+        await goto(admin, '/admin/website?tab=branding');
         await admin.locator(`#site-brand-${locale}`).waitFor({ state: 'visible', timeout: 15000 });
         await admin.fill(`#site-brand-${locale}`, brandMarker);
         await saveContentDraft(admin, locale);
@@ -788,7 +810,7 @@ async function runLocale(browser, locale) {
         await addSecondDistinctProduct(storefront, productPath);
         await setInventoryStock(admin, sku, 0);
 
-        await openSettings(admin);
+        await openSettings(admin, 'delivery');
         // Base UI renders <span role="switch"> with the id on a hidden sibling
         // checkbox, so toggle through the associated label and verify the state.
         const splitInput = admin.locator('#delivery-split-shipments');

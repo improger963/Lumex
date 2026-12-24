@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -36,7 +35,7 @@ import { couponFormSchema, type CouponFormValues } from '../../lib/validation';
 import { ApiError, type Coupon, type Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
-export function CouponsPage() {
+export function CouponsPanel() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -326,16 +325,7 @@ export function CouponsPage() {
   }
 
   return (
-    <AdminPage
-      title={t('admin.coupons.title')}
-      subtitle={t('admin.coupons.subtitle')}
-      actions={
-        <Button size="sm" onClick={openCreate}>
-          <Plus className="size-4" />
-          <span>{t('admin.coupons.add')}</span>
-        </Button>
-      }
-    >
+    <>
       <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
@@ -354,6 +344,10 @@ export function CouponsPage() {
           />
           <span>{t('admin.coupons.filterActiveOnly')}</span>
         </label>
+        <Button size="sm" onClick={openCreate} className="shrink-0">
+          <Plus className="size-4" />
+          <span>{t('admin.coupons.add')}</span>
+        </Button>
       </div>
 
       <DataTable
@@ -567,6 +561,6 @@ export function CouponsPage() {
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </AdminPage>
+    </>
   );
 }

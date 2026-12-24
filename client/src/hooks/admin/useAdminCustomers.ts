@@ -7,7 +7,8 @@ import type { CustomerGroup } from '../../services/types';
 
 export function useAdminCustomers(params?: {
   q?: string;
-  group?: CustomerGroup;
+  /** Phase 04 §4 — `regular` filters the no-live-tier identities. */
+  group?: CustomerGroup | 'regular';
   page?: number;
   pageSize?: number;
 }) {

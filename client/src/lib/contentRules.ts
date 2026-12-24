@@ -47,6 +47,57 @@ export const SINGLETON_CONTENT_KEYS: Record<
   seo: 'seo',
 };
 
+/**
+ * Phase 05 §1 — the eight tabs of the single Website Management workspace, in
+ * tab order, each gated by the capabilities that used to gate its retired
+ * standalone route. A tab is offered when the role holds at least one of them.
+ */
+export const WEBSITE_TABS = [
+  'home',
+  'sliders',
+  'branding',
+  'navigation',
+  'pages',
+  'faq',
+  'seo',
+  'media',
+] as const;
+
+export type WebsiteTab = (typeof WEBSITE_TABS)[number];
+
+export const WEBSITE_TAB_CAPABILITIES: Record<WebsiteTab, readonly Capability[]> = {
+  home: ['content.homeBuilder', 'content.announcement', 'content.benefits', 'content.cta'],
+  sliders: ['content.merchandising', 'content.banners'],
+  branding: ['content.siteInfo'],
+  navigation: ['content.navigation'],
+  pages: ['content.pages', 'content.legal'],
+  faq: ['content.faq'],
+  seo: ['content.seo'],
+  media: ['content.media'],
+};
+
+/** Every capability that unlocks at least one workspace tab (sidebar gate). */
+export const WEBSITE_CAPABILITIES: readonly Capability[] = [
+  ...new Set(Object.values(WEBSITE_TAB_CAPABILITIES).flat()),
+];
+
+/**
+ * Media library folders. Mirrors `MediaAsset::FOLDERS` on the server, which owns
+ * the storage path; an unknown name is reduced to a safe segment there, so the
+ * picker only ever offers these.
+ */
+export const MEDIA_FOLDERS = [
+  'general',
+  'heroes',
+  'banners',
+  'products',
+  'pages',
+  'campaigns',
+  'documents',
+] as const;
+
+export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
+
 /** Existing static storefront routes; dynamic records are suggested by the editor. */
 export const STOREFRONT_SEO_PATHS = [
   '/', '/catalog', '/brands', '/search', '/wishlist', '/compare', '/faq',

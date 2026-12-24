@@ -25,18 +25,11 @@ class CustomerProfile extends Model
         'marketing_consent',
         'notification_preferences',
         'preferences',
-        // V8.3 §3 — CRM extensions.
-        'segment',
-        'lifecycle_stage',
-        'manager_id',
+        // Phase 04 §2 — the contact-activity stamp only. The V8.3 CRM
+        // classification fields (segment / lifecycle_stage / manager_id)
+        // retired; their historical rows remain as read-only archive.
         'last_contacted_at',
     ];
-
-    /** @var list<string> Retail / wholesale / VIP / business classification (V8.3 §3). */
-    public const SEGMENTS = ['retail', 'wholesale', 'vip', 'business'];
-
-    /** @var list<string> Lifecycle stage (V8.3 §3). */
-    public const LIFECYCLE_STAGES = ['prospect', 'active', 'inactive', 'churned'];
 
     protected function casts(): array
     {

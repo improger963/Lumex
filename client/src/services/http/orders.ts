@@ -679,6 +679,12 @@ export interface BackendSalesReport {
   from: string;
   to: string;
   currency: string;
+  /**
+   * Phase 04 §1 — false when the reader lacks the admin-only `reports.profit`
+   * capability; the confidential `cost`/`margin` blocks are then STRUCTURALLY
+   * ABSENT from the payload (redacted server-side, never zeroed client-side).
+   */
+  profitVisible: boolean;
   orders: {
     count: number;
     valueMinor: number;
@@ -694,12 +700,14 @@ export interface BackendSalesReport {
     refundsCount: number;
     netCollectedMinor: number;
   };
-  cost: {
+  /** Confidential — present only when `profitVisible` is true. */
+  cost?: {
     cogsMinor: number;
     unknownCostLineCount: number;
     unknownCostSalesMinor: number;
   };
-  margin: {
+  /** Confidential — present only when `profitVisible` is true. */
+  margin?: {
     basis: string;
     grossProductProfitMinor: number;
     grossMarginPercent: number | null;

@@ -171,7 +171,13 @@ const CREDENTIAL_ERROR_KEYS: Record<string, string> = {
   UNAUTHENTICATED: 'admin.telegram.credentials.errors.unauthenticated',
 };
 
-export function TelegramSettingsPage() {
+/**
+ * Phase 05 §8 — the Telegram integration itself. Rendered both as the
+ * `integrations` tab of the settings workspace and as the standalone
+ * `/admin/settings/telegram` route, which deliberately stays reachable for
+ * managers who may link their own chat without settings access.
+ */
+export function TelegramPanel() {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.role);
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -327,18 +333,9 @@ export function TelegramSettingsPage() {
   };
 
   return (
-    <AdminPage
-      title={t('admin.telegram.title')}
-      subtitle={t('admin.telegram.subtitle')}
-      actions={
-        settingsQuery.isError ? (
-          <Button variant="outline" size="sm" onClick={() => settingsQuery.refetch()}>
-            <RefreshCw className="size-4" />
-            {t('admin.telegram.retry')}
-          </Button>
-        ) : undefined
-      }
-    >
+    // The workspace tab names this area; the standalone route adds the heading.
+    // A failed load already offers its own retry through ErrorState below.
+    <section aria-label={t('admin.telegram.title')} className="min-w-0 space-y-4">
       {settingsQuery.isError ? (
         <ErrorState
           title={t('admin.telegram.loadFailed')}
@@ -1249,6 +1246,23 @@ export function TelegramSettingsPage() {
           </Card>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Standalone route shell. Only the page chrome: same panel, so there is never
+ * a second source of truth for the Telegram installation or per-user binding.
+ */
+export function TelegramSettingsPage() {
+  const { t } = useTranslation();
+
+  return (
+    <AdminPage
+      title={t('admin.telegram.title')}
+      subtitle={t('admin.telegram.subtitle')}
+    >
+      <TelegramPanel />
     </AdminPage>
   );
 }

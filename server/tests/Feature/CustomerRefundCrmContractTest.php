@@ -106,38 +106,10 @@ final class CustomerRefundCrmContractTest extends TestCase
         );
     }
 
-    public function test_followup_lifecycle_and_overdue_filter(): void
-    {
-        $manager = $this->staffUser('admin');
-        $customer = $this->makeCustomer();
-
-        $created = $this->actingAs($manager)->postJson('/api/v1/admin/crm/followups', [
-            'customer_id' => $customer->id,
-            'kind' => 'quote',
-            'subject' => 'Send wholesale quote',
-            'due_at' => now()->subDay()->toDateString(),
-        ])->assertCreated()->json('data.id');
-
-        // Overdue filter finds it before completion.
-        $overdue = $this->actingAs($manager)->getJson('/api/v1/admin/crm/followups?overdue=1')
-            ->assertOk()->json('items');
-        $this->assertCount(1, $overdue);
-        $this->assertTrue($overdue[0]['is_overdue']);
-
-        // Completion is an explicit authorized act.
-        $this->actingAs($manager)->patchJson('/api/v1/admin/crm/followups/'.$created, [
-            'status' => 'completed',
-        ])->assertOk()->assertJsonPath('data.status', 'completed');
-
-        $this->actingAs($manager)->getJson('/api/v1/admin/crm/followups?overdue=1')
-            ->assertOk()
-            ->assertJsonCount(0, 'items');
-    }
-
     public function test_crm_and_reports_denied_without_customer_or_orders_grant(): void
     {
         $customer = $this->makeCustomer();
-        $this->actingAs($customer)->getJson('/api/v1/admin/crm/followups')->assertForbidden();
+        $this->actingAs($customer)->getJson('/api/v1/admin/crm/customers')->assertForbidden();
         // Phase 03 — the sales report rides the `orders` capability; a plain
         // customer holds neither grant.
         $this->actingAs($customer)->getJson('/api/v1/admin/reports/sales')->assertForbidden();
@@ -164,7 +136,7 @@ final class CustomerRefundCrmContractTest extends TestCase
             ->assertJsonCount(0, 'items');
     }
 
-    public function test_customer_profile_aggregates_only_real_order_rows(): void
+    public function test_customer_directory_overview_aggregates_only_real_order_rows(): void
     {
         $manager = $this->staffUser('admin');
         $customer = $this->makeCustomer();
@@ -174,11 +146,17 @@ final class CustomerRefundCrmContractTest extends TestCase
         $cancelled = $this->makeOrder($customer);
         $cancelled->update(['status' => OrderStatus::Cancelled]);
 
-        $this->actingAs($manager)->getJson('/api/v1/admin/crm/customers/'.$customer->id.'/profile')
+        // Phase 04 §2 — the retired profile-classification endpoint is gone;
+        // the directory overview carries the same honest aggregates.
+        $this->actingAs($manager)
+            ->getJson('/api/v1/admin/crm/directory/overview?id=acc:'.$customer->id)
             ->assertOk()
-            ->assertJsonPath('data.user_id', $customer->id)
-            ->assertJsonPath('data.order_count', 1)
-            ->assertJsonPath('data.lifetime_value_minor', 12000);
+            ->assertJsonPath('data.userId', (string) $customer->id)
+            ->assertJsonPath('data.accountStatus', 'active')
+            // Cancelled orders never inflate the count — the directory only
+            // aggregates real, non-cancelled order rows.
+            ->assertJsonPath('data.orderCount', 1)
+            ->assertJsonPath('data.deliveredCount', 1);
     }
 
     // ── §8 single sales report ───────────────────────────────────────────────
@@ -275,6 +253,39 @@ final class CustomerRefundCrmContractTest extends TestCase
             ->assertOk()
             ->assertJsonPath('orders.count', 0)
             ->assertJsonPath('collected.netCollectedMinor', 0);
+    }
+
+    // ── Phase 04 §1 — confidential profit blocks ────────────────────────────
+
+    public function test_sales_report_redacts_cost_and_margin_without_reports_profit_grant(): void
+    {
+        // A manager holds `orders` (the report opens) but NOT the admin-only
+        // `reports.profit` — the confidential blocks must be absent from the
+        // response itself, not merely hidden by the client.
+        $manager = $this->staffUser('manager');
+        $order = $this->makeOrder($this->makeCustomer());
+        OrderItem::query()->where('order_id', $order->id)->update(['cost_minor' => 3000]);
+        $this->makeCapturedIntent($order, 12000);
+
+        $redacted = $this->actingAs($manager)->getJson('/api/v1/admin/reports/sales?range=month')
+            ->assertOk()
+            ->assertJsonPath('profitVisible', false)
+            ->assertJsonMissingPath('cost')
+            ->assertJsonMissingPath('margin');
+
+        // The non-confidential facts still ride the `orders` grant.
+        $this->assertSame(1, (int) $redacted->json('orders.count'));
+        $this->assertSame(12000, (int) $redacted->json('collected.paymentsReceivedMinor'));
+        $this->assertCount(1, $redacted->json('bestSellers'));
+
+        // An admin holds `reports.profit` (Permission::all via the seeder) and
+        // receives the full payload.
+        $admin = $this->staffUser('admin');
+        $this->actingAs($admin)->getJson('/api/v1/admin/reports/sales?range=month')
+            ->assertOk()
+            ->assertJsonPath('profitVisible', true)
+            ->assertJsonPath('cost.cogsMinor', 3000)
+            ->assertJsonPath('margin.grossProductProfitMinor', 9000);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

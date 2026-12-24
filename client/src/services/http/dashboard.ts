@@ -152,9 +152,11 @@ export async function fetchAdminStatsHttp(period: AdminStatsPeriod = 30): Promis
     },
     // users.newThisMonth omitted — the users projection exposes no creation window.
     users: { total: userPage.total },
-    // Gross margin is unknown (omitted) while any fulfilled line lacks a cost
-    // snapshot — the server reports null and 0 would be a fabrication (§8).
-    avgMarginPercent: sales.margin.grossMarginPercent ?? undefined,
+    // Gross margin is confidential (Phase 04 §1): the server omits the margin
+    // block entirely for staff without `reports.profit`, and the percentage is
+    // unknown (omitted) while any fulfilled line lacks a cost snapshot — 0
+    // would be a fabrication.
+    avgMarginPercent: sales.profitVisible ? sales.margin?.grossMarginPercent ?? undefined : undefined,
     chart: buildChart(sales),
     topProducts,
     topCategories: [], // no server-side category aggregation; renders the empty state

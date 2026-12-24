@@ -57,11 +57,19 @@ final class AdminSalesReportController extends Controller
         $basis = $completedSalesMinor - $cost['unknownCostSalesMinor'];
         $grossProductProfitMinor = $basis - $cost['cogsMinor'];
 
+        // Phase 04 §1 — acquisition costs, gross profit and margins are
+        // confidential: they ride the admin-only `reports.profit` capability,
+        // never the `orders` grant that opens this report. Unauthorized
+        // readers receive the payload WITHOUT the cost/margin blocks at all —
+        // redaction happens in the response, not in the client.
+        $profitVisible = (bool) $request->user()?->canPermission('reports.profit');
+
         return response()->json([
             'range' => $range,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'currency' => (string) config('lumex.currency', 'AMD'),
+            'profitVisible' => $profitVisible,
             'orders' => [
                 'count' => $orders->count(),
                 'valueMinor' => (int) $orders->sum(fn (Order $o): int => (int) $o->total_minor),
@@ -77,23 +85,27 @@ final class AdminSalesReportController extends Controller
                 'refundsCount' => $money['refundsCount'],
                 'netCollectedMinor' => $money['paymentsMinor'] - $money['refundsMinor'],
             ],
-            'cost' => [
-                'cogsMinor' => $cost['cogsMinor'],
-                'unknownCostLineCount' => $cost['unknownLines'],
-                // Completed-sales value of orders that contain at least one
-                // uncosted fulfilled line — their profit is UNKNOWN, not zero.
-                'unknownCostSalesMinor' => $cost['unknownCostSalesMinor'],
-            ],
-            'margin' => [
-                'basis' => 'completed-sales-with-known-cost',
-                // Gross PRODUCT profit only: no expenses, rent, salaries or
-                // taxes are known to this report — never present it as net.
-                'grossProductProfitMinor' => $grossProductProfitMinor,
-                'grossMarginPercent' => $basis > 0
-                    ? round($grossProductProfitMinor / $basis * 100, 1)
-                    : null,
-                'isNetBusinessProfit' => false,
-            ],
+            // Confidential blocks — structurally absent for staff without the
+            // `reports.profit` grant, so no projection can invent them.
+            ...($profitVisible ? [
+                'cost' => [
+                    'cogsMinor' => $cost['cogsMinor'],
+                    'unknownCostLineCount' => $cost['unknownLines'],
+                    // Completed-sales value of orders that contain at least one
+                    // uncosted fulfilled line — their profit is UNKNOWN, not zero.
+                    'unknownCostSalesMinor' => $cost['unknownCostSalesMinor'],
+                ],
+                'margin' => [
+                    'basis' => 'completed-sales-with-known-cost',
+                    // Gross PRODUCT profit only: no expenses, rent, salaries or
+                    // taxes are known to this report — never present it as net.
+                    'grossProductProfitMinor' => $grossProductProfitMinor,
+                    'grossMarginPercent' => $basis > 0
+                        ? round($grossProductProfitMinor / $basis * 100, 1)
+                        : null,
+                    'isNetBusinessProfit' => false,
+                ],
+            ] : []),
             'bestSellers' => $bestSellers,
             // Opt-in daily breakdown (granularity=day) over the SAME order
             // population; quiet days are filled so the series is continuous.

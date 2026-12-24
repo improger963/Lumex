@@ -89,10 +89,10 @@ export const pricingTransport = {
   listDailyOffers(query: http.Query = {}) {
     return http.listDailyOffers(query);
   },
-  createDailyOffer(payload: http.PromotionPayload) {
+  createDailyOffer(payload: http.DailyOfferPayload) {
     return http.createDailyOffer(payload);
   },
-  updateDailyOffer(id: string, payload: http.PromotionPayload) {
+  updateDailyOffer(id: string, payload: http.DailyOfferPayload) {
     return http.updateDailyOffer(id, payload);
   },
   transitionDailyOffer(id: string, action: http.PromotionAction, expectedVersion?: number) {

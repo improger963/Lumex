@@ -182,7 +182,7 @@ export function DailyOfferEditor({
                 size="sm"
                 nativeButton={false}
                 render={
-                  <Link to={`/admin/promotions?product=${encodeURIComponent(previewProduct.id)}`} />
+                  <Link to={`/admin/marketing?view=promotions&product=${encodeURIComponent(previewProduct.id)}`} />
                 }
               >
                 <ExternalLink aria-hidden="true" />
@@ -194,7 +194,7 @@ export function DailyOfferEditor({
                 nativeButton={false}
                 render={
                   <Link
-                    to={`/admin/promotions?product=${encodeURIComponent(previewProduct.id)}&new=1`}
+                    to={`/admin/marketing?view=promotions&product=${encodeURIComponent(previewProduct.id)}&new=1`}
                   />
                 }
               >

@@ -492,12 +492,47 @@ export function useRevertContent() {
   });
 }
 
+/**
+ * A new custom CMS page. The server derives the record key from the slug and
+ * answers 409 CONTENT_EXISTS for a duplicate, so the list refresh is the only
+ * client-side bookkeeping needed.
+ */
+export function useCreateContentPage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (document: Parameters<typeof api.createContentPage>[0]) =>
+      api.createContentPage(document),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+/** Deletes a page by slug. Singletons and published pages are refused server-side. */
+export function useDeleteContentPage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slug: string) => api.deleteContentPage(slug),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
 // ------------------------------------------------------------- admin: media
 
-export function useMediaAssets() {
+/**
+ * Media library read. Filters are sent to the server (`q`, `folder`,
+ * `visibility`) so the library and the picker page the same truth, and each
+ * filter combination keeps its own cache entry under the `media` prefix that
+ * `contentChanged` invalidates.
+ */
+export function useMediaAssets(
+  params?: Parameters<typeof api.listMediaAssets>[0],
+) {
   return useQuery({
-    queryKey: queryKeys.media.all,
-    queryFn: () => api.listMediaAssets(),
+    queryKey: [...queryKeys.media.all, 'list', params ?? {}] as const,
+    queryFn: () => api.listMediaAssets(params),
     staleTime: ADMIN_CONTENT_STALE_MS,
   });
 }
@@ -524,8 +559,31 @@ export function useCreateMediaAsset() {
 export function useUpdateMediaAlt() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, alt }: { id: string; alt: LocalizedString }) =>
-      api.updateMediaAssetAlt(id, alt),
+    mutationFn: ({
+      id,
+      alt,
+      folder,
+    }: {
+      id: string;
+      alt: LocalizedString;
+      folder?: string;
+    }) => api.updateMediaAssetAlt(id, alt, folder),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+/**
+ * Swaps the bytes behind an existing asset. The id survives, so every record
+ * referencing the image keeps rendering — the safe way to correct artwork
+ * without hunting down each usage.
+ */
+export function useReplaceMediaAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File }) =>
+      api.replaceMediaAsset(id, file),
     onSuccess: () => {
       invalidateDomain(queryClient, 'contentChanged');
     },

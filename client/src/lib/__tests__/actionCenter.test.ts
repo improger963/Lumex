@@ -47,7 +47,7 @@ describe('buildActionCenter', () => {
 
     expect(items).toEqual([
       { id: 'lateOrders', severity: 'critical', count: 1, to: '/admin/orders?late=1' },
-      { id: 'unreadChats', severity: 'info', count: 1, to: '/admin/chats?unread=1' },
+      { id: 'unreadChats', severity: 'info', count: 1, to: '/admin/communication?tab=chat&unread=1' },
     ]);
   });
 

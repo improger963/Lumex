@@ -7,14 +7,10 @@ import {
   ChevronDown,
   X,
   FolderTree,
-  History,
-  Inbox,
-  Images,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
   LogOut,
-  Mail,
   MessagesSquare,
   Package,
   PanelLeftClose,
@@ -23,8 +19,6 @@ import {
   Settings,
   ShoppingBag,
   Store,
-  Tags,
-  Ticket,
   TrendingUp,
   Users,
   type LucideIcon,
@@ -32,6 +26,7 @@ import {
 import { useActionCenter, useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
+import { WEBSITE_CAPABILITIES } from '../../lib/contentRules';
 import { can, type Capability } from '../../lib/permissions';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
@@ -54,7 +49,9 @@ type NavItem = {
   adminOnly?: boolean;
   /** Capability that gates the item (see lib/permissions). */
   capability?: Capability;
-  badgeKey?: 'moderation' | 'chats' | 'outbox' | 'attention';
+  /** Phase 05 §1 — a workspace item shows when the role holds any of these. */
+  anyCapabilities?: readonly Capability[];
+  badgeKey?: 'communication' | 'attention';
   /** Secondary deep links, rendered indented under the item. */
   children?: { to: string; labelKey: string }[];
 };
@@ -137,33 +134,15 @@ const NAV_GROUPS: NavGroup[] = [
     labelKey: 'adminV7.customers',
     items: [
       { to: '/admin/customers', labelKey: 'crm.title', icon: Users, end: false, capability: 'customers' },
+      // Phase 04 §7 — one communication workspace: live chat, reviews,
+      // callbacks, back-in-stock, newsletter and notification history are
+      // tabs of it, so a single entry replaces the three.
       {
-        to: '/admin/crm/followups',
-        labelKey: 'adminV83.nav.followups',
-        icon: ListChecks,
-        end: false,
-        capability: 'customers',
-      },
-      {
-        to: '/admin/moderation',
-        labelKey: 'adminExtra.navModeration',
-        icon: Inbox,
-        end: false,
-        badgeKey: 'moderation',
-      },
-      {
-        to: '/admin/chats',
-        labelKey: 'admin.sidebar.chats',
+        to: '/admin/communication',
+        labelKey: 'admin.communication.title',
         icon: MessagesSquare,
         end: false,
-        badgeKey: 'chats',
-      },
-      {
-        to: '/admin/outbox',
-        labelKey: 'admin.sidebar.outbox',
-        icon: Mail,
-        end: false,
-        badgeKey: 'outbox',
+        badgeKey: 'communication',
       },
     ],
   },
@@ -171,38 +150,24 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'marketing',
     labelKey: 'admin.sidebar.groups.marketing',
     items: [
-      {
-        to: '/admin/promotions',
-        labelKey: 'admin.sidebar.promotions',
-        icon: Percent,
-        end: false,
-      },
-      {
-        to: '/admin/coupons',
-        labelKey: 'admin.sidebar.coupons',
-        icon: Ticket,
-        end: false,
-      },
-      { to: '/admin/content/daily-offer', labelKey: 'adminV7.dailyOffer', icon: Tags, end: true, capability: 'content.merchandising' },
+      // Phase 04 §5 — one marketing workspace: promotions, coupons and the
+      // daily offer are tabs of it, so a single entry replaces the three.
+      { to: '/admin/marketing', labelKey: 'admin.marketing.title', icon: Percent, end: false },
     ],
   },
   {
     id: 'content',
     labelKey: 'adminV7.website',
     items: [
+      // Phase 05 §1 — one Website Management workspace: homepage, sliders,
+      // branding, navigation, pages, FAQ, SEO and media are tabs of it, so the
+      // three separate CMS entries collapse into one.
       {
-        to: '/admin/content',
-        labelKey: 'admin.sidebar.cms',
+        to: '/admin/website',
+        labelKey: 'admin.website.title',
         icon: LayoutTemplate,
-        end: true,
-      },
-      { to: '/admin/content/slider', labelKey: 'adminV7.banners', icon: Images, end: true, capability: 'content.merchandising' },
-      {
-        to: '/admin/content/media',
-        labelKey: 'admin.sidebar.cmsMedia',
-        icon: Images,
-        end: true,
-        capability: 'content.media',
+        end: false,
+        anyCapabilities: WEBSITE_CAPABILITIES,
       },
     ],
   },
@@ -226,23 +191,12 @@ const NAV_GROUPS: NavGroup[] = [
     adminOnly: true,
     items: [
       {
-        to: '/admin/users',
-        labelKey: 'admin.sidebar.users',
-        icon: Users,
-        end: false,
-        adminOnly: true,
-      },
-      {
+        // Phase 05 §8 — staff management and the activity log are tabs of the
+        // settings workspace; the retired /admin/users and /admin/audit routes
+        // redirect to them.
         to: '/admin/settings',
         labelKey: 'admin.sidebar.settings',
         icon: Settings,
-        end: false,
-        adminOnly: true,
-      },
-      {
-        to: '/admin/audit',
-        labelKey: 'adminExtra.navAudit',
-        icon: History,
         end: false,
         adminOnly: true,
       },
@@ -315,10 +269,13 @@ export function AdminSidebar({
   const outboxAlertCount =
     (statsQuery.data?.queuedOutbox ?? 0) + (statsQuery.data?.failedOutbox ?? 0);
 
-  const getBadgeCount = (badgeKey?: 'moderation' | 'chats' | 'outbox' | 'attention'): number => {
-    if (badgeKey === 'moderation') return pendingModerationCount;
-    if (badgeKey === 'chats') return unreadChatsCount;
-    if (badgeKey === 'outbox') return outboxAlertCount;
+  // One workspace badge: every open communication queue counts once here,
+  // exactly like the three badges it replaces.
+  const communicationBadgeCount =
+    pendingModerationCount + unreadChatsCount + outboxAlertCount;
+
+  const getBadgeCount = (badgeKey?: 'communication' | 'attention'): number => {
+    if (badgeKey === 'communication') return communicationBadgeCount;
     if (badgeKey === 'attention') return actionCenter.summary.areas;
     return 0;
   };
@@ -329,12 +286,6 @@ export function AdminSidebar({
 
   const isItemActive = (to: string, end: boolean, looseOrders = false) => {
     const [pathname, query] = to.split('?');
-    if (pathname === '/admin/content') {
-      return location.pathname === pathname || (
-        location.pathname.startsWith(`${pathname}/`) &&
-        !['daily-offer', 'slider', 'media'].some((section) => location.pathname === `${pathname}/${section}`)
-      );
-    }
     const matchesPath = end ? location.pathname === pathname :
       location.pathname === pathname || location.pathname.startsWith(`${pathname}/`);
     if (!matchesPath) return false;
@@ -413,6 +364,12 @@ export function AdminSidebar({
             const items = group.items.filter((item) => {
               if (item.adminOnly && role !== 'admin') return false;
               if (item.capability && !can(role, item.capability)) return false;
+              if (
+                item.anyCapabilities &&
+                !item.anyCapabilities.some((capability) => can(role, capability))
+              ) {
+                return false;
+              }
               return true;
             });
             if (items.length === 0) return null;

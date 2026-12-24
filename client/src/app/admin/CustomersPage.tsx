@@ -18,17 +18,25 @@ import { useUiStore } from '../../store/uiStore';
 import type { CustomerGroup, Locale } from '../../services/types';
 import type { CustomerListItem } from '../../services/apiClient';
 
-const GROUP_KEYS: CustomerGroup[] = ['new', 'returning', 'wholesale', 'vip'];
+// Phase 04 §4 — the simple pricing-group model: Regular (no live tier),
+// Wholesale and VIP. `new`/`returning` are history-derived labels for Regular.
+const GROUP_FILTERS = ['regular', 'wholesale', 'vip'] as const;
 // The only two identities the server can actually show: a `users` row with the customer
 // role, and a guest order contact keyed by its shipping phone.
 const SOURCE_KEYS = ['account', 'guest'] as const;
+
+/** Display label for a directory group: the two no-tier labels read as "Regular". */
+function groupLabelKey(group?: CustomerGroup): string {
+  if (!group) return '';
+  return group === 'new' || group === 'returning' ? 'crm.groupMap.regular' : `crm.groupMap.${group}`;
+}
 
 export function CustomersPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const role = useAuthStore((s) => s.role);
   const [searchParams, setSearchParams] = useSearchParams();
-  const groupFilter = (searchParams.get('group') as CustomerGroup | null) ?? undefined;
+  const groupFilter = (searchParams.get('group') as (typeof GROUP_FILTERS)[number] | null) ?? undefined;
   const [q, setQ] = useState('');
   // Audit F32: the directory endpoint paginates server-side, so the console
   // keeps the page in the URL instead of loading every contact at once.
@@ -63,7 +71,19 @@ export function CustomersPage() {
     {
       accessorKey: 'group',
       header: t('crm.group'),
-      cell: ({ row }) => row.original.group ? t(`crm.groupMap.${row.original.group}`) : '—',
+      cell: ({ row }) => {
+        const key = groupLabelKey(row.original.group);
+        return key ? t(key) : '—';
+      },
+    },
+    {
+      // Phase 04 §3 — account status is a directory fact; guest identities have
+      // no account and render an em dash, never an invented status.
+      accessorKey: 'accountStatus',
+      header: t('adminV83.crm.accountStatus'),
+      cell: ({ row }) => row.original.accountStatus
+        ? t(`adminV83.crm.accountStatusMap.${row.original.accountStatus}`)
+        : '—',
     },
     { accessorKey: 'orderCount', header: t('crm.orderCount') },
     {
@@ -114,7 +134,7 @@ export function CustomersPage() {
             )}
             <span className="relative z-10">{t('retail.allStatuses')}</span>
           </button>
-          {GROUP_KEYS.map((g) => (
+          {GROUP_FILTERS.map((g) => (
             <button
               key={g}
               type="button"
@@ -162,10 +182,10 @@ export function CustomersPage() {
         scrollToTop
       />
 
-      {/* A customer is a `users` row, so opening one is the users console's job (§6). */}
+      {/* A customer is a `users` row, so managing one is the settings staff tab's job (§8). */}
       {can(role, 'users') && (
         <div className="mt-4 flex justify-end">
-          <Button nativeButton={false} render={<Link to="/admin/users" />} size="sm">
+          <Button nativeButton={false} render={<Link to="/admin/settings?tab=staff" />} size="sm">
             <Plus className="size-4 mr-1" />
             {t('crm.createCustomer')}
           </Button>

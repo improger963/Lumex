@@ -109,6 +109,7 @@ export function StickySaveBar({
                 disabled={saving}
                 loading={saving}
                 className="min-h-11"
+                data-testid="sticky-save-submit"
               >
                 {!saving && <Save className="size-4" aria-hidden="true" />}
                 <span>{saveLabel ?? t('admin.common.save')}</span>

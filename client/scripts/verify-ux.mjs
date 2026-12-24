@@ -393,20 +393,20 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
   );
 
   // 16b. Admin Content hub + Home builder editor (WS2 CMS)
-  await page.goto(`${BASE_URL}/admin/content`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE_URL}/admin/website`, { waitUntil: 'networkidle' });
   await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 12000 });
   await maybeScreenshot(page, `admin-content-hub-${lang}-${suffix}.png`, () =>
     auditRoute(`admin-content-hub-${lang}-${suffix}`),
   );
 
-  await page.goto(`${BASE_URL}/admin/content/home`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE_URL}/admin/website?tab=home&section=blocks`, { waitUntil: 'networkidle' });
   await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 12000 });
   await maybeScreenshot(page, `admin-content-home-${lang}-${suffix}.png`, () =>
     auditRoute(`admin-content-home-${lang}-${suffix}`),
   );
 
-  // 17. Admin Users (Customers)
-  await page.goto(`${BASE_URL}/admin/users`, { waitUntil: 'networkidle' });
+  // 17. Admin Settings → Staff (Phase 05 §8: the users console is a tab now)
+  await page.goto(`${BASE_URL}/admin/settings?tab=staff`, { waitUntil: 'networkidle' });
   await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 10000 });
   await maybeScreenshot(page, `admin-users-${lang}-${suffix}.png`, () =>
     auditRoute(`admin-users-${lang}-${suffix}`),

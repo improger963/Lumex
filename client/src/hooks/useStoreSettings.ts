@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
-import type { PublicStoreSettings, StoreSettings } from '../services/types';
+import type {
+  PublicStoreSettings,
+  StoreSettings,
+  StoreSettingsPatch,
+} from '../services/types';
 import { useAuthStore } from '../store/authStore';
 
 function useCanReadAdminSettings() {
@@ -47,8 +51,9 @@ export function useStaffStoreSettings() {
 export function useAdminUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    // `updatedAt` is server-owned metadata and never part of a save payload.
-    mutationFn: (payload: Omit<StoreSettings, 'updatedAt'>) => api.adminUpdateSettings(payload),
+    // Phase 05 §8: a tab sends only the keys it owns. `updatedAt` is server-owned
+    // metadata and never part of a save payload.
+    mutationFn: (payload: StoreSettingsPatch) => api.adminUpdateSettings(payload),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.adminStoreSettings, data);
       invalidateDomain(queryClient, 'settingsChanged');

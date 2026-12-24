@@ -132,6 +132,7 @@ describe('V8 route inventory', () => {
       '/admin/orders',
       '/admin/reports/sales',
       '/admin/settings',
+      '/admin/communication',
       '/admin/chats',
     ];
 

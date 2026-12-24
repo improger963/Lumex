@@ -13,7 +13,6 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -46,7 +45,7 @@ import {
   renderNotificationTemplate,
   TEMPLATE_VARIABLES_BY_KEY,
 } from '../../lib/notifications';
-import { cn, formatDateTime } from '../../lib/utils';
+import { cn, formatDateTime, maskRecipient } from '../../lib/utils';
 import { escapeCsvCell as sharedEscapeCsvCell } from '../../lib/csv';
 import {
   notificationTemplateSchema,
@@ -84,7 +83,7 @@ function escapeCsvCell(value: string): string {
   return sharedEscapeCsvCell(value.replace(/\r?\n/g, ' '));
 }
 
-export function OutboxPage() {
+export function OutboxPanel() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const role = useAuthStore((s) => s.role);
@@ -262,10 +261,9 @@ export function OutboxPage() {
   const totalPages = outboxQuery.data?.totalPages ?? 1;
 
   return (
-    <AdminPage
-      title={t('comm.outbox.title')}
-      subtitle={t('comm.outbox.subtitle')}
-      actions={
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">{t('customerSpace.simulatedDelivery')}</p>
         <Button
           type="button"
           variant="secondary"
@@ -277,10 +275,7 @@ export function OutboxPage() {
           <Download className="size-4" aria-hidden="true" />
           <span>{t('comm.outbox.exportCsv')}</span>
         </Button>
-      }
-    >
-
-      <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">{t('customerSpace.simulatedDelivery')}</p>
+      </div>
       <Tabs defaultValue="log" className="space-y-5">
         <TabsList>
           <TabsTrigger value="log" data-testid="outbox-tab-log">
@@ -434,7 +429,9 @@ export function OutboxPage() {
                           </Badge>
                         </td>
                         <td className="max-w-[220px] break-all px-4 py-3 text-small text-ink">
-                          {row.recipient}
+                          {/* §9 — the history masks recipients by default; the full
+                              address stays in the authorized detail preview. */}
+                          {maskRecipient(row.recipient)}
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-medium text-ink">
@@ -463,6 +460,17 @@ export function OutboxPage() {
                                   : 'comm.outbox.statusQueued',
                             )}
                           </StatusPill>
+                          {/* §9 — a parked row states the real transport failure
+                              and how often it was tried, instead of an unexplained
+                              "failed". */}
+                          {row.status === 'failed' && row.error && (
+                            <p className="mt-1 max-w-[220px] break-words text-caption text-ink-muted">
+                              {row.error}
+                              {typeof row.attempts === 'number' && row.attempts > 1
+                                ? ` · ${row.attempts}×`
+                                : ''}
+                            </p>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-2">
@@ -476,18 +484,22 @@ export function OutboxPage() {
                               <Eye className="size-4" aria-hidden="true" />
                               <span>{t('comm.outbox.preview')}</span>
                             </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="xs"
-                              className="[@media(pointer:coarse)]:min-h-11"
-                              onClick={() => void handleResend(row.id)}
-                              loading={resendMutation.isPending && resendMutation.variables === row.id}
-                              disabled={resendMutation.isPending}
-                            >
-                              <RefreshCw className="size-4" aria-hidden="true" />
-                              <span>{t('comm.outbox.resend')}</span>
-                            </Button>
+                            {/* §9 — retry is offered only where it is supported:
+                                a row that never reached the provider. */}
+                            {row.status !== 'sent' && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="xs"
+                                className="[@media(pointer:coarse)]:min-h-11"
+                                onClick={() => void handleResend(row.id)}
+                                loading={resendMutation.isPending && resendMutation.variables === row.id}
+                                disabled={resendMutation.isPending}
+                              >
+                                <RefreshCw className="size-4" aria-hidden="true" />
+                                <span>{t('comm.outbox.resend')}</span>
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -765,6 +777,6 @@ export function OutboxPage() {
           )}
         </DialogContent>
       </Dialog>
-    </AdminPage>
+    </>
   );
 }

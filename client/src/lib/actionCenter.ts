@@ -71,7 +71,7 @@ const PRIORITY: readonly ActionItemId[] = [
 const DEFINITIONS: Record<ActionItemId, ActionDefinition> = {
   lateOrders: { severity: 'critical', to: '/admin/orders?late=1' },
   outOfStock: { severity: 'critical', to: '/admin/products?stock=out' },
-  failedOutbox: { severity: 'critical', to: '/admin/outbox' },
+  failedOutbox: { severity: 'critical', to: '/admin/communication?tab=history' },
   newOrders: { severity: 'warning', to: '/admin/orders?status=new' },
   atRiskOrders: { severity: 'warning', to: '/admin/orders?atRisk=1' },
   // Phase 03 §4 — the returns console retired; pending RMAs surface through the
@@ -85,11 +85,11 @@ const DEFINITIONS: Record<ActionItemId, ActionDefinition> = {
     to: '/admin/products?health=profitWarnings',
     requiresCostView: true,
   },
-  pendingReviews: { severity: 'warning', to: '/admin/moderation?tab=reviews&pending=1' },
-  pendingCallbacks: { severity: 'warning', to: '/admin/moderation?tab=callbacks&pending=1' },
-  queuedOutbox: { severity: 'warning', to: '/admin/outbox' },
-  unreadChats: { severity: 'info', to: '/admin/chats?unread=1' },
-  expiringPromotions: { severity: 'info', to: '/admin/promotions?tab=active' },
+  pendingReviews: { severity: 'warning', to: '/admin/communication?tab=reviews&pending=1' },
+  pendingCallbacks: { severity: 'warning', to: '/admin/communication?tab=callbacks&pending=1' },
+  queuedOutbox: { severity: 'warning', to: '/admin/communication?tab=history' },
+  unreadChats: { severity: 'info', to: '/admin/communication?tab=chat&unread=1' },
+  expiringPromotions: { severity: 'info', to: '/admin/marketing?view=promotions&tab=active' },
 };
 
 export const ACTION_SEVERITIES: readonly ActionSeverity[] = ['critical', 'warning', 'info'];

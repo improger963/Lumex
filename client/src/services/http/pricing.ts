@@ -410,20 +410,45 @@ export function deletePromotion(id: string): Promise<{ deleted: boolean }> {
   return request<{ deleted: boolean }>(`/admin/pricing/promotions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+/**
+ * Wire contract for `UpsertDailyOfferRequest` (Phase 04 §6): exactly one
+ * sellable target and one line benefit (salePrice XOR percent) with a
+ * forward-looking window of at most 7 days. `title`/`description` are
+ * single-locale strings — the CMS copies the remaining locales.
+ */
+export interface DailyOfferPayload {
+  sellableType?: SellableType;
+  sellableId?: number | string;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  salePrice?: number | null;
+  percent?: number | null;
+  title?: string;
+  description?: string;
+  locale?: string;
+  status?: 'draft' | 'active' | 'scheduled';
+  priority?: number;
+  exclusive?: boolean;
+  displayPriority?: number;
+  mediaRef?: string | null;
+  internalNotes?: string | null;
+  expectedVersion?: number;
+}
+
 export function listDailyOffers(query: Query = {}): Promise<Paginated<BackendPromotion>> {
   return request<Paginated<BackendPromotion>>('/admin/pricing/daily-offers', { query });
 }
 
-export function createDailyOffer(payload: PromotionPayload): Promise<{ promotion: BackendPromotion; created: boolean }> {
-  return request<{ promotion: BackendPromotion; created: boolean }>('/admin/pricing/daily-offers', { method: 'POST', body: payload });
+export function createDailyOffer(payload: DailyOfferPayload): Promise<{ dailyOffer: BackendPromotion; created: boolean }> {
+  return request<{ dailyOffer: BackendPromotion; created: boolean }>('/admin/pricing/daily-offers', { method: 'POST', body: payload });
 }
 
-export function updateDailyOffer(id: string, payload: PromotionPayload): Promise<{ promotion: BackendPromotion; created: boolean }> {
-  return request<{ promotion: BackendPromotion; created: boolean }>(`/admin/pricing/daily-offers/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+export function updateDailyOffer(id: string, payload: DailyOfferPayload): Promise<{ dailyOffer: BackendPromotion; created: boolean }> {
+  return request<{ dailyOffer: BackendPromotion; created: boolean }>(`/admin/pricing/daily-offers/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
 }
 
-export function transitionDailyOffer(id: string, action: PromotionAction, expectedVersion?: number): Promise<{ promotion: BackendPromotion }> {
-  return request<{ promotion: BackendPromotion }>(`/admin/pricing/daily-offers/${encodeURIComponent(id)}/transition`, {
+export function transitionDailyOffer(id: string, action: PromotionAction, expectedVersion?: number): Promise<{ dailyOffer: BackendPromotion }> {
+  return request<{ dailyOffer: BackendPromotion }>(`/admin/pricing/daily-offers/${encodeURIComponent(id)}/transition`, {
     method: 'POST',
     body: { action, expectedVersion },
   });

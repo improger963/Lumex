@@ -2084,6 +2084,285 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## PHASE 04 — Customers, Marketing & Communication (final simplification)
+
+- **Severity:** scope change (feature freeze), not a defect. All work below was
+  executed in Phase 04; nothing here reopens a fixed entry.
+- **Affected modules:** Server `AdminSalesReportController`, `OutboxMessageResource`,
+  `AdminCustomerCrmController`, `AdminCustomerDirectoryController`, `routes/api.php`,
+  `AppServiceProvider`, `Permission` enum; client admin router/sidebar/action center,
+  `CustomersPage`, `CustomerDetailPage`, `MarketingWorkspacePage`,
+  `CommunicationWorkspacePage`, `ChatsPage`, `ModerationPage`, `OutboxPage`,
+  `permissions.ts`, `utils.ts`, `i18n.ts`.
+
+### Implemented
+
+1. **Sales-report profit gating (section 1).** A new narrow `reports.profit`
+   permission (admin-only) gates acquisition cost, gross profit and margin on
+   `GET /admin/reports/sales`: the server redacts those fields for anyone without
+   the grant, and the dashboard/export client hides the columns and the
+   ExecutiveSnapshot margin tiles. The retired finance module was not restored.
+   The additive migration `2026_12_23_000100_add_reports_profit_permission` was
+   applied to live MySQL this phase; live roles verified (admin carries the
+   grant, manager does not; zero retired-CRM-shaped permissions remain).
+2. **Advanced CRM removed (section 2).** Lifecycle stages, tags/segmentation,
+   follow-up tasks, sales pipeline, CRM analytics and scoring no longer
+   participate in any active flow: routes, controller methods, policies, hooks,
+   query keys, capabilities, translations, `FollowUpsPage` and scheduled jobs
+   were removed. Historical tables and rows are preserved read-only; no active
+   code reads them. Notes, orders, addresses and communication records remain.
+3. **Simple customer directory + details (section 3).** One directory
+   (`/admin/customers`) with name, phone, email, order count, last order date,
+   pricing group and account status; search, filters and server-side pagination.
+   Details carry contact info, saved addresses, order history, return history,
+   simple internal notes, pricing-group assignment and manual-order access.
+   Guest orders stay addressable without creating accounts; no name-based
+   merging; no charts or CRM jargon.
+4. **Pricing groups single surface (section 4).** Regular/Wholesale/VIP with one
+   authoritative group-discount editor; assignment lives in customer details;
+   individually assigned commercial prices are preserved and the effective
+   pricing source is displayed. PricingEngine/PromotionEngine remain the only
+   resolvers; no global markup; historical order prices untouched.
+5. **Unified marketing workspace (section 5) + single Daily Offer editor
+   (section 6).** `/admin/marketing` with Promotions / Coupons / Daily Offer tabs
+   (legacy routes redirect with their params preserved). Product editor and
+   promotions share the same authoritative promotion records; the CMS Daily
+   Offer editor references an existing product/variant + promotion + schedule
+   and stores no duplicate price/discount configuration. Statuses distinguish
+   active/scheduled/expired/draft, discount percent is never a decimal
+   coefficient, and saved-but-ineffective discounts report the real
+   eligibility conflict instead of a false success.
+6. **Unified communication workspace (section 7/8).** `/admin/communication`
+   with tabs chat / reviews / callbacks / backInStock / newsletter / history.
+   Only the active tab mounts and fetches (the old moderation screen ran four
+   queries simultaneously). Per-tab capability gating mirrors the previous
+   standalone routes (`chats` / `moderation` / `outbox`), so role access is
+   unchanged. The selected conversation lives in the `?conv=` URL param, so tab
+   switches and reloads never lose the open thread. Reverb realtime,
+   useCommunicationSync, guest identity, staff-note privacy and business hours
+   are untouched. The sidebar's three communication entries collapsed into one
+   with a summed badge; all deep links were repointed and e2e test ids kept.
+7. **Notifications simplified (section 9).** The Outbox is a readable delivery
+   history: recipients are masked by default (`maskRecipient()`), failed rows
+   show the server-provided error and attempt count, and resend is offered only
+   where supported (non-sent rows). Durable delivery, retry and dedup are
+   unchanged; nothing claims delivery without provider acceptance.
+   `OutboxMessageResource` dropped the retired `supplier_payable` and
+   `financial_posting_job` entity kinds (no live producers; live DB carries only
+   `order` rows). Newsletter is subscriber management + CSV export only.
+   Telegram stays under Settings; email/SMS/Telegram transports untouched.
+8. **Dependency cleanup (section 10).** Dead translations pruned hy+ru
+   (`adminExtra.moderationTitle|tabReviews|tabCallbacks|tabBackInStock|
+   tabNewsletter|navModeration`, `admin.sidebar.moderation|outbox|chats`,
+   `comm.outbox.title` — 20 lines, each key verified 0 live usages first).
+   Server verified: no 501 stubs, no retired CRM routes/jobs/listeners, console
+   commands clean, remaining `/admin/crm/*` routes are exactly the notes +
+   directory endpoints the client still calls. `recharts` stays (the retained
+   dashboard revenue chart is its only consumer). One missing final newline in
+   `CustomerCrmPolicy.php` was restored so Pint passes on every changed file.
+
+### Verification (this session)
+
+- Client: `tsc --noEmit` clean, `check:guards` 28 rules PASS, Vitest
+  **478 passed / 42 files**.
+- Server: full `php artisan test` **280 passed / 2 916 assertions** against the
+  live MySQL-backed config; `NotificationContractTest` 24 passed; Pint PASS on
+  every Phase 04-changed file (12 remaining Pint findings are pre-existing in
+  untouched files).
+- Live API: unauthenticated `GET /admin/reports/sales` and
+  `GET /admin/crm/directory` -> 401 (gates respond); Vite :3000 serves every
+  modified module (transform 200); Laravel :8000 up.
+- Live MySQL: migration applied; `reports.profit` granted to admin only;
+  outbox `related_entity_type` distribution re-checked (order rows only).
+
+### Blockers / remaining notes
+
+- **Browser admin acceptance is genuinely blocked:** the repo e2e default
+  password for `admin@lumex.am` no longer matches the live hash
+  (`password_changed_at` 2026-12-20, verified via `Hash::check`). The rules
+  forbid resetting operator credentials, so the final click-through of the new
+  workspaces needs an operator-supplied session. Static, suite and live
+  HTTP-contract checks above were run instead. The e2e scripts
+  (`run-sync-e2e.mjs`) will fail login until the operator updates credentials —
+  pre-existing condition, not caused by Phase 04 changes.
+- The 11 pre-existing `stabilize_auditor_*` roles in the live DB are test
+  residue from earlier phases; not touched (no destructive DB operations).
+
+- **Status:** IMPLEMENTED, machine-verified (live API + live MySQL + suites).
+  Final manual acceptance in the admin panel is left to the operator, who alone
+  can mark an issue VERIFIED.
+
+---
+
+## PHASE 05 — Website Management & Settings (final simplification)
+
+- **Severity:** scope change (feature freeze), not a defect. Nothing below reopens
+  a fixed entry; BUG-004 / BUG-008 / BUG-013 / BUG-011 behaviour is preserved.
+- **Affected modules:** client `router.tsx`, `AdminSidebar.tsx`, `AdminLayout.tsx`,
+  `WebsitePage` (`app/admin/website/*`), `SettingsPage` (`app/admin/settings/*`),
+  `components/admin/content/*`, `StickySaveBar.tsx`, `services/http/engagement.ts`,
+  `lib/i18n.ts`, `lib/permissions.ts`, `lib/contentRules.ts`, `lib/queryKeys.ts`,
+  `lib/validation.ts`; server `AdminSettingsController` (payment availability
+  projection), `StoreSettingsService`.
+
+### Implemented
+
+1. **One Website Management workspace (§1).** `/admin/website` with the eight
+   spec tabs (Homepage, Sliders & banners, Branding, Navigation, Pages, FAQ, SEO,
+   Media Library). Only the active tab mounts and fetches; every tab is
+   addressable through `?tab=` (plus `?section=`, `?view=`, `?page=`, `?placement=`)
+   and the default tab renders without a param. Retired screens were deleted and
+   their consumers repointed: `ContentHubPage`, `ContentPagesPage`,
+   `ContentEditorPage`, `MediaLibraryPage` no longer exist; `/admin/content*` and
+   `/admin/media` redirect into the workspace keeping their params, so old deep
+   links (incl. `?pending=1`-style links from the action centre and global search)
+   still land on the right record.
+2. **Homepage management mirrors the real storefront (§2).** The layout list is
+   built from the published `home` record's own blocks (ordered, hero excluded
+   because the carousel is edited on the sliders tab), so the numbering *is* the
+   storefront order, and each row carries the real status
+   (draft / published / scheduled / disabled) read from the CMS record. Rows link
+   to the single existing editor for that content — no second banner, promotion
+   or Daily-Offer editor. Daily Offer stays authoritative in the Phase 04
+   Marketing workspace; the row only reports placement/status and links there.
+   Sales-driven rails are labelled as such and are not hand-orderable.
+   Storefront preview is the existing `viewStore` action on every record editor
+   (homepage, page, FAQ, legal, per banner placement).
+3. **Unified sliders and banners (§3).** One panel manages hero slides and
+   promotional banners grouped by placement (home hero, home banners, catalog,
+   category, cart, checkout). Each placement declares its real storefront consumer
+   (link opened in a new tab) and no placement is offered without one. Images go
+   through `MediaPickerField` only — operators never see media UUIDs, JSON or
+   internal identifiers — and ordering, visibility, publication schedule,
+   destination link and localized text stay in the CMS record. Checkout banners
+   stay compact/non-disruptive.
+4. **Branding and contacts single authority (§4).** Store name, tagline, logo,
+   favicon and the social sharing image are authored once, in Website → Branding
+   (CMS `siteInfo`). The settings Store tab dropped its duplicate identity inputs
+   (including the hand-typed hy/ru hours block from BUG-011) and now shows a
+   pointer to that editor with copy that matches the glossary term. Phone, email,
+   address and social profiles stay in Settings → Store and continue to feed
+   header, footer, contact page, chat, invoice and realtime consumers from the
+   same records. Intentionally empty values are preserved: no default re-merge.
+5. **Navigation, pages, FAQ, SEO (§5/§6).** Header/footer navigation, CMS pages
+   (drafts, scheduled publication, revision history and restore included), legal
+   pages and FAQ are edited in one place each; the SEO panel was reduced to page
+   title, meta description, slug, social image and a search-result preview, while
+   canonicals, structured data, sitemap generation and indexing restrictions stay
+   internal and unreadable by operators. No delivery prices, hours or payment
+   availability are hand-typed into content anymore — operational values render
+   through the shared storefront components.
+6. **Media Library (§7).** Upload, search, folder organisation, preview, alt text,
+   replace, select and delete-with-usage-protection stay on the media tab using the
+   same `MediaPickerField` experience as CMS, products, variants, branding, slides
+   and banners. Private-file authorization and existing storage are untouched.
+7. **Settings rebuilt as an eight-tab workspace (§8).** `/admin/settings` tabs:
+   store information & contacts, delivery, payment methods, commercial & tax,
+   communication, integrations (Telegram), staff & permissions (Users), activity
+   history (audit log). `/admin/users` and `/admin/audit` were deleted and now
+   redirect into their tabs; the sidebar keeps one Settings entry. One
+   `react-hook-form` instance owns the document, but each tab declares the exact
+   document keys it owns (`SETTINGS_TAB_FIELDS`) and saves only those through the
+   existing validated contract with the loaded `version` as `expectedVersion`;
+   the server merges the partial payload, so tabs cannot overwrite each other.
+   Unsaved values survive tab switches (only a real pathname change is blocked by
+   the unsaved-changes dialog), the tab's save/revert actions are per tab, and a
+   409 shows a distinct conflict message while keeping the entered values.
+8. **Delivery settings one interface (§9).** Region table with per-region fee,
+   free-delivery threshold, transit days and enabled flag; pickup switch; methods;
+   schedule and holidays. The dead global-threshold input is gone: `pricing.ts`
+   proves the region value outranks it. Deleted regions stay deleted after save +
+   reload (BUG-004/008/013 preserved), `DeliveryTariffResolver` remains the only
+   authority for product page, cart, checkout and order placement, and historical
+   order fees are never rewritten.
+9. **Payment and tax (§10).** The payments tab reads the server's own
+   `paymentAvailability` projection, so an unconfigured online provider is shown
+   as not configured instead of looking operational; no credential field exists in
+   the workspace. The commercial tab keeps only the inputs the remaining pricing
+   and reporting code reads; `finance.taxMode` is the tax authority and the mirrored
+   top-level `vatRate` follows it. No new tax regime, rate or accounting surface was
+   introduced; confidential finance inputs survive a tax-mode switch.
+10. **Save/publication reliability (§11).** Traced Admin → API → MySQL → public
+    projection → storefront for every field in this scope. Statuses are separated
+    visually and in data (draft / published / scheduled / disabled / failed), saves
+    go through the central `invalidateDomain` mechanism (`settingsChanged`,
+    `contentChanged`), and the public projection follows without a rebuild. Failed
+    requests keep form values.
+11. **UX and cleanup (§12).** Dialog widths follow the design-system tokens:
+    confirmations `md` (448px), standard forms `xl` (672px), the media picker was
+    widened from `2xl` to `3xl` (1024px) to match the "complex editor" tier.
+    Retired ERP/CRM/accounting surfaces are absent from both workspaces. Dead
+    translations were pruned after verifying zero usages (`admin.settings.*`
+    duplicates, `admin.cms.identity.settingsHint`'s settings misuse,
+    `adminExtra.freeShippingThresholdLabel`, `admin.users.deleteConfirm*`,
+    `admin.users.deletedToast`, `admin.telegram.retry` — 8 lines per locale). The
+    glossary term for the branding tab was corrected to
+    **Ապրանքանիշ / Бренд**. e2e and verification scripts were repointed
+    (`run-e2e.mjs`, `run-sync-e2e.mjs`, `verify-ux.mjs`, `test-responsive.mjs`) and
+    `StickySaveBar` gained a stable `data-testid="sticky-save-submit"`.
+
+### Regression found and fixed inside this phase
+
+- **`/admin/reports/sales` lost its route.** The Phase 05 route rewrite dropped the
+  sales-report route while `SalesReportPage`, the sidebar entry, the dashboard
+  shortcut, `ROUTE_CAPABILITY_MAP` and the route-coverage test still referenced it,
+  which left an advertised sidebar link resolving to the 404 screen. The lazy route was
+  restored untouched (Phase 03 §8 surface, out of Phase 05 scope).
+- **`useBlocker(isDirty)` blocked tab switches.** Because a tab change is a
+  `setSearchParams` navigation, the boolean form blocked every switch and contradicted
+  "preserve unsaved values across tab switches". Replaced with a pathname-comparing
+  blocker, so switches are free and only real exits confirm.
+
+### Verification (this session)
+
+- Client: `tsc --noEmit` clean; Vitest **479 passed / 42 files**;
+  `check:guards` **28 rules PASS**.
+- Server: `php artisan test --filter="DeliveryUnificationTest|EngagementContractTest"`
+  **38 passed / 318 assertions**.
+- Live API (`server/.run/audit/p5_settings_tabs.py`, 28 checks **ALL PASS**): stale
+  `expectedVersion` → 409 `VERSION_CONFLICT` with the document untouched; store-tab
+  partial save bumps the version by exactly one and leaves regions, payment methods,
+  finance, store name, tagline, working hours, social links, communication, delivery
+  and volume tiers intact; the public projection follows the save without a rebuild
+  and never leaks `finance`; `taxMode=turnover` zeroes the mirrored `vatRate` while
+  preserving every confidential finance input; payments-tab save writes only the
+  method list and `paymentAvailability` follows it; full restore verified.
+- Live MySQL: `store_settings` row version advanced and rolled back, region count
+  stable at 1, 6 payment methods, `audit_logs` carries `settings.store.updated`.
+- Live browser (dev server :3000, real session): settings workspace
+  **31/31 PASS** (8 tabs, sole-panel mount, branding pointer, region table,
+  unsaved value survives a tab switch, exit is blocked and staying keeps the value,
+  sticky save + toast, no credential inputs, 3 tax modes, `/admin/users` → staff,
+  `/admin/audit` → history, single sidebar entry); website workspace
+  **14/14 PASS** (8 tabs addressable and one panel at a time, cold `?tab=home`,
+  restored sales report renders, branding tab owns the identity fields).
+- Pre-existing and not in scope: the admin dashboard renders duplicate React keys
+  for order numbers (`ORD-…`) in its recent-orders list, and two contracted-but-unused
+  client content hooks (`useContentVersions`, `usePreviewSiteContent`, documented in
+  `docs/API_CONTRACT.md`) have no UI consumer. Neither was introduced here; neither was
+  touched.
+
+### Blockers / remaining notes
+
+- Dependency pruning is deliberately **not** done: `cn` and `shadcn` have zero
+  references in `src`, `scripts` or `index.css`, but removing them requires
+  regenerating both `package-lock.json` and `bun.lock`; `tailwindcss-animate`
+  (tailwind.config.ts), `@tailwindcss/vite` and `@vitejs/plugin-react`
+  (vite.config.ts) are live and must stay.
+- The standalone `/admin/settings/telegram` route is intentionally kept: it renders
+  the *same* `TelegramPanel` as the Integrations tab so managers without settings
+  capability can still link their own chat. It is not a second editor.
+- `tax_configurations` stays empty for a `vat` mode document because
+  `StoreSettingsService::syncTaxConfiguration()` returns early when no default row
+  exists. `finance.vatRate` is the authority the pricing and reporting code reads;
+  no migration was invented for this phase.
+
+- **Status:** IMPLEMENTED, machine-verified (suites + live API + live MySQL + live
+  browser). Final manual acceptance stays with the operator, who alone can mark an
+  issue VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

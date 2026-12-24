@@ -9,6 +9,7 @@ import type {
   ProductReviewStatus,
   PublicStoreSettings,
   StoreSettings,
+  StoreSettingsPatch,
   User,
 } from '../types';
 import { adminUsersTransport } from './adminUsersTransport';
@@ -160,7 +161,7 @@ export function fetchAdminSettings(): Promise<StoreSettings> {
  * optimistic-concurrency `expectedVersion` the server enforces (409 on miss).
  */
 export function updateStoreSettings(
-  payload: Omit<StoreSettings, 'updatedAt'>,
+  payload: StoreSettingsPatch,
 ): Promise<StoreSettings> {
   const { version, ...body } = payload;
 

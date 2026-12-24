@@ -748,8 +748,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::post('customer-assignments/{assignment}/revoke', [AdminCustomerPricingController::class, 'revoke'])->whereNumber('assignment');
         });
 
-        // V8.3.2 §3 — practical CRM: notes, tags, follow-ups, classification.
-        // (Moved out of the pricing prefix; lives at /admin/customers/* + /admin/crm/*.)
+        // Phase 04 §2 — the advanced CRM (tags, follow-ups, classification)
+        // retired; simple notes + the directory live at /admin/crm/* below.
 
         // Tax configuration (taxConfig).
         Route::middleware('can.permission:taxConfig')->group(function (): void {
@@ -911,9 +911,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     });
 
     /* -----------------------------------------------------------------
-     |  V8.3.2 §3 — Customer CRM (customers grant). Notes, tags,
-     |  follow-ups and profile classification. Reads aggregate real
-     |  order/payment data; nothing here fabricates a metric.
+     |  Phase 04 §2/§3 — Customer CRM (customers grant), simplified to the
+     |  directory picker and simple internal notes. The advanced CRM (tags,
+     |  follow-ups, lifecycle classification) retired here; its historical
+     |  rows stay as protected archive and no active code reads them.
      | -------------------------------------------------------------- */
     Route::prefix('crm')->middleware('can.permission:customers')->group(function (): void {
         Route::get('customers', [AdminCustomerCrmController::class, 'indexCustomers']);
@@ -921,24 +922,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('customers/{customer}/notes', [AdminCustomerCrmController::class, 'storeNote'])->whereNumber('customer');
         Route::delete('customers/{customer}/notes/{note}', [AdminCustomerCrmController::class, 'destroyNote'])->whereNumber('customer')->whereNumber('note');
         Route::post('customers/{customer}/notes/{note}/pin', [AdminCustomerCrmController::class, 'pinNote'])->whereNumber('customer')->whereNumber('note');
-        Route::patch('customers/{customer}/profile', [AdminCustomerCrmController::class, 'updateProfile'])->whereNumber('customer');
-        Route::get('customers/{customer}/profile', [AdminCustomerCrmController::class, 'showProfile'])->whereNumber('customer');
 
-        // Directory + 360° overview. The retired browser CRM assembled these rows out of
-        // IndexedDB dumps; every figure now comes from one aggregate over the real tables.
+        // Directory + 360° overview. Every figure comes from one aggregate over
+        // the real order/payment/return tables — nothing is fabricated.
         Route::get('directory', [AdminCustomerDirectoryController::class, 'index']);
         Route::get('directory/overview', [AdminCustomerDirectoryController::class, 'overview']);
         Route::patch('customers/{customer}', [AdminCustomerDirectoryController::class, 'update'])->whereNumber('customer');
-
-        Route::get('tags', [AdminCustomerCrmController::class, 'indexTags']);
-        Route::get('customers/{customer}/tags', [AdminCustomerCrmController::class, 'indexCustomerTags'])->whereNumber('customer');
-        Route::post('tags', [AdminCustomerCrmController::class, 'storeTag']);
-        Route::post('customers/{customer}/tags/{tag}', [AdminCustomerCrmController::class, 'assignTag'])->whereNumber('customer')->whereNumber('tag');
-        Route::delete('customers/{customer}/tags/{tag}', [AdminCustomerCrmController::class, 'detachTag'])->whereNumber('customer')->whereNumber('tag');
-
-        Route::get('followups', [AdminCustomerCrmController::class, 'indexFollowups']);
-        Route::post('followups', [AdminCustomerCrmController::class, 'storeFollowup']);
-        Route::patch('followups/{followup}', [AdminCustomerCrmController::class, 'updateFollowup'])->whereNumber('followup');
-        Route::delete('followups/{followup}', [AdminCustomerCrmController::class, 'destroyFollowup'])->whereNumber('followup');
     });
 });

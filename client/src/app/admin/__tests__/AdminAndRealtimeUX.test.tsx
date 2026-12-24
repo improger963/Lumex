@@ -17,7 +17,7 @@ import type { AdminProduct, ChatConversation, Order, User } from '../../../servi
 import { useAuthStore } from '../../../store/authStore';
 import { queryKeys } from '../../../lib/queryKeys';
 import { AdminLayout } from '../AdminLayout';
-import { ChatsPage } from '../ChatsPage';
+import { ChatsPanel } from '../ChatsPage';
 import { OrdersListPage } from '../OrdersListPage';
 import { ProductsListPage } from '../ProductsListPage';
 import { ProductFormPage } from '../ProductFormPage';
@@ -784,16 +784,23 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
       expect(saveRegion.className).toContain('hidden sm:flex');
     });
 
-    // Wait for SettingsPage sections and confirm dynamic header offset class (never scroll-mt-24)
+    // Wait for the active tab's section and confirm dynamic header offset class (never scroll-mt-24)
     await waitFor(() => {
-      expect(container.querySelector('#store-identity')).toBeTruthy();
+      expect(container.querySelector('#settings-store')).toBeTruthy();
     });
-    const sectionEl = container.querySelector('#store-identity');
+    const sectionEl = container.querySelector('#settings-store');
     expect(sectionEl?.className).toContain('scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]');
     expect(sectionEl?.className).not.toContain('scroll-mt-24');
 
-    const deliverySection = container.querySelector('#delivery-management')!;
-    expect(deliverySection).toBeTruthy();
+    // Phase 05 §8 — only the active tab mounts, so the delivery assertions run
+    // after switching to the delivery tab.
+    fireEvent.click(
+      screen.getByRole('tab', { name: i18n.t('delivery.admin.settingsTitle') }),
+    );
+    await waitFor(() => {
+      expect(container.querySelector('#settings-delivery')).toBeTruthy();
+    });
+    const deliverySection = container.querySelector('#settings-delivery')!;
     expect(container.querySelector('#shipping-methods')).toBeNull();
     expect(container.querySelector('#delivery-schedule')).toBeNull();
     expect(container.querySelector('[name="freeShippingThreshold"]')).toBeNull();
@@ -807,7 +814,9 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
     fireEvent.change(container.querySelector('[name="regions.0.freeAbove"]')!, { target: { value: '0' } });
     expect(container.querySelector('[name="regions.0.transitDays.min"]')).toBeTruthy();
     expect(container.querySelector('[name="regions.0.transitDays.max"]')).toBeTruthy();
-    fireEvent.click(deliverySection.querySelector(`button[aria-label="${i18n.t('admin.common.delete')}"]`)!);
+    fireEvent.click(
+      deliverySection.querySelector(`button[aria-label^="${i18n.t('admin.common.delete')}"]`)!,
+    );
     await waitFor(() => expect(container.querySelector('[name="regions.0.name.hy"]')).toBeNull());
 
     unmount();
@@ -948,7 +957,7 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
     const { unmount, queryClient } = renderWithProviders(
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
-          <Route path="chats" element={<ChatsPage />} />
+          <Route path="chats" element={<ChatsPanel />} />
         </Route>
       </Routes>,
       { initialEntries: ['/admin/chats'] },

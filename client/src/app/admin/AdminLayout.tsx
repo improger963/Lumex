@@ -28,6 +28,7 @@ import { useActionCenter } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { useCrossTabSync } from '../../hooks/useCommunication';
 import { useScrollThreshold } from '../../hooks/useScrollThreshold';
+import { WEBSITE_TABS } from '../../lib/contentRules';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { cn } from '../../lib/utils';
@@ -38,24 +39,6 @@ import {
   useTopic,
 } from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
-
-/** /admin/content/<segment> → i18n leaf under admin.cms.kinds. */
-const CONTENT_TITLE_KEYS: Record<string, string> = {
-  'site-info': 'siteInfo',
-  navigation: 'navigation',
-  home: 'home',
-  slider: 'slider',
-  'daily-offer': 'dailyOffer',
-  banners: 'banners',
-  announcement: 'announcement',
-  benefits: 'benefits',
-  cta: 'cta',
-  faq: 'faq',
-  seo: 'seo',
-  legal: 'legal',
-  pages: 'pages',
-  media: 'media',
-};
 
 export function AdminLayout() {
   const user = useAuthStore((s) => s.user);
@@ -188,11 +171,7 @@ function AuthenticatedAdminLayout() {
   });
 
   const getPageTitle = (pathname: string): string => {
-    if (pathname.startsWith('/admin/content')) {
-      const segment = pathname.split('/')[3];
-      const titleKey = segment ? CONTENT_TITLE_KEYS[segment] : undefined;
-      return titleKey ? t(`admin.cms.kinds.${titleKey}`) : t('admin.sidebar.cms');
-    }
+    if (pathname.startsWith('/admin/website')) return t('admin.website.title');
     if (pathname.startsWith('/admin/action-center')) return t('adminActionCenter.title');
     if (pathname.startsWith('/admin/products/new')) return t('admin.products.form.newTitle');
     if (pathname.startsWith('/admin/products/')) return t('admin.products.form.editTitle');
@@ -201,14 +180,16 @@ function AuthenticatedAdminLayout() {
     if (pathname.startsWith('/admin/brands')) return t('admin.sidebar.brands');
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');
     if (pathname.startsWith('/admin/orders')) return t('admin.sidebar.orders');
-    if (pathname.startsWith('/admin/moderation')) return t('adminExtra.moderationTitle');
-    if (pathname.startsWith('/admin/chats')) return t('admin.sidebar.chats');
-    if (pathname.startsWith('/admin/outbox')) return t('admin.sidebar.outbox');
+    if (pathname.startsWith('/admin/communication')) return t('admin.communication.title');
+    if (pathname.startsWith('/admin/marketing')) return t('admin.marketing.title');
     if (pathname.startsWith('/admin/promotions')) return t('admin.sidebar.promotions');
     if (pathname.startsWith('/admin/coupons')) return t('admin.sidebar.coupons');
-    if (pathname.startsWith('/admin/users')) return t('admin.sidebar.users');
+    if (pathname.startsWith('/admin/users')) return t('admin.sidebar.settings');
+    // Phase 05 §8 — staff management and the activity log are settings tabs, so
+    // their retired routes resolve to the workspace label.
+    if (pathname.startsWith('/admin/settings/telegram')) return t('admin.telegram.title');
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');
-    if (pathname.startsWith('/admin/audit')) return t('adminExtra.auditTitle');
+    if (pathname.startsWith('/admin/audit')) return t('admin.sidebar.settings');
     if (pathname.startsWith('/admin/reports')) return t('adminV83.nav.salesReport');
     return t('admin.sidebar.dashboard');
   };
@@ -230,14 +211,21 @@ function AuthenticatedAdminLayout() {
     } else if (pathname.startsWith('/admin/orders/')) {
       items.push({ label: t('admin.sidebar.orders'), to: '/admin/orders' });
       items.push({ label: t('admin.orderDetail') });
-    } else if (pathname.startsWith('/admin/content') && pathname !== '/admin/content') {
-      items.push({ label: t('admin.sidebar.cms'), to: '/admin/content' });
-      items.push({ label: getPageTitle(pathname) });
+    } else if (pathname.startsWith('/admin/website')) {
+      // Phase 05 §1 — the active tab is the second crumb, so the operator can see
+      // which part of the workspace they are editing.
+      const tab = new URLSearchParams(location.search).get('tab');
+      if (tab && (WEBSITE_TABS as readonly string[]).includes(tab)) {
+        items.push({ label: t('admin.website.title'), to: '/admin/website' });
+        items.push({ label: t(`admin.website.tabs.${tab}`) });
+      } else {
+        items.push({ label: t('admin.website.title') });
+      }
     } else {
       items.push({ label: getPageTitle(pathname) });
     }
     return items;
-  }, [location.pathname, t]);
+  }, [location.pathname, location.search, t]);
 
   if (!user || (role !== 'admin' && role !== 'manager')) {
     const nextTarget = encodeURIComponent(`${location.pathname}${location.search}`);

@@ -501,11 +501,12 @@ async function run() {
     await page.locator('[data-testid="save-template-btn"]').click();
 
     // Admin disables Telegram -> Floating menu hides Telegram
-    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
+    // Phase 05 §8 — communication is a tab of the settings workspace.
+    await page.goto(`${BASE_URL}/admin/settings?tab=communication`, { waitUntil: 'networkidle' });
     const tgSwitch = page.locator('[data-testid="settings-telegram-enabled"]');
     await tgSwitch.waitFor({ state: 'visible' });
     await tgSwitch.click();
-    await page.locator('form button[type="submit"]:visible').first().click();
+    await page.locator('[data-testid="sticky-save-submit"]').click();
     // The commit is asynchronous: wait for the saved toast instead of a fixed
     // delay, otherwise the storefront can read the pre-save settings.
     await page.locator('[data-sonner-toast]').first().waitFor({ state: 'visible', timeout: 15000 });
@@ -528,9 +529,9 @@ async function run() {
     await page.locator('[data-testid="floating-contact-trigger"]').click();
 
     // Restore Telegram enabled
-    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}/admin/settings?tab=communication`, { waitUntil: 'networkidle' });
     await page.locator('[data-testid="settings-telegram-enabled"]').click();
-    await page.locator('form button[type="submit"]:visible').first().click();
+    await page.locator('[data-testid="sticky-save-submit"]').click();
     await page.locator('[data-sonner-toast]').first().waitFor({ state: 'visible', timeout: 15000 });
 
     // Pick a non-variant in-stock product, set stock to 0, subscribe, restock, verify bell

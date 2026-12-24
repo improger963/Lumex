@@ -4,6 +4,7 @@ import {
   Navigate,
   Outlet,
   useParams,
+  useSearchParams,
   type RouteObject,
 } from 'react-router-dom';
 import { RequireAdminRole } from './components/admin/RequireAdminRole';
@@ -29,6 +30,81 @@ function RootLayout() {
 function BrandsSlugRedirect() {
   const { slug } = useParams();
   return <Navigate to={slug ? `/brand/${slug}` : '/brands'} replace />;
+}
+
+/**
+ * Phase 04 §5 — legacy marketing routes fold into the single workspace,
+ * carrying every query param through so deep links (e.g. the CMS editor's
+ * `?product=` pre-filter) keep working.
+ */
+function MarketingWorkspaceRedirect({ view }: { view: 'promotions' | 'coupons' }) {
+  const [searchParams] = useSearchParams();
+  const next = new URLSearchParams(searchParams);
+  next.set('view', view);
+  return <Navigate to={{ pathname: '/admin/marketing', search: `?${next.toString()}` }} replace />;
+}
+
+/**
+ * Phase 04 §7 — legacy communication routes fold into the single workspace.
+ * Every query param is carried through and the `tab` param only defaults when
+ * absent, so deep links like `/admin/moderation?tab=callbacks&pending=1` keep
+ * landing on the exact same surface.
+ */
+function CommunicationWorkspaceRedirect({ defaultTab }: { defaultTab: string }) {
+  const [searchParams] = useSearchParams();
+  const next = new URLSearchParams(searchParams);
+  if (!next.get('tab')) next.set('tab', defaultTab);
+  return <Navigate to={{ pathname: '/admin/communication', search: `?${next.toString()}` }} replace />;
+}
+
+/**
+ * Phase 05 §1 — the fragmented CMS screens are one Website Management workspace.
+ * Every old URL still resolves: the segment decides the tab (and that tab's own
+ * view), and all other query params are carried through, so a bookmark or a link
+ * written before the consolidation lands on the same editor instead of a 404.
+ * The daily offer is the exception — Phase 04 made Marketing its authoritative
+ * editor, so that legacy segment keeps pointing there.
+ */
+const LEGACY_CMS_SEGMENTS: Record<
+  string,
+  { pathname: string; tab?: string; view?: string; section?: string }
+> = {
+  'site-info': { pathname: '/admin/website', tab: 'branding' },
+  navigation: { pathname: '/admin/website', tab: 'navigation' },
+  home: { pathname: '/admin/website', tab: 'home', section: 'blocks' },
+  banners: { pathname: '/admin/website', tab: 'sliders', view: 'banners' },
+  slider: { pathname: '/admin/website', tab: 'sliders', view: 'hero' },
+  'daily-offer': { pathname: '/admin/marketing', view: 'daily-offer' },
+  announcement: { pathname: '/admin/website', tab: 'home', section: 'announcement' },
+  benefits: { pathname: '/admin/website', tab: 'home', section: 'benefits' },
+  cta: { pathname: '/admin/website', tab: 'home', section: 'cta' },
+  faq: { pathname: '/admin/website', tab: 'faq' },
+  seo: { pathname: '/admin/website', tab: 'seo' },
+  legal: { pathname: '/admin/website', tab: 'pages', view: 'legal' },
+};
+
+function LegacyContentRedirect() {
+  const { kind } = useParams<{ kind: string }>();
+  const [searchParams] = useSearchParams();
+  const target = kind ? LEGACY_CMS_SEGMENTS[kind] : undefined;
+  const next = new URLSearchParams(searchParams);
+  if (!target) {
+    return <Navigate to={{ pathname: '/admin/website', search: `?${next.toString()}` }} replace />;
+  }
+  if (target.tab) next.set('tab', target.tab);
+  if (target.view) next.set('view', target.view);
+  if (target.section) next.set('section', target.section);
+  return <Navigate to={{ pathname: target.pathname, search: `?${next.toString()}` }} replace />;
+}
+
+/** `/admin/content/pages/<slug>` → the pages tab with that page selected. */
+function LegacyContentPageRedirect() {
+  const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  const next = new URLSearchParams(searchParams);
+  next.set('tab', 'pages');
+  if (slug) next.set('page', slug);
+  return <Navigate to={{ pathname: '/admin/website', search: `?${next.toString()}` }} replace />;
 }
 
 let cachedGuardedAccountLayout: ComponentType | null = null;
@@ -461,96 +537,95 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            path: 'promotions',
+            path: 'marketing',
             lazy: async () => {
-              const { PromotionsPage } = await import('./app/admin/PromotionsPage');
-              return { Component: PromotionsPage };
+              const { MarketingWorkspacePage } = await import(
+                './app/admin/MarketingWorkspacePage'
+              );
+              return { Component: MarketingWorkspacePage };
             },
           },
           {
-            // The old product-discount table is now one view of the central page.
+            // Phase 04 §5 — one marketing workspace; the old destinations are
+            // tabs of it now.
+            path: 'promotions',
+            element: <MarketingWorkspaceRedirect view="promotions" />,
+          },
+          {
+            // The old product-discount table is now one view of the workspace.
             path: 'discounts',
-            element: <Navigate to="/admin/promotions?tab=active" replace />,
+            element: (
+              <Navigate to="/admin/marketing?view=promotions&tab=active" replace />
+            ),
           },
           {
             path: 'coupons',
-            lazy: async () => {
-              const { CouponsPage } = await import('./app/admin/CouponsPage');
-              return { Component: CouponsPage };
-            },
+            element: <MarketingWorkspaceRedirect view="coupons" />,
           },
           {
             // Category/brand rules moved into the central promotion editor.
             path: 'promo-rules',
-            element: <Navigate to="/admin/promotions?kind=category" replace />,
+            element: (
+              <Navigate to="/admin/marketing?view=promotions&kind=category" replace />
+            ),
           },
           {
-            path: 'moderation',
+            path: 'communication',
             lazy: async () => {
-              const { ModerationPage } = await import('./app/admin/ModerationPage');
-              return { Component: ModerationPage };
+              const { CommunicationWorkspacePage } = await import(
+                './app/admin/CommunicationWorkspacePage'
+              );
+              return { Component: CommunicationWorkspacePage };
             },
+          },
+          {
+            // Phase 04 §7 — one communication workspace; the old moderation,
+            // chat and outbox destinations are tabs of it now.
+            path: 'moderation',
+            element: <CommunicationWorkspaceRedirect defaultTab="reviews" />,
           },
           {
             path: 'chats',
-            lazy: async () => {
-              const { ChatsPage } = await import('./app/admin/ChatsPage');
-              return { Component: ChatsPage };
-            },
+            element: <CommunicationWorkspaceRedirect defaultTab="chat" />,
           },
           {
             path: 'outbox',
+            element: <CommunicationWorkspaceRedirect defaultTab="history" />,
+          },
+          {
+            // Phase 05 §1 — one Website Management workspace for every CMS surface.
+            path: 'website',
             lazy: async () => {
-              const { OutboxPage } = await import('./app/admin/OutboxPage');
-              return { Component: OutboxPage };
+              const { WebsiteWorkspacePage } = await import(
+                './app/admin/WebsiteWorkspacePage'
+              );
+              return { Component: WebsiteWorkspacePage };
             },
           },
           {
             path: 'content',
-            lazy: async () => {
-              const { ContentHubPage } = await import('./app/admin/ContentHubPage');
-              return { Component: ContentHubPage };
-            },
+            element: <Navigate to="/admin/website?tab=home" replace />,
           },
           {
             path: 'content/pages',
-            lazy: async () => {
-              const { ContentPagesPage } = await import(
-                './app/admin/ContentPagesPage'
-              );
-              return { Component: ContentPagesPage };
-            },
+            element: <Navigate to="/admin/website?tab=pages" replace />,
           },
           {
             path: 'content/pages/:slug',
-            lazy: async () => {
-              const { ContentPagesPage } = await import(
-                './app/admin/ContentPagesPage'
-              );
-              return { Component: ContentPagesPage };
-            },
+            element: <LegacyContentPageRedirect />,
           },
           {
             path: 'content/media',
-            lazy: async () => {
-              const { MediaLibraryPage } = await import(
-                './app/admin/MediaLibraryPage'
-              );
-              return { Component: MediaLibraryPage };
-            },
+            element: <Navigate to="/admin/website?tab=media" replace />,
           },
           {
             path: 'content/:kind',
-            lazy: async () => {
-              const { ContentEditorPage } = await import(
-                './app/admin/ContentEditorPage'
-              );
-              return { Component: ContentEditorPage };
-            },
+            element: <LegacyContentRedirect />,
           },
           {
             // Phase 03 §8 — the single sales report replaces the retired
-            // finance/treasury/payments/refunds consoles.
+            // finance/treasury/payments/refunds consoles. Phase 05 leaves it
+            // untouched: it is not part of the website or settings workspaces.
             path: 'reports/sales',
             lazy: async () => {
               const { SalesReportPage } = await import('./app/admin/SalesReportPage');
@@ -558,23 +633,9 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            path: 'crm/followups',
-            lazy: async () => {
-              const { default: FollowUpsPage } = await import('./app/admin/FollowUpsPage');
-              return { Component: FollowUpsPage };
-            },
-          },
-          {
+            // Phase 05 §8 — staff management is a tab of the settings workspace.
             path: 'users',
-            lazy: async () => {
-              const { UsersPage } = await import('./app/admin/UsersPage');
-              const GuardedUsers = () => (
-                <RequireAdminRole allowed={['admin']}>
-                  <UsersPage />
-                </RequireAdminRole>
-              );
-              return { Component: GuardedUsers };
-            },
+            element: <Navigate to="/admin/settings?tab=staff" replace />,
           },
           {
             path: 'settings',
@@ -601,16 +662,9 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            // Phase 05 §8 — the activity log is a tab of the settings workspace.
             path: 'audit',
-            lazy: async () => {
-              const { AuditLogPage } = await import('./app/admin/AuditLogPage');
-              const GuardedAudit = () => (
-                <RequireAdminRole allowed={['admin']}>
-                  <AuditLogPage />
-                </RequireAdminRole>
-              );
-              return { Component: GuardedAudit };
-            },
+            element: <Navigate to="/admin/settings?tab=history" replace />,
           },
         ],
       },

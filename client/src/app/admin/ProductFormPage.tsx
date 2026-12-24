@@ -858,8 +858,8 @@ export function ProductFormPage() {
       price: values.originalPrice,
       attributes: selectedAttributes,
       ...(canSeeCost ? { cost: values.cost } : {}),
-      // Promotions live in /admin/promotions; omitting `discount` keeps the
-      // stored campaign (name, campaignId, draft, archived) untouched.
+      // Promotions live in the marketing workspace; omitting `discount` keeps
+      // the stored campaign (name, campaignId, draft, archived) untouched.
       categoryId: values.categoryId,
       brandId: values.brandId,
       images: values.images,
@@ -2142,7 +2142,7 @@ export function ProductFormPage() {
                             className="border-lime-700/40 text-lime-700 hover:bg-lime-50"
                             nativeButton={false}
                             render={
-                              <Link to={`/admin/promotions?product=${encodeURIComponent(id)}`} />
+                              <Link to={`/admin/marketing?view=promotions&product=${encodeURIComponent(id)}`} />
                             }
                           >
                             <ExternalLink className="size-4" aria-hidden="true" />
@@ -2154,7 +2154,7 @@ export function ProductFormPage() {
                             nativeButton={false}
                             render={
                               <Link
-                                to={`/admin/promotions?product=${encodeURIComponent(id)}&new=1`}
+                                to={`/admin/marketing?view=promotions&product=${encodeURIComponent(id)}&new=1`}
                               />
                             }
                           >

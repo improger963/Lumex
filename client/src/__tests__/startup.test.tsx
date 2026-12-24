@@ -7,7 +7,8 @@ import { useContentTranslator, useHeroContent, useSiteBrand } from '../hooks/use
 import { CmsBannerSlot } from '../components/common/CmsBannerSlot';
 import { HomeBelowFold } from '../components/home/HomeBelowFold';
 import { ContentKindForm } from '../components/admin/content/ContentKindForm';
-import { ContentHubPage } from '../app/admin/ContentHubPage';
+import { WebsiteWorkspacePage } from '../app/admin/WebsiteWorkspacePage';
+import { WEBSITE_TABS } from '../lib/contentRules';
 import { BrandProvider } from '../lib/brandContext';
 import { usePageSeo } from '../lib/seo';
 import type { ContentDataByKind, ContentKind, PublicSiteContent } from '../services/types';
@@ -230,7 +231,7 @@ describe('CMS consolidation regressions', () => {
     seo: { titleTemplate: '%s — LUMEX', defaultDescription: empty, hreflang: { hy: 'hy', ru: 'ru' }, overrides: [] },
     pages: {}, mediaUrls: {}, ...patch,
   });
-  function setup(data: PublicSiteContent) {
+  function setup(data: PublicSiteContent, route = '/catalog') {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     capturedClient = client;
     client.setQueryData(queryKeys.content.public, data);
@@ -239,7 +240,7 @@ describe('CMS consolidation regressions', () => {
     client.setQueryData(queryKeys.brands, []);
     client.setQueryData(queryKeys.catalogFacetsList({}), { categoryCounts: {}, brandCounts: {}, total: 0 });
     client.setQueryData(queryKeys.media.all, []);
-    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}><I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/catalog']}><BrandProvider value={{ brandName: 'CMS Brand', legalName: '', taxId: '', titleTemplate: '%s — LUMEX' }}>{children}</BrandProvider></MemoryRouter></I18nextProvider></QueryClientProvider>;
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}><I18nextProvider i18n={i18n}><MemoryRouter initialEntries={[route]}><BrandProvider value={{ brandName: 'CMS Brand', legalName: '', taxId: '', titleTemplate: '%s — LUMEX' }}>{children}</BrandProvider></MemoryRouter></I18nextProvider></QueryClientProvider>;
     return { client, wrapper };
   }
   function Editor({ kind, initial }: { kind: ContentKind; initial: ContentDataByKind[ContentKind] }) {
@@ -312,25 +313,42 @@ describe('CMS consolidation regressions', () => {
     expect(title.closest('fieldset')?.disabled).toBe(false);
     expect(JSON.parse(screen.getByTestId('cms-draft').textContent!)).toHaveProperty('contentSource', 'standalone');
   });
-  it('organizes the CMS into five groups with unique editing destinations', () => {
-    const { client, wrapper } = setup(content());
+  it('replaces the CMS hub with one eight-tab workspace that mounts only the active tab', () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}', { status: 404 }));
+    useAuthStore.setState({ role: 'admin' });
+    const { client, wrapper } = setup(content(), '/admin/website');
     client.setQueryData(queryKeys.content.list(), []);
     client.setQueryData(queryKeys.content.completeness, []);
-    useAuthStore.setState({ role: 'admin' });
-    render(<ContentHubPage />, { wrapper });
-    for (const group of ['identity', 'merchandising', 'navigation', 'seo', 'library']) {
-      expect(screen.getByRole('heading', { name: i18n.t(`admin.cms.groups.${group}`) })).toBeTruthy();
+    render(<WebsiteWorkspacePage />, { wrapper });
+    for (const tab of WEBSITE_TABS) {
+      expect(screen.getByRole('tab', { name: i18n.t(`admin.website.tabs.${tab}`) })).toBeTruthy();
     }
-    const destinations = [...document.querySelectorAll('a[href^="/admin/content/"]')].map((link) => link.getAttribute('href'));
-    expect(destinations).toHaveLength(14);
-    expect(new Set(destinations).size).toBe(destinations.length);
+    // The homepage tab is the default surface; no retired /admin/content link survives.
+    expect(screen.getByRole('heading', { name: i18n.t('admin.website.layout.title') })).toBeTruthy();
+    expect(document.querySelector('a[href^="/admin/content/"]')).toBeNull();
+    // Only the active tab mounts: the media library search input is absent.
+    const mediaSearch = `input[placeholder="${i18n.t('admin.cms.mediaPicker.search')}"]`;
+    expect(document.querySelector(mediaSearch)).toBeNull();
+    fetch.mockRestore();
+  });
+  it('mounts the requested workspace tab instead of every editor', () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}', { status: 404 }));
+    useAuthStore.setState({ role: 'admin' });
+    const { client, wrapper } = setup(content(), '/admin/website?tab=media');
+    client.setQueryData(queryKeys.content.list(), []);
+    client.setQueryData(queryKeys.content.completeness, []);
+    client.setQueryData(queryKeys.media.all, []);
+    render(<WebsiteWorkspacePage />, { wrapper });
+    expect(document.querySelector(`input[placeholder="${i18n.t('admin.cms.mediaPicker.search')}"]`)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: i18n.t('admin.website.layout.title') })).toBeNull();
+    fetch.mockRestore();
   });
   it('keeps one identity editing location and uses media pickers', () => {
     const { wrapper } = setup(content());
     render(<Editor kind="siteInfo" initial={content().siteInfo} />, { wrapper });
     expect(document.getElementById('site-logo-pick')?.tagName).toBe('BUTTON');
     expect(document.getElementById('site-favicon-pick')?.tagName).toBe('BUTTON');
-    expect(screen.getByRole('link', { name: i18n.t('admin.cms.kinds.seo') }).getAttribute('href')).toBe('/admin/content/seo');
+    expect(screen.getByRole('link', { name: i18n.t('admin.cms.kinds.seo') }).getAttribute('href')).toBe('/admin/website?tab=seo');
     fireEvent.change(document.getElementById('site-tagline-hy')!, { target: { value: 'New tagline' } });
     const draft = JSON.parse(screen.getByTestId('cms-draft').textContent!);
     expect(draft.taglineSource).toBe('cms');
@@ -347,9 +365,9 @@ describe('CMS consolidation regressions', () => {
     expect(document.querySelector('[id^="hero-head"]')).toBeNull();
     expect(screen.queryByDisplayValue('Inline benefits')).toBeNull();
     expect(screen.queryByDisplayValue('Inline CTA')).toBeNull();
-    expect(document.querySelector('a[href="/admin/content/slider"]')).toBeTruthy();
-    expect(document.querySelector('a[href="/admin/content/benefits"]')).toBeTruthy();
-    expect(document.querySelector('a[href="/admin/content/cta"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/admin/website?tab=sliders&view=hero"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/admin/website?tab=home&section=benefits"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/admin/website?tab=home&section=cta"]')).toBeTruthy();
     fireEvent.click(document.getElementById('blk-en-benefits')!);
     const draft = JSON.parse(screen.getByTestId('cms-draft').textContent!);
     expect(draft.blocks[0]).toEqual(home.blocks[0]);

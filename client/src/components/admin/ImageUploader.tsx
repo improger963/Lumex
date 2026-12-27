@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { LumexImage } from '../common/LumexImage';
+import { ProductImageViewer } from '../common/ProductImageViewer';
 import { InlineProgressTrack } from '../common/MotionPrimitives';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -40,6 +41,7 @@ export function ImageUploader({
   const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
   const [replacementUrl, setReplacementUrl] = useState('');
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [viewerIdx, setViewerIdx] = useState<number | null>(null);
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -229,7 +231,15 @@ export function ImageUploader({
                 dragIdx === idx && 'scale-[0.98] opacity-60 ring-2 ring-lime-600 motion-reduce:scale-100',
               )}
             >
-              <div className="aspect-square w-full bg-surface-muted">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewerIdx(idx);
+                }}
+                aria-label={t('product.openGallery', { name: `#${idx + 1}` })}
+                className="block aspect-square w-full cursor-zoom-in bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700"
+              >
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
@@ -239,7 +249,7 @@ export function ImageUploader({
                   sizes="(max-width: 640px) 45vw, 220px"
                   className="size-full"
                 />
-              </div>
+              </button>
 
               {idx === 0 && (
                 <Badge variant="status" className="absolute top-2 left-2 shadow-1">
@@ -315,6 +325,14 @@ export function ImageUploader({
       )}
 
       {error && <p className="text-caption text-lumex-error-text">{error}</p>}
+
+      <ProductImageViewer
+        open={viewerIdx !== null}
+        onOpenChange={(open) => { if (!open) setViewerIdx(null); }}
+        images={images}
+        index={viewerIdx ?? 0}
+        onIndexChange={setViewerIdx}
+      />
       <Dialog open={replaceIndex !== null} onOpenChange={(open) => { if (!open) setReplaceIndex(null); }}>
         <DialogContent width="lg" className="lumex-admin-surface">
           <DialogHeader><DialogTitle>{t('admin.cms.mediaPicker.replace')}</DialogTitle></DialogHeader>

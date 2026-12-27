@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   Archive,
@@ -23,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
+import { CategoryImageField } from '../../components/admin/CategoryImageField';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { CollapseRegion, InlineProgressTrack } from '../../components/common/MotionPrimitives';
@@ -106,6 +107,7 @@ export function CategoriesPage() {
   });
 
   const {
+    control,
     register,
     handleSubmit,
     watch,
@@ -116,7 +118,6 @@ export function CategoriesPage() {
   } = form;
 
   const nameHy = watch('name.hy');
-  const artworkUrl = watch('image') ?? '';
   useEffect(() => {
     if (!slugManual && !editing) {
       setValue('slug', nameHy.trim() ? slugify(nameHy) : '', {
@@ -197,7 +198,11 @@ export function CategoriesPage() {
         name: values.name,
         slug: values.slug,
         parentId: values.parentId || null,
-        image: values.image || undefined,
+        // Always carry the key so clearing the image persists: an empty value
+        // reaches the server as null (ConvertEmptyStringsToNull) and UpsertCategory
+        // only skips the column when the key is absent. Re-sending an unchanged URL
+        // is a no-op, so editing other fields never wipes the picture.
+        image: values.image ?? '',
       };
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, payload });
@@ -713,7 +718,7 @@ export function CategoriesPage() {
       )}
 
       <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
-        <DialogContent width="xl" className="lumex-admin-surface" showCloseButton={!saving}>
+        <DialogContent width="lg" className="lumex-admin-surface" showCloseButton={!saving}>
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -793,20 +798,20 @@ export function CategoriesPage() {
               </select>
             </FieldWrapper>
 
-            <FieldWrapper
-              htmlFor="cat-image"
-              label={t('admin.categories.image')}
-              error={errors.image?.message ? t(errors.image.message) : undefined}
-            >
-              <Input
-                id="cat-image"
-                type="url"
-                placeholder="https://..."
-                {...register('image')}
-              />
-              <p className="text-caption text-ink-muted">{t('admin.categories.artworkHint')}</p>
-              <LumexImage src={artworkUrl} alt={nameHy || t('admin.categories.image')} fallbackIcon={FolderTree} fit="cover" width={1200} height={900} className="aspect-[4/3] w-full max-w-sm rounded-category bg-surface-muted" />
-            </FieldWrapper>
+            <Controller
+              control={control}
+              name="image"
+              render={({ field }) => (
+                <CategoryImageField
+                  id="cat-image"
+                  label={t('admin.categories.image')}
+                  value={field.value ?? ''}
+                  alt={nameHy || undefined}
+                  error={errors.image?.message ? t(errors.image.message) : undefined}
+                  onChange={field.onChange}
+                />
+              )}
+            />
             </DialogBody>
 
             <DialogFooter>

@@ -622,6 +622,14 @@ export const productVariantSchema = z.object({
   color: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
   finish: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
   size: z.string().trim().max(80, { message: 'productEditor.invalidValue' }).optional(),
+  // Swatch colour for professional selectors. Empty string means "no swatch" and
+  // is sent as null so the server clears it (matches ProductVariantRequest).
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#?[0-9a-fA-F]{6}$/, { message: 'productEditor.invalidValue' })
+    .or(z.literal(''))
+    .optional(),
   price: z.number({ message: 'validation.required' }).min(0, { message: 'validation.pricePositive' }),
   cost: z.number().min(0, { message: 'validation.required' }).nullable(),
   isActive: z.boolean(),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   CellContext,
@@ -42,6 +43,7 @@ import {
 import { describeBulkDiscountOutcome } from '../../lib/promotions';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
+import { ProductImageViewer } from '../../components/common/ProductImageViewer';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import type { DataTableSortState } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -52,6 +54,7 @@ import { StockBadge } from '../../components/common/StockBadge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
 import { Button } from '../../components/ui/button';
+import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
@@ -142,6 +145,97 @@ function toApiSort(next: DataTableSortState): AdminProductSort {
   return next.dir === 'asc' ? 'createdAt_asc' : 'createdAt_desc';
 }
 
+/**
+ * Admin product thumbnail: a 90x90 frame where the subject fills ~90-95% of the
+ * box (minimal inset, `contain` so nothing is cropped or distorted) and a larger
+ * preview appears on hover. The preview is portalled to <body> with fixed
+ * coordinates because the table body virtualizes inside an overflow + transform
+ * scroll container, which would clip an absolutely-positioned child.
+ */
+function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick?: () => void }) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [preview, setPreview] = useState<{ left: number; top: number } | null>(null);
+
+  const openPreview = () => {
+    const el = hostRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const size = 260;
+    // Prefer the right side; flip left when it would leave the viewport.
+    let left = r.right + 10;
+    if (left + size > window.innerWidth - 8) left = Math.max(8, r.left - size - 10);
+    // Center vertically on the thumbnail, clamped inside the viewport.
+    let top = r.top + r.height / 2 - size / 2;
+    top = Math.min(Math.max(8, top), window.innerHeight - size - 8);
+    setPreview({ left, top });
+  };
+
+  // A scroll or resize would strand a fixed preview away from its cell.
+  useEffect(() => {
+    if (!preview) return;
+    const close = () => setPreview(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [preview]);
+
+  return (
+    <div
+      ref={hostRef}
+      onMouseEnter={openPreview}
+      onMouseLeave={() => setPreview(null)}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? alt : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={cn(
+        'size-[90px] shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface',
+        onClick && 'cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
+      )}
+    >
+      <LumexImage
+        src={src}
+        alt={alt}
+        fit="contain"
+        containPad="p-1"
+        sizes="90px"
+        className="size-full"
+      />
+      {preview &&
+        createPortal(
+          <div
+            role="presentation"
+            className="pointer-events-none fixed z-50 size-[260px] overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
+            style={{ left: preview.left, top: preview.top }}
+          >
+            <LumexImage
+              src={src}
+              alt=""
+              fit="contain"
+              containPad="p-3"
+              sizes="260px"
+              className="size-full"
+            />
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
 export function ProductsListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -198,6 +292,7 @@ export function ProductsListPage() {
   };
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
+  const [viewerProduct, setViewerProduct] = useState<{ images: string[]; title: string } | null>(null);
   const [bulkValueKind, setBulkValueKind] = useState<'price' | null>(null);
   const [bulkValue, setBulkValue] = useState('');
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
@@ -808,15 +903,11 @@ export function ProductsListPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[220px] items-center gap-3">
-              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
-                <LumexImage
-                  src={p.images[0] ?? ''}
-                  alt={getLocalized(p.name, lang)}
-                  fit="contain"
-                  sizes="48px"
-                  className="size-full"
-                />
-              </div>
+              <ProductThumb
+                src={p.images[0] ?? ''}
+                alt={getLocalized(p.name, lang)}
+                onClick={() => setViewerProduct({ images: p.images, title: getLocalized(p.name, lang) })}
+              />
               <div className="min-w-0">
                 <Link
                   to={`/admin/products/${p.id}/edit`}
@@ -921,6 +1012,12 @@ export function ProductsListPage() {
           }
           const hasDiscount =
             typeof p.originalPrice === 'number' && p.originalPrice > p.price;
+          const discountPercent =
+            typeof p.discountPercent === 'number' && p.discountPercent > 0
+              ? Math.round(p.discountPercent)
+              : hasDiscount && p.originalPrice
+                ? Math.round((1 - p.price / p.originalPrice) * 100)
+                : 0;
           return (
             <div className="flex items-center justify-end gap-1 text-right font-sans tabular-nums whitespace-nowrap">
               <div>
@@ -933,6 +1030,15 @@ export function ProductsListPage() {
                   </span>
                 )}
               </div>
+              {hasDiscount && discountPercent > 0 && (
+                <Badge
+                  variant="default"
+                  className="gap-1 px-1.5 py-0 text-caption font-sans tabular-nums"
+                >
+                  <Sparkles className="size-3" aria-hidden="true" />
+                  <span>-{discountPercent}%</span>
+                </Badge>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -941,10 +1047,12 @@ export function ProductsListPage() {
                 aria-label={t('adminExtra.inlinePriceLabel')}
                 onClick={(e) => {
                   e.stopPropagation();
+                  // The inline editor writes the stored BASE price, so it must be
+                  // prefilled with the original price, not the discounted one.
                   setEditingCell({
                     id: p.id,
                     field: 'price',
-                    value: String(p.price),
+                    value: String(p.originalPrice ?? p.price),
                     version: p.version ?? 1,
                   });
                 }}
@@ -1410,6 +1518,7 @@ export function ProductsListPage() {
           sort={parseSortState(sortParam)}
           onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
           density={density}
+          estimateRowHeight={116}
           virtualize={products.length > 25}
           maxHeightClassName="max-h-[680px]"
           renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
@@ -1426,15 +1535,11 @@ export function ProductsListPage() {
                         aria-label={getLocalized(prod.name, lang)}
                       />
                     )}
-                    <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
-                      <LumexImage
-                        src={prod.images[0] ?? ''}
-                        alt={getLocalized(prod.name, lang)}
-                        fit="contain"
-                        sizes="44px"
-                        className="size-full"
-                      />
-                    </div>
+                    <ProductThumb
+                      src={prod.images[0] ?? ''}
+                      alt={getLocalized(prod.name, lang)}
+                      onClick={() => setViewerProduct({ images: prod.images, title: getLocalized(prod.name, lang) })}
+                    />
                     <div className="min-w-0">
                       <Link
                         to={`/admin/products/${prod.id}/edit`}
@@ -1703,6 +1808,12 @@ export function ProductsListPage() {
         </ConfirmDialog>
 
         {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => { setOperationRequest(null); setRowSelection({}); }} />}
+        <ProductImageViewer
+          open={viewerProduct !== null}
+          onOpenChange={(open) => { if (!open) setViewerProduct(null); }}
+          images={viewerProduct?.images ?? []}
+          title={viewerProduct?.title}
+        />
         <Dialog open={bulkValueKind !== null} onOpenChange={(open) => { if (!open) setBulkValueKind(null); }}>
           <DialogContent width="sm">
             <DialogHeader><DialogTitle>{t('adminV7.bulkPrice')}</DialogTitle></DialogHeader>

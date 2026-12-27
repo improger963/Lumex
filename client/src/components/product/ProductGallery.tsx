@@ -1,12 +1,12 @@
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { LUMEX_EASE, LUMEX_SPRING, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 import { LumexImage } from '../common/LumexImage';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
+import { ProductImageViewer } from '../common/ProductImageViewer';
 
 type ProductGalleryProps = {
   images: string[];
@@ -18,9 +18,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const prefersReduced = useLumexReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
   const openerRef = useRef<HTMLButtonElement | null>(null);
-  const zoomRegionRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const uniqueImages = [...new Set(images.map(resolveStudioImageSrc).filter((image) => image.trim()))];
@@ -29,12 +27,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const currentSrc = safeImages[currentIndex] ?? '';
 
   const goPrev = () => {
-    setZoomed(false);
     setActiveIndex((currentIndex - 1 + safeImages.length) % safeImages.length);
   };
 
   const goNext = () => {
-    setZoomed(false);
     setActiveIndex((currentIndex + 1) % safeImages.length);
   };
 
@@ -52,7 +48,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   };
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1 || zoomed) {
+    if (e.touches.length !== 1) {
       touchStartRef.current = null;
       return;
     }
@@ -62,7 +58,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   };
 
   const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
-    if (zoomed || safeImages.length <= 1 || !touchStartRef.current) return;
+    if (safeImages.length <= 1 || !touchStartRef.current) return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - touchStartRef.current.x;
@@ -116,7 +112,6 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             type="button"
             onClick={(event) => {
               openerRef.current = event.currentTarget;
-              setZoomed(false);
               setLightboxOpen(true);
             }}
             aria-label={t('product.openGallery', { name: productName })}
@@ -127,7 +122,6 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             type="button"
             onClick={(event) => {
               openerRef.current = event.currentTarget;
-              setZoomed(false);
               setLightboxOpen(true);
             }}
             aria-label={t('product.openGallery', { name: productName })}
@@ -184,7 +178,6 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-pressed={isSelected}
                 aria-label={`${productName} ${idx + 1}`}
                 onClick={() => {
-                  setZoomed(false);
                   setActiveIndex(idx);
                 }}
                 className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
@@ -217,7 +210,6 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-pressed={isSelected}
                 aria-label={`${productName} ${idx + 1}`}
                 onClick={() => {
-                  setZoomed(false);
                   setActiveIndex(idx);
                 }}
                 className={cn(
@@ -253,110 +245,15 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         </div>
       )}
 
-      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent
-          fullScreenMobile
-          width="3xl"
-          showCloseButton={false}
-          finalFocus={openerRef}
-          onKeyDown={handleKeyDown}
-          className="gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:h-[min(52rem,calc(100dvh-2rem))] sm:p-5"
-        >
-          <div className="flex shrink-0 items-center justify-between gap-3">
-            <DialogTitle className="line-clamp-2 min-w-0 text-small">{productName}</DialogTitle>
-            <div className="flex shrink-0 gap-2">
-              {currentSrc && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZoomed((value) => !value);
-                    if (!zoomed) zoomRegionRef.current?.focus({ preventScroll: true });
-                  }}
-                  aria-pressed={zoomed}
-                  aria-label={zoomed ? t('product.zoomOut') : t('product.zoomIn')}
-                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
-                >
-                  {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
-                </button>
-              )}
-              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700">
-                <X className="size-5" aria-hidden="true" />
-              </DialogClose>
-            </div>
-          </div>
-          <div
-            className="relative min-h-0 flex-1 overflow-hidden rounded-card bg-surface"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={() => { touchStartRef.current = null; }}
-          >
-            <div
-              ref={zoomRegionRef}
-              className="h-full overflow-auto overscroll-contain rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700"
-              role="region"
-              tabIndex={0}
-              aria-label={productName}
-              onKeyDown={(event) => {
-                if (zoomed && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-                  event.stopPropagation();
-                }
-              }}
-            >
-              <div className={cn('transition-[width,height] duration-(--motion-standard) ease-out motion-reduce:transition-none', zoomed ? 'h-[200%] w-[200%]' : 'h-full w-full')}>
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={currentSrc || currentIndex}
-                    initial={prefersReduced ? false : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={prefersReduced ? undefined : { opacity: 0 }}
-                    transition={{
-                      duration: prefersReduced ? 0 : MOTION_DURATION.micro,
-                      ease: LUMEX_EASE,
-                    }}
-                    className="h-full w-full"
-                  >
-                    <LumexImage
-                      src={currentSrc}
-                      alt={`${productName} (${currentIndex + 1})`}
-                      fit="contain"
-                      priority
-                      sizes="(max-width: 1024px) 100vw, 1024px"
-                      className="h-full w-full bg-surface"
-                      imgClassName="p-4 sm:p-4"
-                    />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-
-            {safeImages.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label={t('product.prevImage')}
-                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
-                >
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label={t('product.nextImage')}
-                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
-                >
-                  <ChevronRight className="size-5" />
-                </button>
-              </>
-            )}
-          </div>
-          {safeImages.length > 1 && (
-            <p className="shrink-0 text-center font-sans text-caption font-semibold text-ink-muted tabular-nums" aria-live="polite" aria-atomic="true">
-              {t('product.imagePosition', { current: currentIndex + 1, total: safeImages.length })}
-            </p>
-          )}
-        </DialogContent>
-      </Dialog>
+      <ProductImageViewer
+        open={lightboxOpen}
+        onOpenChange={setLightboxOpen}
+        images={uniqueImages}
+        index={currentIndex}
+        onIndexChange={setActiveIndex}
+        title={productName}
+        finalFocus={openerRef}
+      />
     </div>
   );
 }

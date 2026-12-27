@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -73,6 +73,9 @@ import {
 } from '../../lib/notifications';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { resolveCatalogPricing } from '../../lib/pricing';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../lib/queryKeys';
+import type { BackendPriceCard } from '../../services/http/pricing';
 import {
   buildBreadcrumbJsonLd,
   buildProductGroupJsonLd,
@@ -119,9 +122,6 @@ export function ProductPage() {
   const [specsOpen, setSpecsOpen] = useState(false);
   const [shippingOpen, setShippingOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(
-    undefined,
-  );
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
   const quickOrderTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [bundleCheckedIds, setBundleCheckedIds] = useState<string[]>([]);
@@ -147,7 +147,7 @@ export function ProductPage() {
     };
   }, []);
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const role = useAuthStore((state) => state.role);
   const permissions = useAuthStore((state) => state.permissions);
   const preview = searchParams.get('preview') === '1'
@@ -169,6 +169,37 @@ export function ProductPage() {
   const reviewsQuery = useProductReviews(publicProductId ?? '');
   const createReviewMutation = useCreateProductReview(product?.id ?? '');
 
+  // The selected variant lives in the URL (`?variant=`), never in local state.
+  // This is the single source of truth so a direct link, a browser back/forward
+  // and a hard refresh all restore the exact configuration the shopper was
+  // viewing (BUG-022). 'base' (or an absent/unknown value) resolves to the main
+  // product itself, which is always a valid, selectable default option.
+  const requestedVariantParam = searchParams.get('variant');
+  const selectedVariant = useMemo(() => {
+    if (!product?.variants || !requestedVariantParam || requestedVariantParam === 'base') {
+      return undefined;
+    }
+    return product.variants.find((v) => v.id === requestedVariantParam);
+  }, [product?.variants, requestedVariantParam]);
+
+  const selectVariant = useCallback(
+    (id?: string) => {
+      setSearchParams(
+        (prev) => {
+          if ((!prev.get('variant') || prev.get('variant') === 'base') && (!id || id === 'base')) {
+            return prev;
+          }
+          const next = new URLSearchParams(prev);
+          if (!id || id === 'base') next.delete('variant');
+          else next.set('variant', id);
+          return next;
+        },
+        { preventScrollReset: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   useEffect(() => {
     setQty(1);
     setBackInStockSubmitted(false);
@@ -180,27 +211,31 @@ export function ProductPage() {
     setShippingOpen(false);
     setReviewsOpen(false);
     liveSnapshotRef.current = null;
-  }, [slug]);
+    // A product change must not inherit the previous product's variant.
+    setSearchParams((prev) => {
+      if (!prev.get('variant') || prev.get('variant') === 'base') return prev;
+      const next = new URLSearchParams(prev);
+      next.delete('variant');
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  }, [slug, setSearchParams]);
 
   useEffect(() => {
     if (product?.id && product.slug === slug) {
       setLoadedSnapshotSlug(slug);
       if (product.active) pushRecentlyViewed(product.id);
-      setSelectedVariantId((prev) =>
-        prev && product.variants?.some((v) => v.id === prev)
-          ? prev
-          : product.variants?.[0]?.id,
-      );
     }
-  }, [product?.id, product?.slug, product?.active, product?.variants, slug, pushRecentlyViewed]);
+  }, [product?.id, product?.slug, product?.active, slug, pushRecentlyViewed]);
 
-  const selectedVariant = useMemo(() => {
-    if (!product?.variants || product.variants.length === 0) return undefined;
-    return (
-      product.variants.find((v) => v.id === selectedVariantId) ??
-      product.variants[0]
-    );
-  }, [product?.variants, selectedVariantId]);
+  // The active gallery: variant-specific media when a variant resolves real
+  // images, otherwise the shared product gallery. This is what makes clicking a
+  // swatch actually switch the shown product instead of only relabelling it.
+  const activeImages = useMemo(() => {
+    if (selectedVariant?.images && selectedVariant.images.length > 0) {
+      return selectedVariant.images;
+    }
+    return product?.images ?? [];
+  }, [selectedVariant?.images, product?.images]);
 
   // V5 §38: fetch the authoritative card for the exact sellable being shown. When
   // a variant is selected the server prices that variant directly (no client-side
@@ -268,6 +303,42 @@ export function ProductPage() {
       .slice(0, 3);
   }, [coPurchaseQuery.data, product?.id]);
 
+  // Authoritative promotional prices for the "frequently bought together" set.
+  // This is a batch of the very same single-source price cards the product grid
+  // uses, keyed under the ['price-card'] prefix so a promotion change busts it with
+  // every other price (pricingChanged). Without it the bundle rows and their
+  // displayed total would show base prices while the card actually charges a
+  // category/brand/global campaign — the storefront must never disagree with the
+  // engine, and no discount is recomputed here (§38).
+  const bundleIdsKey = bundleProducts.map((p) => p.id).join(',');
+  const bundleCardsQuery = useQuery<Map<string, BackendPriceCard | null>>({
+    queryKey: queryKeys.priceCardBundle(bundleIdsKey),
+    queryFn: async () => {
+      const entries = await Promise.all(
+        bundleProducts.map(async (p) =>
+          [p.id, await api.pricingApi.getPriceCard('product', p.id)] as const,
+        ),
+      );
+      return new Map(entries);
+    },
+    enabled: bundleProducts.length > 0,
+    staleTime: 30_000,
+    retry: 0,
+  });
+  const bundleCardMap = bundleCardsQuery.data;
+  const bundleEffectivePrice = (rel: (typeof bundleProducts)[number]): number => {
+    const resolved = resolveCatalogPricing(rel);
+    return overlayAuthoritativePrice(
+      {
+        price: resolved.price,
+        basePrice: resolved.pricing.basePrice,
+        discountPercent: resolved.discountPercent,
+        discountStatus: resolved.discountStatus,
+      },
+      bundleCardMap?.get(rel.id) ?? null,
+    ).price;
+  };
+
   useEffect(() => {
     setBundleCheckedIds(bundleProducts.map((p) => p.id));
   }, [bundleProducts]);
@@ -317,6 +388,43 @@ export function ProductPage() {
   const seoDescription = product?.seo?.description
     ? getLocalized(product.seo.description, lang)
     : '';
+
+  // Every selectable configuration resolves to real data: the base option is the
+  // main product itself, the rest are the product's active variant rows. The list
+  // always carries the base first so the original product can be re-selected and
+  // is the default (BUG-022 §11).
+  type VariantOption = {
+    id: string;
+    variantId?: string;
+    label: string;
+    colorHex: string | null;
+    stock: number;
+  };
+  const variantOptions = useMemo<VariantOption[]>(() => {
+    if (!product) return [];
+    const opts: VariantOption[] = [{
+      id: 'base',
+      variantId: undefined,
+      label: product.defaultVariant
+        ? getLocalized(product.defaultVariant.label, lang)
+        : productName,
+      colorHex: product.defaultVariant?.colorHex ?? null,
+      stock: product.stock,
+    }];
+    for (const v of product.variants ?? []) {
+      opts.push({
+        id: v.id,
+        variantId: v.id,
+        label: getLocalized(v.label, lang),
+        colorHex: v.colorHex ?? null,
+        stock: v.stock ?? product.stock,
+      });
+    }
+    return opts;
+  }, [product, productName, lang]);
+
+  const selectedOption =
+    variantOptions.find((o) => o.id === (selectedVariant?.id ?? 'base')) ?? variantOptions[0];
 
   const canonical = product
     ? resolveCanonicalUrl(`/product/${product.slug}`, lang)
@@ -674,8 +782,7 @@ export function ProductPage() {
     }
     for (const rel of bundleProducts) {
       if (bundleCheckedIds.includes(rel.id)) {
-        const relResolved = resolveCatalogPricing(rel);
-        addToCart(rel.id, 1, { expectedPrice: relResolved.price });
+        addToCart(rel.id, 1, { expectedPrice: bundleEffectivePrice(rel) });
         added += 1;
       }
     }
@@ -746,7 +853,7 @@ export function ProductPage() {
     (isOutOfStock ? 0 : unitPrice) +
     bundleProducts
       .filter((p) => bundleCheckedIds.includes(p.id))
-      .reduce((sum, p) => sum + resolveCatalogPricing(p).price, 0);
+      .reduce((sum, p) => sum + bundleEffectivePrice(p), 0);
 
   return (
     <div className={cn('space-y-8 md:space-y-10 lg:space-y-12', !isOutOfStock && 'pb-20 lg:pb-0')}>
@@ -755,7 +862,11 @@ export function ProductPage() {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
           <div className="min-w-0 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:self-start">
-            <ProductGallery key={product.id} images={product.images} productName={productName} />
+            <ProductGallery
+              key={`${product.id}:${selectedVariant?.id ?? 'base'}`}
+              images={activeImages}
+              productName={productName}
+            />
           </div>
 
           <div className="min-w-0">
@@ -875,31 +986,55 @@ export function ProductPage() {
                 )}
               </div>
 
-              {/* Product Variants Selector */}
+              {/* Product Variants Selector — every option resolves to real product
+                  data (gallery, engine price, stock, SKU). The main product is
+                  always the first, default option so the original can be restored,
+                  and each alternate switches the shown product (BUG-022). */}
               {product.variants && product.variants.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-small font-medium text-ink-muted">
-                    {t('productExtra.variantLabel')}
-                  </p>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('productExtra.variantLabel')}>
-                    {product.variants.map((variant) => {
-                      const active = selectedVariant?.id === variant.id;
-                      const variantOut = (variant.stock ?? product.stock) <= 0;
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
+                    <span className="font-medium text-ink-muted">
+                      {t('productExtra.variantLabel')}
+                    </span>
+                    {selectedOption && (
+                      <span className="font-semibold text-ink">{selectedOption.label}</span>
+                    )}
+                  </div>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label={t('productExtra.variantLabel')}
+                  >
+                    {variantOptions.map((option) => {
+                      const active = option.id === (selectedVariant?.id ?? 'base');
+                      const unavailable = option.stock <= 0;
                       return (
                         <button
-                          key={variant.id}
+                          key={option.id}
                           type="button"
-                          onClick={() => setSelectedVariantId(variant.id)}
+                          onClick={() => selectVariant(option.variantId)}
                           aria-pressed={active}
+                          title={`${option.label}${unavailable ? ` — ${t('product.outOfStock')}` : ''}`}
                           className={cn(
-                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-3 py-2 text-left text-small font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
                             active
-                              ? 'border-lime-400 bg-lime-400 text-graphite-900 shadow-1'
+                              ? 'border-lime-500 bg-surface text-ink shadow-1 ring-2 ring-lime-500/70'
                               : 'border-border-strong bg-surface text-ink hover:border-lime-500 hover:bg-surface-soft',
-                            variantOut && 'opacity-55',
+                            unavailable && 'opacity-60',
                           )}
                         >
-                          <span>{getLocalized(variant.label, lang)}</span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'relative size-5 shrink-0 overflow-hidden rounded-full border',
+                              option.colorHex
+                                ? 'border-black/15 shadow-1'
+                                : 'border-border-strong bg-surface-muted',
+                              unavailable && 'after:absolute after:inset-0 after:bg-[linear-gradient(to_top_right,transparent_46%,var(--ink-muted)_46%,var(--ink-muted)_54%,transparent_54%)]',
+                            )}
+                            style={option.colorHex ? { backgroundColor: option.colorHex } : undefined}
+                          />
+                          <span>{option.label}</span>
                         </button>
                       );
                     })}
@@ -1181,7 +1316,7 @@ export function ProductPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {bundleProducts.map((rel) => {
               const checked = bundleCheckedIds.includes(rel.id);
-              const relPrice = resolveCatalogPricing(rel).price;
+              const relPrice = bundleEffectivePrice(rel);
               const relName = getLocalized(rel.name, lang);
               return (
                 <label
@@ -1550,6 +1685,8 @@ export function ProductPage() {
       <QuickOrderModal
         product={product}
         variantId={selectedVariant?.id}
+        unitPriceOverride={unitPrice}
+        imageOverride={activeImages[0]}
         isOpen={quickOrderOpen}
         onClose={() => setQuickOrderOpen(false)}
         finalFocus={quickOrderTriggerRef}

@@ -29,6 +29,15 @@ import { Money } from '../common/Money';
 type QuickOrderModalProps = {
   product: PublicProduct;
   variantId?: string;
+  /**
+   * Authoritative unit price resolved by the parent from the engine's price card
+   * (§38). When present the modal must NOT recompute a client-side delta, which
+   * would disagree with the Pricing/Promotion engines. Falls back to the legacy
+   * product+delta only in demo mode where no card exists.
+   */
+  unitPriceOverride?: number;
+  /** Active gallery image for the selected configuration (variant-aware). */
+  imageOverride?: string;
   isOpen: boolean;
   onClose: () => void;
   finalFocus?: React.RefObject<HTMLElement | null>;
@@ -45,6 +54,8 @@ type QuickOrderValues = z.infer<typeof quickOrderSchema>;
 export function QuickOrderModal({
   product,
   variantId,
+  unitPriceOverride,
+  imageOverride,
   isOpen,
   onClose,
   finalFocus,
@@ -63,7 +74,10 @@ export function QuickOrderModal({
   const variant = variantId
     ? product.variants?.find((v) => v.id === variantId)
     : undefined;
-  const unitPrice = Math.max(10, product.price + (variant?.priceDelta ?? 0));
+  const unitPrice = typeof unitPriceOverride === 'number'
+    ? unitPriceOverride
+    : Math.max(10, product.price + (variant?.priceDelta ?? 0));
+  const thumbnail = imageOverride || product.images[0] || '';
   const availableStock = variant?.stock ?? product.stock;
   const maxStock = Math.max(1, availableStock);
   const isOutOfStock = availableStock <= 0;
@@ -166,7 +180,7 @@ export function QuickOrderModal({
 
         {successOrder ? (
           <>
-          <DialogBody className="items-center gap-6 py-6 text-center">
+          <DialogBody className="items-center gap-4 py-5 text-center">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-lime-200 bg-lime-50 text-lime-700">
               <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
@@ -194,7 +208,7 @@ export function QuickOrderModal({
             <div className="flex items-center gap-3 rounded-card border border-border-subtle bg-surface-muted p-3">
               <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
-                  src={product.images[0] || ''}
+                  src={thumbnail}
                   alt={name}
                   fit="contain"
                   sizes="64px"

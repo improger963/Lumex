@@ -83,6 +83,13 @@ export const queryKeys = {
     type !== undefined && id !== undefined
       ? (['price-card', type, String(id), qty ?? 1] as const)
       : (['price-card'] as const),
+  // Batch of authoritative cards for the storefront "frequently bought together"
+  // widget. Shares the ['price-card'] prefix so pricingChanged busts it with every
+  // other price; the ids key keeps one cached fetch per visible bundle set.
+  priceCardBundle: (idsKey?: string) =>
+    idsKey !== undefined
+      ? (['price-card', 'bundle', idsKey] as const)
+      : (['price-card', 'bundle'] as const),
   dailyOffer: ['daily-offer'] as const,
   pricing: {
     priceLists: ['admin', 'pricing', 'price-lists'] as const,
@@ -473,6 +480,11 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.coupons,
     queryKeys.admin.promoRules,
     queryKeys.admin.discounts,
+    // The admin directory and editor now surface the engine's effective price,
+    // discount and margin, so a promotion create/update/activate/expire/deactivate
+    // must refetch them too — otherwise a stale base price lingers after the campaign moves.
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
   ],
   categoryChanged: [
     queryKeys.categories,

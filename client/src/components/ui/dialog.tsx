@@ -114,7 +114,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="dialog-header"
       className={cn(
         // Right padding clears the 44px close button at every breakpoint.
-        'flex shrink-0 flex-col gap-1.5 px-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pr-14 pb-3 sm:gap-2 sm:px-6 sm:pt-6 sm:pr-16 sm:pb-4',
+        'flex shrink-0 flex-col gap-1.5 px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pr-14 pb-2.5 sm:px-5 sm:pt-5 sm:pb-3',
         className,
       )}
       {...props}
@@ -131,7 +131,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="dialog-body"
       className={cn(
-        'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 sm:px-6 sm:pb-6',
+        'flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-5 sm:pb-5',
         className,
       )}
       {...props}
@@ -152,7 +152,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-surface-muted px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4 sm:pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
+        'flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-surface-muted px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:py-3.5 sm:pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]',
         className,
       )}
       {...props}

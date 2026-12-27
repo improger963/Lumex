@@ -101,6 +101,11 @@ class ProductResource extends JsonResource
             'variants' => $p->relationLoaded('variants')
                 ? ProductVariantResource::collection($p->variants)->resolve($request)
                 : [],
+            // The main product is itself the default selectable variant option
+            // (V3 §11). Storefronts render [defaultVariant, ...variants]; without
+            // this projection the base configuration has no identity and can never
+            // be re-selected once an alternate exists (§14, BUG-022).
+            'defaultVariant' => $this->defaultVariant($request),
             'active' => $p->isPublished(),
             'featured' => $p->is_featured,
             'seo' => [
@@ -193,6 +198,49 @@ class ProductResource extends JsonResource
         }
 
         return $out;
+    }
+
+    /**
+     * The base product as a selectable variant option.
+     *
+     * Its swatch identity is read from the product's own variant-axis attribute
+     * — the first Select value whose option carries a color_hex (the designed
+     * swatch source, attribute_options.color_hex). When the operator has not
+     * tagged the main product with a colour attribute the option still exists
+     * and is labelled by the product name, so the base configuration is always
+     * present and default-selectable (BUG-022 §11). No competing source of truth:
+     * this only projects identity; price and stock stay engine-owned per the
+     * 'product' sellable.
+     *
+     * @return array<string, mixed>
+     */
+    private function defaultVariant(Request $request): array
+    {
+        $p = $this->resource;
+
+        $label = null;
+        $hex = null;
+        if ($p->relationLoaded('attributeValues')) {
+            foreach ($p->attributeValues as $av) {
+                if ($av->variant_id !== null || $av->value_type !== AttributeType::Select) {
+                    continue;
+                }
+                if (! $av->relationLoaded('option') || $av->option === null || $av->option->color_hex === null) {
+                    continue;
+                }
+                $label = $av->option->localized('label');
+                $hex = '#'.ltrim((string) $av->option->color_hex, '#');
+                break;
+            }
+        }
+
+        return [
+            'id' => 'base',
+            'sku' => $p->sku,
+            'label' => $label ?? $p->localized('name'),
+            'colorHex' => $hex,
+            'priceDelta' => 0,
+        ];
     }
 
     private function renderValue(ProductAttributeValue $av, string $locale): string

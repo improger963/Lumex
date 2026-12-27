@@ -15,6 +15,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Catalog\CatalogQueryService;
 use App\Services\Inventory\AvailabilityService;
+use App\Services\Pricing\AdminProductPricingProjector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
@@ -42,6 +43,7 @@ final class AdminProductController extends Controller
         private readonly SetProductStatus $setStatus,
         private readonly CatalogQueryService $catalog,
         private readonly AvailabilityService $availability,
+        private readonly AdminProductPricingProjector $pricing,
     ) {}
 
     public function index(AdminProductQueryRequest $request): JsonResponse
@@ -124,9 +126,15 @@ final class AdminProductController extends Controller
         // the product's commercial availability setting — never merged into it.
         $availability = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
+        // The directory surfaces the SAME engine-resolved price the storefront
+        // charges: effective unit price, original price, discount and profit/margin
+        // measured on the effective selling price. PricingEngine is the only source
+        // (§03/§26); resolved for the whole page in one batch, never per row.
+        $pricing = $this->pricing->forProducts($paginator->getCollection(), $request->user());
+
         return response()->json(PaginatedResource::encode(
             $paginator,
-            fn (Product $p) => $this->payload($p, $request, $admin, $availability[(string) $p->id] ?? null),
+            fn (Product $p) => $this->payload($p, $request, $admin, $availability[(string) $p->id] ?? null, $pricing[(string) $p->id] ?? []),
         ));
     }
 
@@ -136,12 +144,15 @@ final class AdminProductController extends Controller
      * @param  array{status: string, variants: array<string, string>, available_qty: int}|null  $availability
      * @return array<string, mixed>
      */
-    private function payload(Product $product, Request $request, bool $admin, ?array $availability = null): array
+    private function payload(Product $product, Request $request, bool $admin, ?array $availability = null, array $pricing = []): array
     {
         $payload = ProductResource::make($product, $admin)->resolve($request);
         $payload['availability'] = $availability ?? $this->availability->forProduct((int) $product->id);
 
-        return $payload;
+        // Merge the authoritative engine projection last: it overrides `price` with
+        // the effective selling price, adds the discount/pricing block and re-bases
+        // profit/margin, without touching the stored base price the editor writes.
+        return array_merge($payload, $pricing);
     }
 
     /**
@@ -180,7 +191,7 @@ final class AdminProductController extends Controller
         $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
         // Staff can preview a draft without exposing it through the public API.
-        return response()->json($this->payload($product, $request, false));
+        return response()->json($this->payload($product, $request, false, null, $this->pricing->forProduct($product, $request->user())));
     }
 
     public function show(Request $request, Product $product): JsonResponse
@@ -188,7 +199,7 @@ final class AdminProductController extends Controller
         $this->authorize('view', $product);
         $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json($this->payload($product, $request, $request->user()->canPermission('products.costPrice')));
+        return response()->json($this->payload($product, $request, $request->user()->canPermission('products.costPrice'), null, $this->pricing->forProduct($product, $request->user())));
     }
 
     public function store(ProductRequest $request): JsonResponse
@@ -200,7 +211,7 @@ final class AdminProductController extends Controller
         $product = $this->upsert->handle($actor, null, $request->validated());
         $product->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json($this->payload($product, $request, $actor->canPermission('products.costPrice')), 201);
+        return response()->json($this->payload($product, $request, $actor->canPermission('products.costPrice'), null, $this->pricing->forProduct($product, $actor)), 201);
     }
 
     public function update(ProductRequest $request, Product $product): JsonResponse
@@ -212,7 +223,7 @@ final class AdminProductController extends Controller
         $updated = $this->upsert->handle($actor, $product, $request->validated());
         $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice')));
+        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice'), null, $this->pricing->forProduct($updated, $actor)));
     }
 
     /**
@@ -233,7 +244,7 @@ final class AdminProductController extends Controller
         $updated = $this->setStatus->handle($actor, $product, ProductStatus::from($data['to']), isset($data['expectedVersion']) ? (int) $data['expectedVersion'] : null);
         $updated->load(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants', 'attributeValues.attribute.translations', 'attributeValues.option.translations', 'attributeValues.attribute.options']);
 
-        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice')));
+        return response()->json($this->payload($updated, $request, $actor->canPermission('products.costPrice'), null, $this->pricing->forProduct($updated, $actor)));
     }
 
     /**

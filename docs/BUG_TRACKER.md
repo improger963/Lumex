@@ -1798,6 +1798,348 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## BUG-019 — Product image preview modal opened almost full-screen with heavy letterboxing
+
+- **Severity:** P2 (visual regression: the storefront product lightbox dominated the
+  viewport, wasting space and making single-product imagery look small inside a large
+  empty frame).
+- **Reported:** the product image preview modal is excessively wide, almost fullscreen,
+  with too much empty whitespace; the same problem existed on the storefront gallery
+  only (the admin had no click-to-enlarge surface at all).
+- **Root cause** — `client/src/components/product/ProductGallery.tsx` opened the
+  lightbox through the shared `<DialogContent width="3xl">` (mapped to `sm:max-w-5xl`,
+  ~1024px) with `fullScreenMobile`, a fixed `sm:h-[min(52rem,calc(100dvh-2rem))]`
+  stage and inline safe-area padding. The stage was a fixed square that letterboxed
+  the product regardless of the actual image aspect ratio, so any non-square photo
+  produced large dead regions and the modal looked oversized. There was no shared
+  reusable viewer; the admin surfaces either reused the same pattern or had none.
+- **Affected modules:**
+  - Client: `components/common/ProductImageViewer.tsx` (new),
+    `components/product/ProductGallery.tsx`,
+    `components/admin/ImageUploader.tsx`,
+    `app/admin/ProductsListPage.tsx`.
+- **Fix — one centralized, aspect-adaptive viewer** — `ProductImageViewer` is built
+  directly on `@base-ui/react/dialog` primitives (`Root modal`, `Portal`, `Backdrop`,
+  `Popup`, `Title`, `Close`). Contract:
+  - Desktop width ceiling `800px`; overall height ceiling `85dvh`; mobile screen
+    margin `16px` per side (max-width `calc(100vw - 2rem)`).
+  - The stage is measured in JS from the loaded image’s intrinsic size and clamped
+    against the viewport: `availW = min(800, vw − 32)`,
+    `availH = max(160, vh × 0.85 − 48)` (compact header reserved), then the smaller
+    fit wins. The Popup’s inline `width` equals the stage width so the dialog hugs
+    the picture — no letterboxing, no dead space, always centered via
+    `top-1/2 left-1/2 -translate-x/y-1/2`.
+  - Raw `<img>` with `object-contain`, `max-h-full max-w-full`, `draggable=false`.
+    No cropping, no distortion, quality preserved (uses `srcSet` via
+    `getStudioImageSrcSet` when available).
+  - Compact header (`px-3 py-2 border-b border-border-subtle`) with a truncating
+    `DialogPrimitive.Title`, a `size-9` zoom toggle (ZoomIn ↔ ZoomOut) and a
+    `size-9` `DialogPrimitive.Close` (X). Coarse-pointer targets bump to `size-11`.
+  - Zoom `2×` via CSS `transform: translate3d(...) scale(...)`; drag-to-pan through
+    pointer capture with clamped offset derived from `(ZOOM − 1) × stage / 2`.
+    Transition duration mirrors `MOTION_DURATION.image (320ms)` with `LUMEX_EASE`,
+    disabled while dragging and under `prefers-reduced-motion`.
+  - Gallery navigation: overlay `size-11` chevrons at `left-2`/`right-2`, counter
+    pill `bg-graphite-900/65 text-ink-inverse backdrop-blur-xs` at bottom center,
+    `ArrowLeft`/`ArrowRight` on the Popup, `+`/`=`/`−`/`_`/`0` for zoom,
+    horizontal swipe (≥40px delta, dominant axis) for touch, double-click toggles
+    zoom. All existing i18n keys are reused (`product.prevImage`,
+    `product.nextImage`, `product.zoomIn`, `product.zoomOut`,
+    `product.imagePosition`, `product.openGallery`, `common.close`,
+    `common.imageLoadFailed`, `common.imageMissing`) — no new strings, hy/ru ready.
+  - Backdrop `bg-graphite-900/60 backdrop-blur-sm` (subtle), rounded `rounded-card`
+    (16px) and `shadow-5`, enter/exit via `animate-in fade-in-0 zoom-in-95` and
+    `animate-out fade-out-0 zoom-out-95` gated by `duration-(--motion-dialog)`, with
+    `motion-reduce:animate-none`.
+  - Base UI’s `modal` flag locks background scroll, traps focus, closes on Escape and
+    outside click. Layout stability: Popup width equals the measured image stage, so
+    there is no reflow when the picture loads; images render with an explicit
+    `style={{ width: '100%', height: stage.h }}` on the stage and a `lumex-shimmer`
+    overlay while loading.
+  - Reused z-layer `--lumex-z-drawer` (55) to match the shared dialog scale, LUMEX
+    tokens (`bg-surface-muted`, `border-border-subtle`, `text-ink-inverse`,
+    `backdrop-blur-xs`) and existing motion contract.
+- **Consumer rewiring:**
+  - **`ProductGallery.tsx` (storefront PDP)** — removed the entire inline
+    `<Dialog><DialogContent width="3xl" fullScreenMobile …>` block (104 lines) and the
+    modal-only state (`zoomed`, `zoomRegionRef`); the hero click and the bottom-right
+    ZoomIn button now open `<ProductImageViewer>` with `images={uniqueImages}`,
+    `index={currentIndex}`, `onIndexChange={setActiveIndex}`, `title={productName}`,
+    `finalFocus={openerRef}`. The inline aspect-square hero, dots, thumbnail rail,
+    inline chevrons and the outer-div arrow-key + touch-swipe navigation are
+    preserved unchanged; `Dialog*` imports dropped, `X`/`ZoomOut` no longer needed.
+  - **`ImageUploader.tsx` (admin product images)** — added `viewerIdx` state; the
+    per-card image wrapper is now a real `<button type="button">` (with
+    `stopPropagation` so it does not collide with the parent drag handler) opening
+    `<ProductImageViewer images={images} index={viewerIdx ?? 0}
+    onIndexChange={setViewerIdx}>`. Reordering, Replace, Delete, SetPrimary and the
+    small `width="lg"` Replace URL dialog remain as before.
+  - **`ProductsListPage.tsx` (admin listing)** — added a page-level
+    `viewerProduct` state and a `viewerProduct?.images`-backed `ProductImageViewer`
+    instance; `ProductThumb` gained an optional `onClick` (also adds
+    `role="button"`, `tabIndex`, `aria-label` and Enter/Space handler on the host
+    div) so both the desktop table thumbnail (line ~886) and the mobile card
+    thumbnail (line ~1497) open the shared viewer. The existing 260px hover popover
+    is untouched — hover peek + click-to-view coexist.
+- **What was preserved:** every storefront and admin behavior that used to work
+  (inline hero swipe, thumbnails, dots, opener focus-return, admin replace/reorder/
+  delete, hover peek on the list, `resolveStudioImageSrc` dedup + blank filtering,
+  LUMEX branding and rounded corners, Armenian and Russian labels via existing keys,
+  `prefers-reduced-motion` fallbacks). No architectural rewrite; no backend,
+  database, i18n or asset changes.
+- **Verification:** `npx tsc --noEmit` → exit 0; each touched module returns HTTP
+  200 from the live Vite dev server (`:3000`) with no transform error in the body
+  (`ProductImageViewer.tsx` 49,638B, `ProductGallery.tsx` 35,533B,
+  `ImageUploader.tsx` 48,055B, `ProductsListPage.tsx` 303,874B).
+- **Status:** FIX IMPLEMENTED, machine-verified. Final visual and interaction
+  acceptance stays with the operator, who alone can mark an issue VERIFIED.
+
+---
+
+## BUG-020 — Modal dialogs across the app were too wide and over-padded
+
+- **Severity:** P2 (polish: bloated modals with excess whitespace, several using the
+  widest available token or a large fixed frame regardless of content).
+- **Reported:** audit every `<Dialog>` / `<DialogContent>` and make them consistently
+  compact — tightest appropriate width token, reduced internal padding, no dead space
+  between header/body/footer, centered and not stretched when content is short.
+- **Scope:** 37 `DialogContent` usages across `client/src/`. Width token scale
+  (`ui/dialog.tsx`): `xs` 320 · `sm` 384 · `md` 448 · `lg` 512 · `xl` 672 · `2xl` 768 ·
+  `3xl` 1024px. Inventory found 3× `3xl`, 2× `2xl`, 7× `xl`, 8× `lg`, 13× `md`, 3× `sm`.
+  No `4xl` and no hand-rolled `max-w-*` on dialogs; the `min-h-0 flex-1 flex-col` on
+  form children is the correct flex-shrink pattern (not empty space), and
+  `DialogContent` is content-height capped by `max-h`, so short dialogs never stretch.
+- **Fix 1 — shared chrome tightening (single source of truth, `ui/dialog.tsx`):**
+  - `DialogHeader`: `px-5 → px-4`, `pt-[max(1.25rem,safe)] → pt-[max(1rem,safe)]`,
+    `pb-3 → pb-2.5`; dropped the `sm` step-up so `sm:px-6 sm:pt-6 sm:pb-4 sm:gap-2
+    sm:pr-16` → `sm:px-5 sm:pt-5 sm:pb-3` (gap stays `1.5`, close-button clearance
+    `pr-14` preserved).
+  - `DialogBody`: `gap-4 → gap-3.5`, `px-5 → px-4`, `pb-5 → pb-4`,
+    `sm:px-6 sm:pb-6 → sm:px-5 sm:pb-5`.
+  - `DialogFooter`: `px-5 → px-4`, `py-3.5 → py-3`, `pb-[max(0.875rem,safe)] →
+    pb-[max(0.75rem,safe)]`, `sm:px-6 sm:py-4 → sm:px-5 sm:py-3.5`, bottom safe-area
+    `1rem → 0.875rem`. Safe-area insets, `border-t`, `bg-surface-muted` and the
+    row-reverse stacking are unchanged.
+- **Fix 2 — right-sized width tokens (per usage):**
+  - `MediaPickerField.tsx` and `CategoryImageField.tsx` (media-library grids):
+    `3xl → 2xl` — the responsive `grid-cols-2 sm:grid-cols-3 md:grid-cols-4` keeps four
+    columns with 256px less dead width.
+  - `ProductFormPage.tsx` variant create/edit dialog: `3xl → xl` — the body is a
+    single 2-column field grid + status switch + `ImageUploader`, comfortably served by
+    672px.
+  - `CategoriesPage.tsx` create/edit dialog: `xl → lg` — single-column form
+    (name / slug / parent / `CategoryImageField`), served by 512px.
+  - `QuickOrderModal.tsx` success `DialogBody`: `gap-6 py-6 → gap-4 py-5`.
+  - Left intentionally wide: `PromotionEditor.tsx` (`2xl`, contains a
+    `min-w-[540px]` rules table), `ProductOperationDialog.tsx` (`2xl`, before/after
+    comparison grid), the CSV-import wizard and `GlobalSearchModal` (`xl`,
+    `fullScreenMobile` dense lists).
+- **What was preserved:** every form field, handler, validation path, `open`/
+  `onOpenChange`, `finalFocus`, `showCloseButton`, `fullScreenMobile` behavior, focus
+  rings, LUMEX tokens (`rounded-dialog`, `shadow-5`, `border-border-subtle`,
+  `bg-surface`, `duration-(--motion-dialog)`) and mobile no-overflow behavior. Purely
+  a sizing/spacing/visual pass; no behavioral change and no backend/DB/i18n edits.
+  `ProductImageViewer` was not touched.
+- **Verification:** `npx tsc --noEmit` → exit 0; `grep` confirms zero remaining
+  `width="3xl"|"4xl"`; the six changed modules each return HTTP 200 from the live
+  Vite dev server (`:3000`).
+- **Status:** FIX IMPLEMENTED, machine-verified. Final visual acceptance stays with
+  the operator, who alone can mark an issue VERIFIED.
+
+---
+
+## BUG-021 — Admin products list and product editor ignored active promotions (“No discount”)
+
+- **Severity:** P1 (financial integrity: the admin directory and product editor showed
+  the raw base price and “No discount” while a live campaign was in fact discounting the
+  product; profit/margin were measured on the base, not the price the customer pays).
+- **Reported:** An active store-wide percentage campaign is configured in the Marketing
+  Center, but `/admin/products` and the product editor still display the original price,
+  show “No discount”, and compute margin from the base price.
+- **Affected modules:**
+  - Server: `AdminProductController` (index/show/store/update/preview/status), new
+    `App\Services\Pricing\AdminProductPricingProjector`.
+  - Client: `services/http/catalog.ts` (`BackendProduct`, `toAdminProduct`),
+    `app/admin/ProductsListPage.tsx`, `app/admin/ProductFormPage.tsx`,
+    `lib/queryKeys.ts`.
+  - Client (storefront consistency, §38): `app/public/ComparePage.tsx`,
+    `app/public/ProductPage.tsx` ("frequently bought together" widget).
+- **Root causes (confirmed in code):**
+  1. `AdminProductController` rendered products straight from `ProductResource`, which
+     reports the stored base price and a base-price margin. It never ran the
+     `PricingEngine`, so no campaign (global/category/brand/product) was ever reflected
+     in the directory or editor payload.
+  2. The editor’s discount panel read the Discounts worklist
+     (`AdminProductDiscountController::candidates()`), which is **product-target-only** —
+     a category/brand/store-wide campaign has no per-product target row and therefore
+     never appeared, producing “No discount” even while the storefront charged the deal.
+  3. `toAdminProduct` dropped the engine fields (`originalPrice`, `discountPercent`,
+     `discountStatus`, `activePromoSource`, `pricing`, `discount`), so even a corrected
+     payload would not reach the UI types.
+  4. `pricingChanged` invalidation did not include the admin product families, so a
+     promotion create/update/activate/expire/deactivate left a stale admin cache behind.
+  5. Two storefront surfaces priced products from `resolveCatalogPricing` alone, without
+     the authoritative price-card overlay every other surface uses: the comparison table
+     (`ComparePage`) and the product-details "frequently bought together" rows + their
+     displayed total (`ProductPage`). Because `ProductResource` returns the **base** price
+     and attaches no `pricing` summary, a product carried by a category/brand/global
+     campaign read as full price there while the card and the grid charged the deal.
+- **Fixes (root cause → change):**
+  1. Added `AdminProductPricingProjector`: a single admin projection over the
+     authoritative `PricingEngine` (`priceCatalog`, batched once per request). It surfaces
+     `price` = effective, `originalPrice` = resolved base, the full `pricing`
+     explanation chain, the winning campaign’s real name (resolved by
+     `UnitPrice::promotionId`, so category/brand/global winners are named — closing the
+     BUG-018 “generic source label” boundary), and re-bases `marginMinor`/`marginPercent`
+     on the **effective** selling price when the actor holds `products.costPrice`. No
+     pricing math is duplicated in PHP beyond formatting what the engine returned, and no
+     competing source of truth is introduced (the Discounts worklist is left intact).
+  2. `AdminProductController` now merges the projection into every admin read/write
+     response (index/show/store/update/preview/status) via `array_merge` on the existing
+     payload — additive, so no prior field changes.
+  3. `toAdminProduct` maps the engine fields onto the pre-existing `AdminProduct` type;
+     `ProductsListPage` shows the effective price prominently with the base struck
+     through and a discount badge, and its inline price edit now prefills/saves the **base**
+     (not the discounted value); `ProductFormPage` reads its pricing summary from the
+     product payload instead of the product-target-only worklist.
+  4. `queryKeys.ts` adds `admin.products` + `admin.product()` to `pricingChanged`; the
+     lifecycle already broadcasts `promotion.*` → `pricingChanged`, so directory and
+     editor refresh automatically on every promotion change.
+  5. `ComparePage` and the `ProductPage` bundle widget now overlay the same authoritative
+     price card (`useAuthoritativePriceCard` / `overlayAuthoritativePrice`) that
+     `ProductCard` already uses, so every storefront surface shows the engine’s effective
+     price. The bundle total is computed from a batch of those cards (`priceCardBundle`,
+     under the `['price-card']` prefix so `pricingChanged` busts it). No discount is
+     recomputed in React and the overlay *replaces* the demo figure rather than stacking,
+     so no double discount is possible.
+- **Verification (live MySQL + running stack, dev :8000/:3000):**
+  - Projector run for product 1 (live category campaign): effective `110 630`,
+    original `184 380`, discount surfaced as the engine’s applied value, campaign name
+    returned in both `hy` and `ru`, `marginPercent 44.45` computed off the effective
+    price (`110 630 − 61 459 = 49 171 → 44.45%`) — matching the task’s expected margin
+    ratio. Confirms the figure comes from the engine, not the campaign’s title label.
+  - Container resolves `AdminProductController` + projector (DI intact); `php -l` clean
+    on both files; admin route gates at `401` (no fatal). Client `tsc --noEmit` clean;
+    Vite serves all four edited modules (HTTP 200).
+  - Public authoritative card for product 1 (live category campaign): `GET
+    /pricing/price?type=product&id=1` returns `effectivePrice 110 630`, `basePrice
+    184 380`, `discountPercent 40`, `source category`, `promotionId 1` — the exact figure
+    the grid, compare table and bundle widget now overlay, confirming storefront
+    consistency and that the overlay replaces (never stacks) the demo price (no
+    double-discount). `tsc --noEmit` clean; `check-guards` PASS (28 rules); Vite serves
+    all edited modules (HTTP 200).
+- **Remaining limitations:** none known for the reported symptom. The projection depends
+  on the same engine the storefront uses; a promotion that grants no per-unit line
+  benefit (e.g. free-shipping-only) is correctly *not* shown as a product discount row.
+- **Status:** FIX IMPLEMENTED, machine-verified (live MySQL + running stack). Awaiting
+  operator VERIFIED.
+
+---
+
+## BUG-022 — Product variant selectors were decorative: clicking did not switch the product, the main product was not selectable and never the default
+
+- **Severity:** P1 (correctness + financial integrity: the variant selector changed only a
+  label, so a shopper could add/order the wrong configuration; the gallery, price source and
+  identity did not follow the selection, and the base product could not be re-selected).
+- **Reported:**
+  1. Variant selectors appear, but clicking them does not actually switch the product.
+  2. The main product cannot be assigned its own variant attributes correctly.
+  3. When the main product is “Chrome” and a “Black” variant is added, “Chrome” cannot be
+     selected as the original option.
+- **Affected modules:**
+  - Server: `App\Http\Resources\ProductResource` (new `defaultVariant` projection).
+    `ProductVariantResource`, `ProductVariantRequest`, `UpsertVariant` were already correct
+    (they persist and expose `color_hex` and refuse duplicate combinations) and were left
+    intact.
+  - Client: `services/types.ts` (`ProductVariant.colorHex`, `DefaultVariant`,
+    `Product.defaultVariant`), `services/http/catalog.ts` (`normalizeSwatch`, public + admin
+    `colorHex` mapping, `defaultVariant` mapping), `app/public/ProductPage.tsx`,
+    `components/product/QuickOrderModal.tsx`, `app/admin/ProductFormPage.tsx`,
+    `lib/validation.ts` (variant `colorHex`).
+- **Root causes (confirmed in code + live MySQL):**
+  1. **Selector rendered only variants, never the base product, and defaulted to
+     `variants[0]`.** `ProductPage` mapped over `product.variants` alone and an effect
+     auto-selected `product.variants[0]?.id`, so the main product (Chrome) had no option and
+     could not be the default → problem 3. Live data confirmed it: product `V343562` has one
+     variant (`Սև`/Black, delta −1 240) and no representation of the base.
+  2. **The shown product never followed the selection.** The gallery always rendered
+     `product.images` and the `<h1>` always rendered the product name; only price/stock/sku
+     reacted to `selectedVariant`. Per-variant images exist (`product_images.variant_id`,
+     surfaced by `variantImageUrls`) but were unused for the base view → problem 1.
+  3. **Swatches were dropped on the client.** `ProductVariantResource` returns `colorHex`,
+     but neither `mapVariants` nor `mapAdminVariant` copied it into the `ProductVariant`
+     type, and the selector rendered text buttons only → no professional colour swatch.
+  4. **The admin variant dialog never captured a colour.** `saveVariantDialog` posted
+     `{sku, combination, price, cost, isActive}` without `colorHex`, so no swatch was ever
+     stored (the backend already accepted it) → swatchless selectors.
+  5. **The base product had no selectable identity surface.** `ProductResource` exposed no
+     default/base option, so the storefront could not name or colour the main product even
+     when the operator had tagged it with a variant attribute → problem 2.
+  6. **No URL persistence and a client-side price guess in the quick order modal.** The
+     selection lived only in local state (lost on refresh / not shareable / not restorable on
+     back-nav), and `QuickOrderModal` recomputed `product.price + variant.priceDelta` in React
+     instead of using the authoritative engine card.
+- **Fixes (root cause → change):**
+  1. `ProductResource::defaultVariant()` now projects the main product as its own
+     `defaultVariant` (`{id:'base', sku, label, colorHex, priceDelta:0}`): the label and
+     swatch are read from the product’s own variant-axis attribute — the first Select value
+     whose option carries `color_hex` (the designed swatch source, `attribute_options.color_hex`)
+     — falling back to the localized product name. This makes the base a real, always-present
+     option.
+  2. `ProductPage` builds `options = [defaultVariant, ...activeVariants]` and the selection
+     now lives in the URL (`?variant=`), never in local state: the base option is the default
+     (an absent/`base`/unknown value resolves to the product itself), a direct link, browser
+     back/forward and a hard refresh all restore the exact configuration, and switching
+     products drops the stale variant. Clicking an option drives the variant-aware
+     `activeImages` gallery (remounts on change) and the existing `useAuthoritativePriceCard`
+     variant/product cards, so the shown product genuinely changes.
+  3. `catalog.ts` maps `colorHex` (normalised to `#rrggbb`) into both the public and admin
+     `ProductVariant` shapes and maps `defaultVariant`; `types.ts` gained `colorHex`,
+     `DefaultVariant` and `Product.defaultVariant`.
+  4. The admin variant dialog gained a colour picker bound to `colorHex`, the payload now
+     sends it (`''`→null so it clears, matching `ProductVariantRequest`), `productVariantSchema`
+     validates it, and edit prefills it. Duplicate combinations stay refused server-side
+     (`DUPLICATE_VARIANT`); independent SKU/images/price/stock per option are unchanged.
+  5. The selector renders professional colour swatches (colour chip + localized name), a clear
+     selected ring, and an unavailable state (muted + diagonal strike via the `--ink-muted`
+     token) driven by real per-variant stock. Inactive/draft variants stay hidden publicly
+     (`mapVariants` filters `isActive !== false`).
+  6. `QuickOrderModal` now takes the authoritative `unitPrice` (engine card) and the
+     active-configuration image from the parent instead of client delta math; cart add keeps
+     sending the real `variantId`.
+- **What is intentionally preserved:** one canonical product URL (the SEO `canonical` is
+  unchanged; `?variant=` is a view selector, not a new route); per-product pricing/stock via
+  the existing `PricingEngine`/`InventoryEngine`; the `ProductVariant` row architecture and
+  every existing relationship (operator decision: extend existing rows, no schema migration);
+  wishlist/comparison identity stays product-level (variants are options of one product, and
+  no variant-level compare/wishlist store exists — introducing one would create a competing
+  source of truth).
+- **Verification (live API + live MySQL + running stack, dev :8000/:3000):**
+  - `GET /api/v1/catalog/products/V343562` returns `defaultVariant
+    {id:'base', sku:'V343562', label:{hy,ru}, colorHex:null, priceDelta:0}` alongside
+    `variants:[{id:'1', label:{hy:'Սև'}, colorHex:null, priceDelta:-1240, isActive:true,
+    combination:{color:'Սև'}}]` — the storefront therefore renders [base, Black] with Chrome
+    (the product) as the default option.
+  - Engine prices the variant independently: `GET /pricing/price?type=variant&id=1` →
+    `basePrice 183 140`, `effectivePrice 109 880`, `discountPercent 40`, `source category`,
+    `promotionId 1` — i.e. selecting Black resolves the real discounted price of that sellable,
+    not a label change. Product base card unchanged (`effectivePrice 110 630`).
+  - Gates: client `tsc --noEmit` **clean**; `check-guards` **28 rules PASS**; Vite HTTP 200.
+    `php -l` clean on `ProductResource.php`.
+  - Not executed: an authenticated admin click-through (operator login only, credentials may
+    not be reset per the rules) and automated suites (operator directive: no automated tests
+    this task). The data path was verified through the live public resource + engine endpoints.
+- **Remaining limitations:** base-variant swatches appear neutral until the operator tags the
+  main product with a colour attribute (or sets variant swatches) — the projection is honest
+  and never invents a colour; per-variant name/description/spec overrides are out of scope
+  because the row model stores no such columns and no migration is permitted (variants share
+  the product’s name; the distinct configuration shows as its colour/size label, SKU suffix,
+  own images, engine price and stock).
+- **Status:** FIX IMPLEMENTED, machine-verified (live API + live MySQL). Awaiting operator
+  VERIFIED.
+
+---
+
 ## V1 pricing refinement — global default markup removed; pricing is per-product
 
 - **Scope:** operator-requested refinement (not a defect): the store-wide

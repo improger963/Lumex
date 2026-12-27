@@ -103,6 +103,8 @@ export type ProductVariant = {
   priceDelta?: number; // signed AMD delta from base price
   stock?: number;
   skuSuffix?: string;
+  /** Swatch colour ("#rrggbb") for professional colour selectors; null when unset. */
+  colorHex?: string | null;
   /** Full variant SKU — admin projection only; the public shape exposes just the suffix. */
   sku?: string;
   /** Structured attribute combination that produced this variant. */
@@ -113,6 +115,20 @@ export type ProductVariant = {
   cost?: number | null;
   /** Variant-specific image URLs in gallery order. */
   images?: string[];
+};
+
+/**
+ * The main product rendered as its own selectable option (the default swatch).
+ * The storefront shows [defaultVariant, ...variants]; selecting the default
+ * variant means "the base product itself" (no variant id) so the original
+ * configuration can always be restored (BUG-022).
+ */
+export type DefaultVariant = {
+  id: 'base';
+  sku: string;
+  label: LocalizedString;
+  colorHex: string | null;
+  priceDelta: number;
 };
 
 /** Client → server variant write body (admin CRUD). */
@@ -269,6 +285,8 @@ export type Product = {
   specs: ProductSpec[];
   attributes?: ProductAttributes;
   variants?: ProductVariant[];
+  /** The main product as its own default selectable option (BUG-022). */
+  defaultVariant?: DefaultVariant | null;
   stock: number;
   lowStockThreshold?: number;
   sku: string;

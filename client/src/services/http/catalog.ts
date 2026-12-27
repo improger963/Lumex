@@ -12,20 +12,24 @@ import type {
   CartValidationLineIssue,
   CatalogFacetScope,
   CategoryProductAttribute,
+  DiscountStatus,
   ProductAttributes,
   CatalogFacets,
   CoPurchaseResult,
   GetProductsParams,
   LocalizedString,
   Paginated,
+  PricingSummary,
   Product,
   ProductAvailabilityType,
   ProductBulkPatch,
+  ProductDiscount,
   ProductOperation,
   ProductOperationRequest,
   ProductOperationResult,
   ProductPayload,
   ProductVariant,
+  DefaultVariant,
   ProductVariantPayload,
   PublicProduct,
   SearchSuggestions,
@@ -119,6 +123,13 @@ export interface BackendProduct {
   attributes?: ProductAttributes;
   specs: Array<{ key: { hy: string; ru: string }; value: { hy: string; ru: string } }>;
   variants: BackendVariant[];
+  defaultVariant?: {
+    id: string;
+    sku: string;
+    label: { hy: string; ru: string };
+    colorHex: string | null;
+    priceDelta: number;
+  } | null;
   active: boolean;
   featured: boolean;
   seo: { title: { hy: string; ru: string }; description: { hy: string; ru: string }; keywords: { hy: string; ru: string } };
@@ -140,6 +151,18 @@ export interface BackendProduct {
   archivedAt?: string | null;
   marginMinor?: number;
   marginPercent?: number;
+  /**
+   * Engine-resolved promotional projection, merged by AdminProductController.
+   * `price` above is already the effective selling price; these carry the original
+   * base, the discount and the full explanation the directory and editor render.
+   * Absent when no campaign prices the product (the base price is then final).
+   */
+  originalPrice?: number;
+  discountPercent?: number;
+  discountStatus?: DiscountStatus | null;
+  activePromoSource?: 'product' | 'category' | 'brand' | null;
+  pricing?: PricingSummary;
+  discount?: ProductDiscount;
 }
 
 export interface BackendPaginated<T> {
@@ -202,6 +225,12 @@ function skuSuffix(variantSku: string | null, productSku: string): string | unde
   return suffix === '' ? undefined : suffix;
 }
 
+function normalizeSwatch(hex: string | null | undefined): string | null {
+  if (!hex) return null;
+  const trimmed = hex.trim();
+  return trimmed === '' ? null : trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+}
+
 function mapVariants(row: BackendProduct, admin = false): ProductVariant[] {
   const variantQty = row.availability?.variant_qty;
   return (row.variants ?? [])
@@ -209,6 +238,8 @@ function mapVariants(row: BackendProduct, admin = false): ProductVariant[] {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
     .map((variant) => {
       const mapped: ProductVariant = { id: variant.id, label: localized(variant.label) };
+      const swatch = normalizeSwatch(variant.colorHex);
+      if (swatch) mapped.colorHex = swatch;
       if (typeof variant.priceDelta === 'number' && variant.priceDelta !== 0) {
         mapped.priceDelta = variant.priceDelta;
       }
@@ -292,6 +323,15 @@ function baseProduct(
     specs: (row.specs ?? []).map((spec) => ({ key: localized(spec.key), value: localized(spec.value) })),
     attributes: row.attributes && !Array.isArray(row.attributes) ? row.attributes : {},
     variants: variants.length > 0 ? variants : undefined,
+    defaultVariant: row.defaultVariant
+      ? {
+          id: 'base',
+          sku: row.defaultVariant.sku ?? row.sku,
+          label: localized(row.defaultVariant.label),
+          colorHex: normalizeSwatch(row.defaultVariant.colorHex),
+          priceDelta: typeof row.defaultVariant.priceDelta === 'number' ? row.defaultVariant.priceDelta : 0,
+        } satisfies DefaultVariant
+      : null,
     stock: mapStock(row),
     sku: row.sku,
     barcode: row.barcode ?? undefined,
@@ -349,6 +389,17 @@ export function toAdminProduct(row: BackendProduct): AdminProduct {
           : 0,
     marginPercent: typeof row.marginPercent === 'number' ? row.marginPercent : 0,
   };
+
+  // Engine-resolved promotion projection. `price` already carries the effective
+  // selling price (baseProduct reads row.price, which the admin controller overrode
+  // from the PricingEngine); these complete the original/discount story so the
+  // directory and editor render the campaign without recomputing it (§36).
+  if (typeof row.originalPrice === 'number') admin.originalPrice = row.originalPrice;
+  if (typeof row.discountPercent === 'number') admin.discountPercent = row.discountPercent;
+  if (row.discountStatus !== undefined) admin.discountStatus = row.discountStatus;
+  if (row.activePromoSource) admin.activePromoSource = row.activePromoSource;
+  if (row.pricing) admin.pricing = row.pricing;
+  if (row.discount) admin.discount = row.discount;
 
   if (costMinor === null) {
     const hidden = { ...admin } as Partial<AdminProduct>;
@@ -1061,6 +1112,8 @@ function toVariantBody(payload: ProductVariantPayload, basePrice: number): Varia
 function mapAdminVariant(variant: BackendVariant, productImages: BackendImage[]): ProductVariant {
   const mapped: ProductVariant = { id: variant.id, label: localized(variant.label) };
   if (typeof variant.priceDelta === 'number') mapped.priceDelta = variant.priceDelta;
+  const swatch = normalizeSwatch(variant.colorHex);
+  if (swatch) mapped.colorHex = swatch;
   mapped.sku = variant.sku ?? undefined;
   mapped.combination = variant.combination ?? {};
   mapped.isActive = variant.isActive;

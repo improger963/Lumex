@@ -15,13 +15,78 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductsByIds } from '../../hooks/useProducts';
+import { overlayAuthoritativePrice, useAuthoritativePriceCard } from '../../hooks/usePricing';
 import { resolveCatalogPricing } from '../../lib/pricing';
+import type { WholesaleTierInput } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
 import { cn, getLocalized } from '../../lib/utils';
-import type { Brand, Locale } from '../../services/types';
+import type { Brand, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
 import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
+
+/**
+ * One comparison-table price column.
+ *
+ * It mirrors `ProductCard` exactly: `resolveCatalogPricing` only supplies the demo
+ * fallback, then the server's authoritative price card is overlaid so the storefront
+ * (including this comparison view) always shows the same promotional price the
+ * commercial engine charges — a product carried by a category/brand/global campaign
+ * must not silently read as full price here while the card charges the deal
+ * (Backend V5 §38). No discount is recomputed in React; the card is the source.
+ */
+function ComparePriceCell({
+  product,
+  wholesaleTier,
+  inCart,
+  onAdd,
+}: {
+  product: PublicProduct;
+  wholesaleTier: WholesaleTierInput | undefined;
+  inCart: boolean;
+  onAdd: (productId: string, qty?: number, options?: { expectedPrice?: number }) => void;
+}) {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const resolved = resolveCatalogPricing(product, Date.now(), wholesaleTier);
+  const { data: priceCard } = useAuthoritativePriceCard('product', product.id);
+  const display = overlayAuthoritativePrice(
+    {
+      price: resolved.price,
+      basePrice: resolved.pricing.basePrice,
+      discountPercent: resolved.discountPercent,
+      discountStatus: resolved.discountStatus,
+    },
+    priceCard,
+  );
+  const hasActiveDiscount =
+    display.discountStatus === 'active' && display.basePrice > display.price;
+  return (
+    <td key={product.id} className="border-l border-border-subtle px-4 py-4 align-top">
+      <PriceBlock
+        price={display.price}
+        originalPrice={hasActiveDiscount ? display.basePrice : undefined}
+        size="card"
+        layout="column"
+        className="min-h-14"
+      />
+      <Button
+        type="button"
+        disabled={product.stock <= 0}
+        onClick={() => {
+          onAdd(product.id, 1, { expectedPrice: display.price });
+          toast.success(t('toast.addedToCart'));
+        }}
+        className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none [&_svg]:size-5"
+        aria-label={`${t('product.addToCart')}: ${getLocalized(product.name, lang)}`}
+        title={t('product.addToCart')}
+      >
+        {inCart ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+        <span>{product.stock <= 0 ? t('product.outOfStock') : t('product.addToCartShort')}</span>
+      </Button>
+    </td>
+  );
+}
 
 export function ComparePage() {
   const { t } = useTranslation();
@@ -236,34 +301,15 @@ export function ComparePage() {
                 <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.priceRow')}
                 </th>
-                {orderedProducts.map((p) => {
-                  const resolved = resolveCatalogPricing(p, Date.now(), wholesaleTier);
-                  return (
-                    <td key={p.id} className="border-l border-border-subtle px-4 py-4 align-top">
-                      <PriceBlock
-                        price={resolved.price}
-                        originalPrice={resolved.discountStatus === 'active' ? resolved.pricing.basePrice : undefined}
-                        size="card"
-                        layout="column"
-                        className="min-h-14"
-                      />
-                      <Button
-                        type="button"
-                        disabled={p.stock <= 0}
-                        onClick={() => {
-                          addToCart(p.id, 1, { expectedPrice: resolved.price });
-                          toast.success(t('toast.addedToCart'));
-                        }}
-                        className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none [&_svg]:size-5"
-                        aria-label={`${t('product.addToCart')}: ${getLocalized(p.name, lang)}`}
-                        title={t('product.addToCart')}
-                      >
-                        {cartItems.some((item) => item.productId === p.id) ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
-                        <span>{p.stock <= 0 ? t('product.outOfStock') : t('product.addToCartShort')}</span>
-                      </Button>
-                    </td>
-                  );
-                })}
+                {orderedProducts.map((p) => (
+                  <ComparePriceCell
+                    key={p.id}
+                    product={p}
+                    wholesaleTier={wholesaleTier}
+                    inCart={cartItems.some((item) => item.productId === p.id)}
+                    onAdd={addToCart}
+                  />
+                ))}
               </tr>
               <tr>
                 <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">

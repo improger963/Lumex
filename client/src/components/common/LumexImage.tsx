@@ -14,6 +14,12 @@ type LumexImageProps = {
   imgClassName?: string;
   priority?: boolean;
   fit?: 'cover' | 'contain';
+  /**
+   * Inset applied to a `contain` image so a framed subject can fill more of the
+   * box (e.g. dense admin tables). Only used with `fit="contain"`; the default
+   * keeps the established gallery spacing.
+   */
+  containPad?: string;
   sizes?: string;
   width?: number;
   height?: number;
@@ -41,6 +47,7 @@ export function LumexImage({
   imgClassName,
   priority = false,
   fit = 'cover',
+  containPad = 'p-3 sm:p-4',
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px',
   width = 800,
   height = 800,
@@ -124,7 +131,7 @@ export function LumexImage({
           onError={() => setErrored(true)}
           className={cn(
             'h-full w-full transition-opacity duration-(--motion-image) motion-reduce:transition-none',
-            fit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover',
+            fit === 'contain' ? cn('object-contain', containPad) : 'object-cover',
             // Above-the-fold/LCP images paint the moment the decoder hands them
             // over instead of waiting for a state change; the shimmer behind them
             // already covers the not-yet-decoded frame.

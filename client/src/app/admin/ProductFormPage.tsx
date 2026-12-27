@@ -251,17 +251,12 @@ export function ProductFormPage() {
   const discountScrolledRef = useRef(false);
 
   const productQuery = useAdminProduct(id ?? '');
-  // Authoritative per-product discount resolution: the promotions worklist runs
-  // the same PricingEngine projection as the Discounts screen, so the editor reads
-  // the campaign name and the engine's exact discount from it instead of
-  // recomputing anything client-side. The key sits under the admin.discounts
-  // family, so promotion changes (discountChanged/pricingChanged) refresh it.
-  const productDiscountsQuery = useQuery({
-    queryKey: queryKeys.admin.discountsList({ q: id }),
-    queryFn: () => api.adminGetDiscounts({ q: id }),
-    enabled: Boolean(id),
-    staleTime: 15_000,
-  });
+  // Authoritative per-product pricing: the admin product read model already carries
+  // the PricingEngine projection (original/effective price, discount, campaign name,
+  // profit/margin on the effective price) resolved server-side for any product,
+  // category, brand or global campaign the engine applies — so the editor reads those
+  // numbers instead of recomputing them or relying on the product-target-only
+  // Discounts worklist, which never named category/brand/global campaigns (BUG).
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
@@ -383,10 +378,11 @@ export function ProductFormPage() {
   const [variantDeleting, setVariantDeleting] = useState(false);
   const variantForm = useForm<ProductVariantFormValues>({
     resolver: zodResolver(productVariantSchema),
-    defaultValues: { sku: '', color: '', finish: '', size: '', price: 0, cost: null, isActive: true, images: [] },
+    defaultValues: { sku: '', color: '', finish: '', size: '', colorHex: '', price: 0, cost: null, isActive: true, images: [] },
   });
   const variantActive = variantForm.watch('isActive');
   const variantImages = variantForm.watch('images');
+  const variantColorHex = variantForm.watch('colorHex');
   // The variant endpoint owns the full admin identity (SKU, combination,
   // active state, cost, images); stock still comes from the availability
   // engine on the product projection, so the list merges the two by id.
@@ -655,12 +651,10 @@ export function ProductFormPage() {
 
   // Storefront prices come from the pricing engine and are already resolved
   // server-side; the form only previews them and never re-applies promotions of
-  // its own. The worklist `q` filter can match extra rows (name/slug contain the
-  // digits), so the exact-product row is picked by id.
-  const discountRow = useMemo(() => {
-    const items = productDiscountsQuery.data?.items ?? [];
-    return items.find((item) => item.id === id) ?? null;
-  }, [productDiscountsQuery.data, id]);
+  // its own. The admin product read model is the single source: it carries the
+  // engine's winning campaign (product, category, brand or global) and its exact
+  // discount, so the editor shows the promotion the storefront actually charges.
+  const discountRow = productData ?? null;
 
   const pricingSummary = discountRow?.pricing;
   const summaryActive = pricingSummary?.status === 'active';
@@ -1114,6 +1108,7 @@ export function ProductFormPage() {
       color: '',
       finish: '',
       size: '',
+      colorHex: '',
       price: baseVariantPrice,
       cost: null,
       isActive: true,
@@ -1130,6 +1125,7 @@ export function ProductFormPage() {
       color: typeof combination.color === 'string' ? combination.color : '',
       finish: typeof combination.finish === 'string' ? combination.finish : '',
       size: typeof combination.size === 'string' ? combination.size : '',
+      colorHex: variant.colorHex ?? '',
       price: baseVariantPrice + (variant.priceDelta ?? 0),
       cost: typeof variant.cost === 'number' ? variant.cost : null,
       isActive: variant.isActive !== false,
@@ -1149,6 +1145,7 @@ export function ProductFormPage() {
       const payload: ProductVariantPayload = {
         sku: values.sku.trim(),
         combination,
+        colorHex: values.colorHex?.trim() ? values.colorHex.trim() : null,
         price: values.price,
         cost: values.cost,
         isActive: values.isActive,
@@ -2754,7 +2751,7 @@ export function ProductFormPage() {
             }
           }}
         >
-          <DialogContent width="3xl" className="lumex-admin-surface" showCloseButton={!variantSaving}>
+          <DialogContent width="xl" className="lumex-admin-surface" showCloseButton={!variantSaving}>
             <form
               noValidate
               onSubmit={variantForm.handleSubmit(saveVariantDialog)}
@@ -2815,7 +2812,16 @@ export function ProductFormPage() {
                     </div>
                   </FieldWrapper>
                   <FieldWrapper htmlFor="variant-color" label={t('adminExtra.variantColor')}>
-                    <Input id="variant-color" type="text" maxLength={80} {...variantForm.register('color')} />
+                    <div className="flex items-center gap-2">
+                      <Input id="variant-color" type="text" maxLength={80} className="flex-1" {...variantForm.register('color')} />
+                      <input
+                        type="color"
+                        aria-label={t('adminExtra.variantColor')}
+                        value={/^#[0-9a-fA-F]{6}$/.test(variantColorHex ?? '') ? variantColorHex : `#${'888888'}`}
+                        onChange={(event) => variantForm.setValue('colorHex', event.target.value, { shouldDirty: true })}
+                        className="h-9 w-11 shrink-0 cursor-pointer rounded-control border border-border-strong bg-surface p-0.5"
+                      />
+                    </div>
                   </FieldWrapper>
                   <FieldWrapper htmlFor="variant-finish" label={t('adminExtra.variantFinish')}>
                     <Input id="variant-finish" type="text" maxLength={80} {...variantForm.register('finish')} />

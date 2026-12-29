@@ -5,6 +5,7 @@ namespace App\Services\Catalog;
 use App\Enums\AttributeType;
 use App\Enums\PromotionStatus;
 use App\Models\AttributeDefinition;
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -311,7 +312,28 @@ final class CatalogQueryService
     {
         $at = now();
 
-        $query->whereExists(function ($q) use ($at): void {
+        // A category target covers its whole branch (§05), which is exactly how
+        // the pricing engine scopes it: matching only the product's own
+        // category_id would hide discounted subcategory products from the
+        // "discounted" predicate while the engine still charges them the sale
+        // price (competing definitions of "this category").
+        $categoryRoots = array_values(array_map(
+            'intval',
+            DB::table('promotion_targets')
+                ->join('promotions as p', 'p.id', '=', 'promotion_targets.promotion_id')
+                ->where('p.status', PromotionStatus::Active->value)
+                ->whereNull('p.deleted_at')
+                ->where('promotion_targets.target_type', 'category')
+                ->where('promotion_targets.is_exclusion', false)
+                ->where(fn ($w) => $w->whereNull('p.starts_at')->orWhere('p.starts_at', '<=', $at))
+                ->where(fn ($w) => $w->whereNull('p.ends_at')->orWhere('p.ends_at', '>', $at))
+                ->pluck('promotion_targets.target_id')
+                ->all(),
+        ));
+
+        $coveredCategories = $categoryRoots === [] ? [] : Category::subtreeIds($categoryRoots);
+
+        $query->whereExists(function ($q) use ($at, $categoryRoots, $coveredCategories): void {
             $q->select(DB::raw(1))
                 ->from('promotion_targets as pt')
                 ->join('promotions as p', 'p.id', '=', 'pt.promotion_id')
@@ -320,12 +342,12 @@ final class CatalogQueryService
                 ->where('pt.is_exclusion', false)
                 ->where(fn ($w) => $w->whereNull('p.starts_at')->orWhere('p.starts_at', '<=', $at))
                 ->where(fn ($w) => $w->whereNull('p.ends_at')->orWhere('p.ends_at', '>', $at))
-                ->where(function ($w): void {
+                ->where(function ($w) use ($categoryRoots, $coveredCategories): void {
                     $w->where(fn ($x) => $x->where('pt.target_type', 'product')
                         ->whereColumn('pt.target_id', 'products.id'))
                         ->orWhere(fn ($x) => $x->where('pt.target_type', 'category')
-                            ->whereNotNull('products.category_id')
-                            ->whereColumn('pt.target_id', 'products.category_id'))
+                            ->whereIn('pt.target_id', $categoryRoots)
+                            ->whereIn('products.category_id', $coveredCategories))
                         ->orWhere(fn ($x) => $x->where('pt.target_type', 'brand')
                             ->whereNotNull('products.brand_id')
                             ->whereColumn('pt.target_id', 'products.brand_id'))
@@ -435,23 +457,13 @@ final class CatalogQueryService
      * recursive-CTE portability issues between MySQL 8.4 and the SQLite test
      * harness. Depth is bounded by MAX_DEPTH so the loop is cheap.
      *
+     * Delegates to {@link Category::subtreeIds()} so the catalog listing, the
+     * discount predicate and the promotion engine share one definition.
+     *
      * @return list<int>
      */
     public function categorySubtree(int $rootId): array
     {
-        $ids = [$rootId];
-        $frontier = [$rootId];
-        $guard = 0;
-        while ($frontier !== [] && $guard++ < (int) config('lumex.catalog.max_depth', 4) + 2) {
-            $children = DB::table('categories')->whereIn('parent_id', $frontier)->pluck('id')->all();
-            $children = array_values(array_diff(array_map('intval', $children), $ids));
-            if ($children === []) {
-                break;
-            }
-            $ids = array_merge($ids, $children);
-            $frontier = $children;
-        }
-
-        return $ids;
+        return Category::subtreeIds([$rootId]);
     }
 }

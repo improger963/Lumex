@@ -128,6 +128,24 @@ export function getPriceCard(type: SellableType, id: number | string, qty?: numb
   return request<{ price: BackendPriceCard }>('/pricing/price', { query: { type, id, qty }, anonymous: true });
 }
 
+/**
+ * Batched cards for a whole grid/carousel in ONE request (§28).
+ *
+ * `items` are `"type:id"` tokens. Per-card reads multiplied into the shared
+ * `quote` rate bucket, and every throttled card silently fell back to a base
+ * price; one batched read cannot. A sellable with no valid price comes back as
+ * `null` under its own token — never as a fabricated number (§06).
+ */
+export function getPriceCards(
+  items: readonly string[],
+  qty?: number | string,
+): Promise<{ prices: Record<string, BackendPriceCard | null> }> {
+  return request<{ prices: Record<string, BackendPriceCard | null> }>('/pricing/price-cards', {
+    query: { items, qty },
+    anonymous: true,
+  });
+}
+
 export function getDailyOffer(): Promise<{ offer: BackendDailyOffer | null }> {
   return request<{ offer: BackendDailyOffer | null }>('/pricing/daily-offer', { anonymous: true });
 }

@@ -7,6 +7,7 @@ use App\Enums\PromotionBenefitType;
 use App\Enums\PromotionConditionType;
 use App\Enums\PromotionStatus;
 use App\Enums\PromotionTargetType;
+use App\Models\Category;
 use App\Models\Promotion;
 use App\Models\PromotionBenefit;
 use App\Models\PromotionTarget;
@@ -45,6 +46,14 @@ use Illuminate\Database\Eloquent\Collection;
 final class PromotionEngine
 {
     /**
+     * Memoised category coverage (target id ⇒ set of covered category ids).
+     * Rebuilt for every pricing pass, so it can never outlive a tree edit.
+     *
+     * @var array<int, array<int, true>>
+     */
+    private array $categoryScope = [];
+
+    /**
      * All promotions that could affect prices at $at, eager-loaded and
      * ordered deterministically (§13 / §17).
      *
@@ -52,6 +61,9 @@ final class PromotionEngine
      */
     public function livePromotions(?CarbonImmutable $at = null): Collection
     {
+        // New pass ⇒ re-derive category coverage from the live tree.
+        $this->categoryScope = [];
+
         return Promotion::query()
             ->pricable($at)
             ->with(['targets', 'conditions', 'benefits'])
@@ -354,18 +366,51 @@ final class PromotionEngine
         return $matched;
     }
 
+    /**
+     * The one targeting predicate (§14): does this target row cover the sellable?
+     *
+     * Public because the source label the storefront reports has to be derived
+     * from exactly the same match the engine applied — a second copy of this
+     * comparison would drift the moment a target type changes scope.
+     *
+     * @param  array{product_id: int, variant_id: int|null, category_id: int|null, brand_id: int|null}  $meta
+     */
+    public function targetCovers(PromotionTarget $target, array $meta, PricingContext $ctx): bool
+    {
+        return $this->singleTargetMatches($target, $meta, $ctx);
+    }
+
     /** @param  array{product_id: int, variant_id: int|null, category_id: int|null, brand_id: int|null}  $meta */
     private function singleTargetMatches(PromotionTarget $target, array $meta, PricingContext $ctx): bool
     {
         return match ($target->target_type->value) {
             PromotionTargetType::Product->value => $meta['product_id'] === (int) $target->target_id,
             PromotionTargetType::Variant->value => $meta['variant_id'] === (int) $target->target_id,
-            PromotionTargetType::Category->value => $meta['category_id'] === (int) $target->target_id,
+            // A category selection means its whole branch (§05), the same scope
+            // the catalog uses: a product filed under a subcategory of the
+            // targeted category is targeted too (inclusion and exclusion).
+            PromotionTargetType::Category->value => $meta['category_id'] !== null
+                && isset($this->categoryScopeFor((int) $target->target_id)[$meta['category_id']]),
             PromotionTargetType::Brand->value => $meta['brand_id'] === (int) $target->target_id,
             // customer_group targets are string-scoped through target_key (§08).
             PromotionTargetType::CustomerGroup->value => $ctx->group !== null && $ctx->group->value === $target->target_key,
             default => false,
         };
+    }
+
+    /**
+     * Category ids covered by one category target (self + descendants), walked
+     * once per target per pricing pass and reused for every sellable.
+     *
+     * @return array<int, true>
+     */
+    private function categoryScopeFor(int $targetId): array
+    {
+        if (! isset($this->categoryScope[$targetId])) {
+            $this->categoryScope[$targetId] = array_fill_keys(Category::subtreeIds([$targetId]), true);
+        }
+
+        return $this->categoryScope[$targetId];
     }
 
     /** @param  array{product_id: int, variant_id: int|null, category_id: int|null, brand_id: int|null}  $meta */

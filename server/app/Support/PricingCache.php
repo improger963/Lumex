@@ -100,6 +100,58 @@ final class PricingCache
         return $this->cache->remember($this->key($family, $key), $ttl, $resolver);
     }
 
+    /**
+     * Batched read-through under one family: cached entries are reused, the
+     * misses are handed to the resolver together and stored individually.
+     *
+     * Keys are built exactly like {@see remember()}, so a batched read and a
+     * single-sellable read share one entry per sellable instead of creating a
+     * second source of truth — and one pricing revision is read for the whole
+     * batch rather than once per key. As with remember(), null is never stored:
+     * an unpriced sellable (§06) stays a miss.
+     *
+     * @param  array<string, string>  $suffixes  result key ⇒ key suffix
+     * @param  \Closure(list<string>): array<string, mixed>  $resolver  resolves missed result keys
+     * @return array<string, mixed>
+     */
+    public function rememberMany(string $family, string $segment, array $suffixes, int $ttl, \Closure $resolver): array
+    {
+        $revision = PricingRevision::current('global');
+        $version = (int) ($this->cache->get("lumex-price:v:$family") ?? 0);
+
+        $out = [];
+        $pending = [];
+
+        foreach ($suffixes as $alias => $suffix) {
+            $key = $this->keyFrom($revision, $version, $family, $segment.':'.$suffix);
+            $cached = $this->cache->get($key);
+
+            if ($cached === null) {
+                $pending[$alias] = $key;
+
+                continue;
+            }
+
+            $out[$alias] = $cached;
+        }
+
+        if ($pending !== []) {
+            $computed = $resolver(array_keys($pending));
+
+            foreach ($pending as $alias => $key) {
+                $value = $computed[$alias] ?? null;
+
+                if ($value !== null) {
+                    $this->cache->put($key, $value, $ttl);
+                }
+
+                $out[$alias] = $value;
+            }
+        }
+
+        return $out;
+    }
+
     /** Bump one or more families so every derived key under them misses at once. */
     public function forgetFamilies(string ...$families): void
     {
@@ -139,9 +191,16 @@ final class PricingCache
 
     private function key(string $family, string $key): string
     {
-        $revision = PricingRevision::current('global');
-        $version = (int) ($this->cache->get("lumex-price:v:$family") ?? 0);
+        return $this->keyFrom(PricingRevision::current('global'), $this->version($family), $family, $key);
+    }
 
+    private function keyFrom(int $revision, int $version, string $family, string $key): string
+    {
         return "lumex-price:$family:r$revision:v$version:$key";
+    }
+
+    private function version(string $family): int
+    {
+        return (int) ($this->cache->get("lumex-price:v:$family") ?? 0);
     }
 }

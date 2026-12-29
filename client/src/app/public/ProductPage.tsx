@@ -200,7 +200,18 @@ export function ProductPage() {
     [setSearchParams],
   );
 
+  // This reset belongs to a product change only. `setSearchParams` is recreated by
+  // react-router whenever `location.search` moves, so selecting a variant used to
+  // re-run this effect and delete the `?variant=` it had just written: the variant
+  // price card was fetched but immediately thrown away and the base price stayed on
+  // screen. Seeding the ref with the mount slug also keeps a direct `?variant=` link
+  // working (BUG-022: a direct link must restore the exact configuration viewed);
+  // every value this effect resets already holds that same default on mount.
+  const lastResetSlugRef = useRef<string | null>(slug);
+
   useEffect(() => {
+    if (lastResetSlugRef.current === slug) return;
+    lastResetSlugRef.current = slug;
     setQty(1);
     setBackInStockSubmitted(false);
     setLoadedSnapshotSlug(null);
@@ -313,13 +324,13 @@ export function ProductPage() {
   const bundleIdsKey = bundleProducts.map((p) => p.id).join(',');
   const bundleCardsQuery = useQuery<Map<string, BackendPriceCard | null>>({
     queryKey: queryKeys.priceCardBundle(bundleIdsKey),
+    // One batched read for the whole set instead of one request per bundle row:
+    // same engine, same cards, a fraction of the rate-budget (§28).
     queryFn: async () => {
-      const entries = await Promise.all(
-        bundleProducts.map(async (p) =>
-          [p.id, await api.pricingApi.getPriceCard('product', p.id)] as const,
-        ),
+      const prices = await api.pricingApi.getPriceCards(
+        bundleProducts.map((p) => `product:${p.id}`),
       );
-      return new Map(entries);
+      return new Map(bundleProducts.map((p) => [p.id, prices[`product:${p.id}`] ?? null]));
     },
     enabled: bundleProducts.length > 0,
     staleTime: 30_000,

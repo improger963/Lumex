@@ -317,6 +317,9 @@ Route::prefix('notifications')->group(function (): void {
  | ---------------------------------------------------------------------- */
 Route::prefix('pricing')->group(function (): void {
     Route::get('price', [PricingController::class, 'price'])->middleware('throttle:quote');
+    // One request per visible grid instead of one per card, on the same bucket —
+    // the count drops, the limit does not move (V5 §28).
+    Route::get('price-cards', [PricingController::class, 'priceCards'])->middleware('throttle:quote');
     Route::get('daily-offer', [PricingController::class, 'dailyOffer']);
     Route::post('quote', [PricingController::class, 'quote'])->middleware('throttle:quote');
 

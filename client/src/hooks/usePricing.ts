@@ -3,6 +3,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { BackendDailyOffer, BackendPriceCard } from '../services/http/pricing';
 import type { DiscountStatus } from '../services/types';
+import { usePriceCardBatch } from './usePriceCardBatch';
 
 /**
  * Storefront integration for the Backend V5 commercial engine (spec §38).
@@ -14,6 +15,12 @@ import type { DiscountStatus } from '../services/types';
  *
  * Results are cached per sellable + qty under {@link queryKeys.priceCard} and
  * bust automatically on the `pricingChanged` / `priceChanged` domain events.
+ *
+ * Inside a {@link PriceCardBatchProvider} scope the card is read from the
+ * batched `/pricing/price-cards` result instead of opening its own request: the
+ * values are produced by the same engine pass and the same cache keys, so a grid
+ * cannot exhaust the quote bucket and a throttled card can no longer degrade to
+ * a base price.
  */
 
 /** The live server price card for one sellable, or `null` (unresolved). */
@@ -22,14 +29,30 @@ export function useAuthoritativePriceCard(
   id: string | number | undefined | null,
   qty?: number | string,
 ) {
-  return useQuery<BackendPriceCard | null>({
+  const batch = usePriceCardBatch();
+  // The batch endpoint prices one quantity for the whole set, so a quantity-specific
+  // (volume-tier) read stays on its own key rather than a shared card.
+  const batched = batch !== null && qty === undefined;
+  const token = `${type}:${id ?? ''}`;
+
+  const single = useQuery<BackendPriceCard | null>({
     queryKey: queryKeys.priceCard(type, id == null ? undefined : String(id), qty),
     queryFn: () => api.pricingApi.getPriceCard(type, id as string | number, qty),
-    enabled: id != null,
+    enabled: id != null && !batched,
     staleTime: 30_000,
     // A failed authoritative read must surface, never silently become a demo price.
     retry: 0,
   });
+
+  if (!batched) {
+    return single;
+  }
+
+  return {
+    data: batch.cards?.get(token),
+    isLoading: batch.isLoading,
+    isError: batch.isError,
+  };
 }
 
 /** The single live storefront daily offer, or `null` (none configured). */

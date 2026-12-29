@@ -5,7 +5,7 @@ closed only after the root cause is identified and the fix is verified by automa
 gates. Final manual acceptance stays with the operator.
 
 > **Two registers live in this file.**
-> `BUG-001 … BUG-017` are the operator-reported defects.
+> `BUG-001 … BUG-018` are the operator-reported defects.
 > `AUDIT-01 … AUDIT-20` (see the section *FINAL STABILIZATION AUDIT* at the end of
 > this file) are the defects found by the 2026-12-21 end-to-end system-stabilization
 > audit: each one was reproduced against the running application, the Laravel API and
@@ -1367,6 +1367,153 @@ gates. Final manual acceptance stays with the operator.
 - **Status:** FIX IMPLEMENTED — automated and live API/MySQL verification complete; final
   operator acceptance (creating a discount in `/admin/promotions`, watching the Discounts
   worklist, the storefront card, cart and checkout) remains with the operator.
+
+---
+
+## BUG-018 — Active promotion never reached the products (all prices stayed regular)
+
+- **Severity:** P0 (a live campaign changed no price anywhere — storefront, PDP, cart,
+  checkout and the admin worklist all kept charging the base price).
+- **Reported:** Active promotions exist in Admin, but products display their regular
+  prices without discounts.
+- **Trace of the actual workflow (Admin → MySQL → PromotionEngine → PricingEngine →
+  `GET /pricing/price` → `useAuthoritativePriceCard` → `overlayAuthoritativePrice` →
+  ProductCard / PDP / cart / admin worklist):** `UpsertPromotion` stores the campaign in
+  `promotions` + `promotion_targets` + `promotion_benefits` and bumps
+  `PricingRevision::bump('global')`; `PricingEngine::priceCatalog()` → `priceSellable()` →
+  `PromotionEngine::livePromotions()` → `eligible()` → `singleTargetMatches()`; the card is
+  projected by `PricingController::summary()` and consumed by
+  `useAuthoritativePriceCard`/`overlayAuthoritativePrice`. The chain itself is intact — the
+  campaign was written, revisioned, cached and read back correctly.
+- **Business data found in the live database (reported, not invented or altered):** exactly
+  **one** campaign — `promotions` id **1**, `PROM-20261227-0001`, `status = active`,
+  `activated_at 2026-12-27T15:37:11Z`, `starts_at`/`ends_at` **NULL** (open window),
+  `is_exclusive = false`, `version 5`; `promotion_targets` id 5 →
+  `target_type = category`, `target_id = 1`; `promotion_benefits` id 5 →
+  `type = percent`, **`percent = 40`**, `cap = NULL`.
+  **There is no 10% campaign in the database.** The campaign whose *title* reads
+  “−10% ամբողջ տեսականու համար” stores a 40% benefit. Per instruction the title/number was
+  left untouched; only the matching and delivery defects were fixed.
+- **Evidence before the fix (live MySQL + live engine + live API):**
+  - All four published products sit in category **9**, which is a **child of category 1**
+    (`categories`: 9 and 10 have `parent_id = 1`); the campaign targets root category **1**.
+  - `PricingEngine::priceCatalog()` for products 1–4 and variant 1 returned
+    `promotion = NULL`, `status = none`,
+    `rejected: [{"kind":"promotion","id":1,"reason":"not_targeted"}]`.
+  - `GET /api/v1/pricing/price?type=product&id=1` →
+    `basePrice 184380, effectivePrice 184380, discountPercent 0` with the same
+    `not_targeted` rejection.
+  - Timezone and activation dates were **not** the cause: `app.timezone = UTC`, the window is
+    open (`starts_at`/`ends_at` NULL) and `Promotion::scopePricable()` + `effectiveStatus()`
+    resolve the campaign as pricable and active.
+- **Confirmed root cause:** `PromotionEngine::singleTargetMatches()` matched a `category`
+  target with strict equality — `meta['category_id'] === (int) $target->target_id` — while the
+  platform's own definition of “this category” (`CatalogQueryService::categorySubtree()`, used
+  by the catalog, the filters and the admin directory) is **self + descendants**. A campaign
+  on a root category therefore covered zero sellables, while the storefront directory, the
+  category page and the admin all presented those products as belonging to that branch.
+- **Competing/duplicate logic found in the same pass (fixed so no second definition
+  survives):**
+  1. `CatalogQueryService::applyDiscounted()` matched category targets through
+     `whereColumn('pt.target_id', 'products.category_id')` — the “discounted” predicate would
+     have stayed empty while the engine discounted the branch.
+  2. `PricingEngine::sourceOf()` re-implemented the target match inline, so after the engine
+     fix it would have labelled a category campaign as `source: product` (the price-source
+     claim shown to the operator would have been wrong).
+- **Confirmed architectural defect (price-storm → silent base price):**
+  `ProductCard` opened one `GET /pricing/price` per product. That route shares the
+  `throttle:quote` bucket (`LUMEX_RATE_QUOTE_MAX` default **30 requests / 60 s**, keyed by
+  user id or IP), so a grid of cards throttled itself (429), and
+  `overlayAuthoritativePrice(demo, undefined)` returns the **demo/base price silently** — an
+  unread authoritative price rendered as a regular price.
+- **Third defect (variant switch did not resolve its own price):** `ProductPage.tsx` keeps the
+  selected variant in `?variant=` and had a reset effect whose dependency array contains
+  `setSearchParams`. React Router 7 recreates `setSearchParams` whenever `location.search`
+  changes (verified in `node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs`,
+  `useSearchParams` → `useCallback(..., [navigate, searchParams])`), so clicking a variant
+  re-ran the effect, which **deleted the parameter it had just written**. The variant price
+  card was fetched (200) and thrown away one render later; the base price stayed on screen,
+  and a direct `?variant=` link could not survive load either (contradicting the BUG-022
+  comment above that code).
+- **Fixes (root cause → change; no new engine, no schema change):**
+  1. `Category::subtreeIds(iterable $rootIds)` (new, `app/Models/Category.php`) — the single
+     platform definition of a category scope (self + descendants, iterative, bounded by
+     `lumex.catalog.max_depth`). `CatalogQueryService::categorySubtree()` now delegates to it,
+     so catalog and promotions cannot drift.
+  2. `PromotionEngine` — the `category` branch of `singleTargetMatches()` resolves the target
+     through a per-pass memo (`categoryScopeFor()`), reset inside `livePromotions()` so a
+     long-lived queue worker never inherits a stale branch. New public
+     `targetCovers(PromotionTarget, array $meta, PricingContext)` is the only way the match is
+     consumed, which is what `PricingEngine::sourceOf()` now calls.
+  3. `CatalogQueryService::applyDiscounted()` — precomputes the live non-excluded category
+     targets and their covered branch, replacing the narrow `whereColumn`.
+  4. `PricingEngine::sourceOf(..., PricingContext $ctx)` — inline matching deleted; it defers
+     to `targetCovers()`, so the reported price source cannot disagree with the price charged.
+  5. **Batched authoritative pricing** — `GET /api/v1/pricing/price-cards`
+     (`PricingController::priceCards()`) prices the whole visible set through one
+     `PricingEngine::priceCatalog()` pass, projects each card with the *same*
+     `summary()` as the single endpoint, keeps the *same* per-sellable cache keys
+     (`PricingCache::rememberMany()` — one revision + one family-version read per batch
+     instead of per key) and is attached to the **unchanged** `throttle:quote` middleware.
+     Input is validated (`items` required, `min:1`, `max: lumex.pricing.max_quote_lines`,
+     `items.*` regex `^(product|variant):[1-9]\d*$`); unknown sellables answer `null`, which
+     the client renders as “no authoritative price” rather than a fabricated one.
+     **Rate limits were not raised and no security control was disabled** — the request count
+     drops, the limit does not move.
+  6. `usePriceCardBatch.tsx` (new provider, `CHUNK = 40`) + `useAuthoritativePriceCard` —
+     inside a batch scope the hook reads its card from the shared response instead of opening
+     a request; `retry: 0` is kept, so a failed authoritative read still surfaces and never
+     becomes a silent demo price. Wired into `ProductGrid` (homepage sections, catalog,
+     category/brand, search, wishlist, related/recommendations), `ComparePage` and the PDP
+     bundle rail. `queryKeys.priceCardBundle` shares the `['price-card']` prefix that
+     `pricingChanged` invalidates, so promotion create/activate/edit/expire/delete (which
+     already bump `PricingRevision` and run `InvalidatePricingCache`) bust the batched reads
+     through the existing Reverb/local-write path — no second invalidation channel.
+  7. `ProductPage.tsx` — the reset effect is now guarded by the product slug, so selecting a
+     variant keeps `?variant=` and the variant's own authoritative card, and a direct variant
+     link restores correctly. The other reset targets already hold those defaults on mount.
+- **Deliberately not changed:** `priceCatalog()`/`priceSellable()`/`quote()` precedence,
+  product/variant/brand target semantics, wholesale tiers, coupons, capacity/redemption,
+  inventory, the lattice rounding, order snapshots, `AdminProductPricingProjector` and
+  `ProductResource` (both inherit the fix by calling the engine — no edits needed), the
+  `throttle:quote` limits, and the promotion records themselves. `priceOne()` and the single
+  `/pricing/price` route stay for PDP/qty-specific reads (a quantity-tier card keeps its own
+  key rather than a shared card).
+- **Verification (live engine + live API + live MySQL + real browser):**
+  - Engine after the fix: products 1–4 and variant 1 all `promotion_id = 1`,
+    `source = category`, `discountPercent = 40`.
+  - `GET /pricing/price` — `184380 → 110630`, `171990 → 103190`, `168670 → 101200`,
+    `226140 → 135680`; variant `basePrice 183140, effectivePrice 109880,
+    discountAmount 73260, source category, status active`.
+  - `GET /pricing/price-cards?items[]=product:1&items[]=product:2&items[]=variant:1&items[]=product:99999`
+    → the first three priced, the unknown sellable `null`; malformed `items[]=cat:1` → **422**.
+    `route:list` confirms `api/v1/pricing/price-cards` carries `ThrottleRequests:quote`.
+  - No double application: `quote([product:1 ×2, variant:1 ×1])` → `subtotal 55 190 000 /
+    discount 22 076 000 / total 33 114 000`, `appliedCart = []`, `rejected = []`, each line
+    carrying `promotion_id = 1` exactly once.
+  - Admin worklist projection (real actor): product 1 → `price 110630 / originalPrice 184380
+    / discountPercent 40 / source category / discountName "−10% ամբողջ տեսականու համար"`;
+    acquisition cost omitted for an actor without `products.costPrice` (no cost leak).
+  - `applyDiscounted` → discounted product ids `1,2,3,4`; `Category::subtreeIds([1])` =
+    `1,9,10`; multi-root `[6,1]` = `6,1,9,10,7,8`; `categorySubtree(1)` = `1,9,10` (unchanged
+    behaviour for the catalog). Catalog list/detail regression: 4 products, base prices intact.
+  - Browser (Chromium, Armenian UI): catalog issues **one** `/pricing/price-cards` request and
+    **zero** `/pricing/price?type=` requests, **zero HTTP 429**; first card renders
+    `110 630 ֏` struck-through `184 380 ֏` with a `-40%` badge. PDP: base `110 630 / 184 380 /
+    -40%`; clicking “Սև” → URL keeps `?variant=1`, option shows as selected, prices become
+    `109 880 / 183 140 / -40%` from `type=variant&id=1`; clicking back to the base option
+    restores `110 630 / 184 380`; a direct `?variant=1` link restores the variant price;
+    navigating to a related product does not inherit the variant.
+  - `php -l` clean on every touched PHP file; `npx tsc --noEmit` reports no error in any
+    touched TS/TSX file; Vite transforms each touched module with HTTP 200.
+  - Business data untouched: still 1 promotion (`percent = 40`), 4 products, 1 variant; the
+    only writes were cache busts. No commit, push or deployment was performed.
+- **Status:** FIX IMPLEMENTED — machine- and live-verified. Final manual acceptance (opening
+  the catalog and a product page, watching a variant switch, checking the admin Discounts
+  worklist) stays with the operator, who alone can mark this VERIFIED.
+  **Operator decision required:** the campaign titled “−10% …” stores a **40%** benefit; if
+  10% was intended, the benefit must be edited in `/admin/promotions` — it was deliberately
+  not changed here, and the storefront badge reflects the stored 40% honestly.
 
 ---
 

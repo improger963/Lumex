@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Catalog category (V3 §05).
@@ -79,5 +80,51 @@ class Category extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where('is_published', true)->where('is_active', true)->whereNull('archived_at');
+    }
+
+    /**
+     * Self + every descendant id for one or more category roots (§05).
+     *
+     * This is the platform's single definition of "this category": a category
+     * selection always means its whole branch. The storefront catalog, the admin
+     * directory and the promotion engine scope through it so they can never
+     * disagree about which products a category (or an excluded category) covers.
+     *
+     * Iterative rather than a recursive CTE to stay portable between MySQL 8.4
+     * and the SQLite test harness, and bounded by lumex.catalog.max_depth so a
+     * malformed tree cannot loop forever.
+     *
+     * @param  iterable<int|string>  $rootIds
+     * @return list<int>
+     */
+    public static function subtreeIds(iterable $rootIds): array
+    {
+        $ids = [];
+        $frontier = [];
+
+        foreach ($rootIds as $rootId) {
+            $rootId = (int) $rootId;
+            if ($rootId <= 0 || in_array($rootId, $frontier, true)) {
+                continue;
+            }
+            $ids[] = $rootId;
+            $frontier[] = $rootId;
+        }
+
+        $guard = 0;
+
+        while ($frontier !== [] && $guard++ < (int) config('lumex.catalog.max_depth', 4) + 2) {
+            $children = DB::table('categories')->whereIn('parent_id', $frontier)->pluck('id')->all();
+            $children = array_values(array_diff(array_map('intval', $children), $ids));
+
+            if ($children === []) {
+                break;
+            }
+
+            $ids = array_merge($ids, $children);
+            $frontier = $children;
+        }
+
+        return $ids;
     }
 }

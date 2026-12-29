@@ -19,6 +19,14 @@ export const pricingTransport = {
     return http.getPriceCard(type, id, qty).then((r) => r.price);
   },
 
+  /** One batched read for a visible set; result keyed `"type:id"` (§28). */
+  getPriceCards(
+    items: readonly string[],
+    qty?: number | string,
+  ): Promise<Record<string, http.BackendPriceCard | null>> {
+    return http.getPriceCards(items, qty).then((r) => r.prices);
+  },
+
   getDailyOffer(): Promise<http.BackendDailyOffer | null> {
     return http.getDailyOffer().then((r) => r.offer);
   },

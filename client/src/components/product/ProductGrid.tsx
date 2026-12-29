@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PriceCardBatchProvider } from '../../hooks/usePriceCardBatch';
 import { cn } from '../../lib/utils';
 import type { Brand, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
@@ -39,6 +41,12 @@ export function ProductGrid({
   priorityCount = 0,
 }: ProductGridProps) {
   const { t } = useTranslation();
+  // One batched authoritative price-card read for the whole visible grid instead
+  // of one request per card (see usePriceCardBatch).
+  const priceCardItems = useMemo(
+    () => products.map((product) => `product:${product.id}`),
+    [products],
+  );
   const gridColsClass =
     viewMode === 'list'
       ? 'grid-cols-1'
@@ -58,42 +66,44 @@ export function ProductGrid({
   }
 
   return (
-    <div className="space-y-2" aria-busy={loading || undefined}>
-      <div className="h-0.5 w-full">
-        <InlineProgressTrack active={isFetching && !loading} label={t('common.loading')} />
-      </div>
-      {loading && <span role="status" className="sr-only">{t('common.loading')}</span>}
-      <StaggerList
-        key={staggerKey}
-        immediate={loading || priorityCount > 0}
-        className={cn(
-          'gap-3 transition-opacity duration-(--motion-standard) motion-reduce:transition-none md:gap-4 lg:gap-5 xl:gap-6',
-          snapMobileClass,
-          gridColsClass,
-          isPlaceholderData && isFetching ? 'opacity-70' : 'opacity-100',
-        )}
-      >
-        {loading ? (
-          <>
-            {Array.from({ length: skeletonCount }, (_, index) => (
-              <SkeletonCard
-                key={index}
+    <PriceCardBatchProvider items={priceCardItems}>
+      <div className="space-y-2" aria-busy={loading || undefined}>
+        <div className="h-0.5 w-full">
+          <InlineProgressTrack active={isFetching && !loading} label={t('common.loading')} />
+        </div>
+        {loading && <span role="status" className="sr-only">{t('common.loading')}</span>}
+        <StaggerList
+          key={staggerKey}
+          immediate={loading || priorityCount > 0}
+          className={cn(
+            'gap-3 transition-opacity duration-(--motion-standard) motion-reduce:transition-none md:gap-4 lg:gap-5 xl:gap-6',
+            snapMobileClass,
+            gridColsClass,
+            isPlaceholderData && isFetching ? 'opacity-70' : 'opacity-100',
+          )}
+        >
+          {loading ? (
+            <>
+              {Array.from({ length: skeletonCount }, (_, index) => (
+                <SkeletonCard
+                  key={index}
+                  variant={viewMode}
+                  style={{ animationDelay: `${Math.min(index, 7) * 50}ms` }}
+                />
+              ))}
+            </>
+          ) : products.map((product, index) => (
+            <StaggerItem key={product.id} immediate={index < priorityCount} className="h-full min-w-0">
+              <ProductCard
+                product={product}
+                brand={brandsById?.[product.brandId]}
                 variant={viewMode}
-                style={{ animationDelay: `${Math.min(index, 7) * 50}ms` }}
+                priority={index < priorityCount}
               />
-            ))}
-          </>
-        ) : products.map((product, index) => (
-          <StaggerItem key={product.id} immediate={index < priorityCount} className="h-full min-w-0">
-            <ProductCard
-              product={product}
-              brand={brandsById?.[product.brandId]}
-              variant={viewMode}
-              priority={index < priorityCount}
-            />
-          </StaggerItem>
-        ))}
-      </StaggerList>
-    </div>
+            </StaggerItem>
+          ))}
+        </StaggerList>
+      </div>
+    </PriceCardBatchProvider>
   );
 }

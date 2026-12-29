@@ -23,8 +23,9 @@ use Illuminate\Http\Request;
  *
  * Two authoritative read paths, both identity-derived from the stateful session
  * and never from the body: a single-sellable price resolution for product cards
- * and PDPs, and a full multi-line quote that persists an immutable snapshot. A
- * guest is priced as a guest; an authenticated shopper automatically picks up
+ * and PDPs (plus its batched form for grids), and a full multi-line quote that
+ * persists an immutable snapshot. A guest is priced as a guest; an authenticated
+ * shopper automatically picks up
  * their server-resolved wholesale/VIP list and any live assignment (§08). Prices,
  * discounts and tax are computed only here — the client mirrors them (§03).
  */
@@ -71,6 +72,77 @@ final class PricingController extends Controller
         }
 
         return response()->json(['price' => $summary]);
+    }
+
+    /**
+     * GET /pricing/price-cards?items[]=product:1&items[]=variant:2&qty= — the
+     * batched form of /pricing/price for grids, carousels and compare sets (§28).
+     *
+     * A grid used to ask for one card per visible product, so a single page
+     * multiplied into the shared quote bucket and every throttled card came back
+     * as a failed read that the storefront then rendered at its base price — a
+     * live campaign silently disappearing from the shelf. The whole set now
+     * resolves in one request and one {@link PricingEngine::priceCatalog()} pass,
+     * projected by the same summary() onto the same per-sellable cache keys, so
+     * nothing is recomputed, no limit is loosened and no price is invented
+     * (§03/§06). An unpriced sellable answers null, exactly like the single read.
+     */
+    public function priceCards(Request $request): JsonResponse
+    {
+        $max = (int) config('lumex.pricing.max_quote_lines', 100);
+
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:'.$max],
+            'items.*' => ['required', 'string', 'regex:/^(product|variant):[1-9]\d*$/'],
+            'qty' => ['nullable', 'numeric', 'gt:0', 'lte:100000'],
+        ]);
+
+        $qty = (string) ($data['qty'] ?? '1');
+
+        // Keyed by "type:id": repeats collapse, and the result map is addressable
+        // by the same key the engine returns.
+        $lines = [];
+        foreach ((array) $data['items'] as $token) {
+            [$type, $id] = explode(':', (string) $token, 2);
+            $lines[$type.':'.(int) $id] = ['type' => $type, 'id' => (int) $id, 'qty' => $qty];
+        }
+
+        $ctx = $this->context($request, null);
+        $segment = $this->cache->segment($ctx);
+
+        $resolve = function (array $missed) use ($lines, $ctx): array {
+            $cards = $this->engine->priceCatalog(
+                array_map(static fn (string $key): array => $lines[$key], $missed),
+                $ctx,
+            );
+
+            $out = [];
+            foreach ($missed as $key) {
+                $unit = $cards[$key] ?? null;
+                $out[$key] = $unit === null ? null : $this->summary($unit);
+            }
+
+            return $out;
+        };
+
+        if ($segment === null) {
+            return response()->json(['prices' => $resolve(array_keys($lines))]);
+        }
+
+        $suffixes = [];
+        foreach ($lines as $key => $line) {
+            $suffixes[$key] = "card:{$key}:{$qty}";
+        }
+
+        $prices = $this->cache->rememberMany(
+            PricingCache::FAMILY_PRICE,
+            $segment,
+            $suffixes,
+            $this->cache->ttl(PricingCache::FAMILY_PRICE),
+            $resolve,
+        );
+
+        return response()->json(['prices' => $prices]);
     }
 
     /** POST /pricing/quote — persist an authoritative cart/checkout quote. */

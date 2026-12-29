@@ -16,6 +16,7 @@ import { useBrands } from '../../hooks/useBrands';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { overlayAuthoritativePrice, useAuthoritativePriceCard } from '../../hooks/usePricing';
+import { PriceCardBatchProvider } from '../../hooks/usePriceCardBatch';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import type { WholesaleTierInput } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
@@ -123,6 +124,13 @@ export function ComparePage() {
       .map((id) => byId.get(id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
   }, [productsQuery.data, compareIds]);
+
+  // The comparison column prices resolve through one batched card read, the same
+  // scope the product grid uses (see usePriceCardBatch).
+  const comparePriceCardItems = useMemo(
+    () => orderedProducts.map((p) => `product:${p.id}`),
+    [orderedProducts],
+  );
 
   const specRows = useMemo(() => {
     const keys = new Map<string, string>();
@@ -301,15 +309,17 @@ export function ComparePage() {
                 <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.priceRow')}
                 </th>
-                {orderedProducts.map((p) => (
-                  <ComparePriceCell
-                    key={p.id}
-                    product={p}
-                    wholesaleTier={wholesaleTier}
-                    inCart={cartItems.some((item) => item.productId === p.id)}
-                    onAdd={addToCart}
-                  />
-                ))}
+                <PriceCardBatchProvider items={comparePriceCardItems}>
+                  {orderedProducts.map((p) => (
+                    <ComparePriceCell
+                      key={p.id}
+                      product={p}
+                      wholesaleTier={wholesaleTier}
+                      inCart={cartItems.some((item) => item.productId === p.id)}
+                      onAdd={addToCart}
+                    />
+                  ))}
+                </PriceCardBatchProvider>
               </tr>
               <tr>
                 <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">

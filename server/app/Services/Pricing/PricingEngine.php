@@ -294,7 +294,7 @@ final class PricingEngine
             : null;
 
         $source = $applied !== null
-            ? $this->sourceOf($applied['promotion'], $meta)
+            ? $this->sourceOf($applied['promotion'], $meta, $ctx)
             : ($base['list_id'] !== null ? 'price_list' : 'none');
 
         $appliedNotes = $applied === null ? [] : [[
@@ -482,7 +482,7 @@ final class PricingEngine
     }
 
     /** PricingSummary source per the client vocabulary (§27). */
-    private function sourceOf(Promotion $promotion, array $meta): string
+    private function sourceOf(Promotion $promotion, array $meta, PricingContext $ctx): string
     {
         $rank = null;
 
@@ -491,15 +491,7 @@ final class PricingEngine
                 continue;
             }
 
-            $applies = match ($target->target_type->value) {
-                'product' => $meta['product_id'] === (int) $target->target_id,
-                'variant' => $meta['variant_id'] === (int) $target->target_id,
-                'category' => $meta['category_id'] === (int) $target->target_id,
-                'brand' => $meta['brand_id'] === (int) $target->target_id,
-                default => false,
-            };
-
-            if ($applies) {
+            if ($this->promotions->targetCovers($target, $meta, $ctx)) {
                 $candidate = $target->target_type->precedenceRank();
                 $rank = $rank === null ? $candidate : min($rank, $candidate);
             }

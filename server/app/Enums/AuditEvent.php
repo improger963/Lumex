@@ -70,6 +70,16 @@ enum AuditEvent: string
     case ProductImported = 'catalog.product.imported';
     case ProductExported = 'catalog.product.exported';
 
+    // Physical price-label designer (Visual Price Label Designer §12). A reusable
+    // template changes every future label, so create/update/delete trail; a print
+    // batch is recorded once with the resolved count so "who printed what price"
+    // stays answerable without a row per sticker.
+    case PriceLabelTemplateCreated = 'catalog.price_label_template.created';
+    case PriceLabelTemplateUpdated = 'catalog.price_label_template.updated';
+    case PriceLabelTemplateDeleted = 'catalog.price_label_template.deleted';
+    case PriceLabelTemplateDuplicated = 'catalog.price_label_template.duplicated';
+    case PriceLabelsPrinted = 'catalog.price_labels.printed';
+
     // Inventory (Backend V4)
     case WarehouseCreated = 'inventory.warehouse.created';
     case WarehouseUpdated = 'inventory.warehouse.updated';

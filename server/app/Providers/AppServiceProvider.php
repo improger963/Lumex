@@ -37,6 +37,7 @@ use App\Models\PaymentIntent;
 use App\Models\Permission;
 use App\Models\PriceBulkOperation;
 use App\Models\PriceHistory;
+use App\Models\PriceLabelTemplate;
 use App\Models\PriceList;
 use App\Models\PriceQuote;
 use App\Models\Product;
@@ -62,6 +63,7 @@ use App\Policies\PaymentIntentPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\PriceBulkOperationPolicy;
 use App\Policies\PriceHistoryPolicy;
+use App\Policies\PriceLabelTemplatePolicy;
 use App\Policies\PriceListPolicy;
 use App\Policies\PriceQuotePolicy;
 use App\Policies\ProductPolicy;
@@ -273,6 +275,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Brand::class, BrandPolicy::class);
+        // Physical price-label designer (§12): template read rides `priceLabels`,
+        // template writes ride the admin-only `priceLabels.manage` grant.
+        Gate::policy(PriceLabelTemplate::class, PriceLabelTemplatePolicy::class);
 
         // Inventory (Phase 02): balances + movement ledger only. Warehouse,
         // reservation-console, transfer, count and procurement policies were

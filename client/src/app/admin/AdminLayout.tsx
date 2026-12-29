@@ -176,6 +176,7 @@ function AuthenticatedAdminLayout() {
     if (pathname.startsWith('/admin/products/new')) return t('admin.products.form.newTitle');
     if (pathname.startsWith('/admin/products/')) return t('admin.products.form.editTitle');
     if (pathname.startsWith('/admin/products')) return t('admin.sidebar.products');
+    if (pathname.startsWith('/admin/price-labels')) return t('priceLabels.title');
     if (pathname.startsWith('/admin/categories')) return t('admin.sidebar.categories');
     if (pathname.startsWith('/admin/brands')) return t('admin.sidebar.brands');
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');

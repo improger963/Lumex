@@ -1,0 +1,474 @@
+# Paste Armenian for each key below. Format: <dotted.key> = <Armenian>
+# English gloss and current romanized hint are provided for reference.
+
+designer.copied = 
+    # EN: Copied
+    # now: Պատճenված է
+designer.unsavedBody = 
+    # EN: You have unsaved changes. Leave without saving?
+    # now: Ունեք չպահպանված փոփոխություններ։ Լqե՞l դրանք։
+designer.leave = 
+    # EN: Leave
+    # now: Լqել
+designer.noDoc = 
+    # EN: Choose a template or create a new one
+    # now: Ընտrեq կաղապար կամ ստեղծեք նոր
+elements.brand = 
+    # EN: Brand
+    # now: Ապրանqանիշ
+elements.model = 
+    # EN: Model
+    # now: Մոdel
+elements.specs = 
+    # EN: Specs
+    # now: Բնութագրer
+elements.current = 
+    # EN: Current price
+    # now: Ըnթացիկ գին
+elements.phone = 
+    # EN: Phone
+    # now: Հեռaխos
+elements.website = 
+    # EN: Website
+    # now: Կայq
+elements.address = 
+    # EN: Address
+    # now: Հaсцe
+elements.logo = 
+    # EN: Logo
+    # now: Լoգo
+fields.product.nameHy = 
+    # EN: Name (HY)
+    # now: Աnուն (HY)
+fields.product.nameRu = 
+    # EN: Name (RU)
+    # now: Աnուն (RU)
+fields.product.brand = 
+    # EN: Brand
+    # now: Ապրանqանիш
+fields.product.category = 
+    # EN: Category
+    # now: Կատeгoriя
+fields.product.barcode = 
+    # EN: Barcode
+    # now: Գծayin кod
+fields.product.model = 
+    # EN: Model
+    # now: Мodel
+fields.product.unit = 
+    # EN: Unit
+    # now: Мiавor
+fields.product.image = 
+    # EN: Product image
+    # now: Աпрanqi нkar
+fields.product.url = 
+    # EN: Product URL
+    # now: Աprанqi հղում
+fields.product.variant = 
+    # EN: Variant
+    # now: Тарбerак
+fields.product.variantSku = 
+    # EN: Variant SKU
+    # now: Тарбerакi SKU
+fields.product.color = 
+    # EN: Color
+    # now: Гuյn
+fields.product.size = 
+    # EN: Size
+    # now: Чaփ
+fields.product.finish = 
+    # EN: Finish
+    # now: Ավart
+fields.product.specs = 
+    # EN: Specs
+    # now: Бнyтarер
+fields.pricing.current = 
+    # EN: Current price
+    # now: Ըнтaցik гin
+fields.pricing.original = 
+    # EN: Original price
+    # now: Սkзбнakи гin
+fields.pricing.discountPercent = 
+    # EN: Discount %
+    # now: Зeгч %
+fields.pricing.discountAmount = 
+    # EN: Discount amount
+    # now: Зeгчи гyмar
+fields.pricing.currency = 
+    # EN: Currency
+    # now: Аpжyյt
+fields.pricing.promoName = 
+    # EN: Promo name
+    # now: Аkциayи aнyн
+fields.pricing.promoEnds = 
+    # EN: Promo ends
+    # now: Аkциayи aвart
+fields.store.logo = 
+    # EN: Store logo
+    # now: Хaнyтi логo
+fields.store.name = 
+    # EN: Store name
+    # now: Хaнyтi aнyн
+fields.store.website = 
+    # EN: Website
+    # now: Кayq
+fields.store.phone = 
+    # EN: Phone
+    # now: Нeрaխos
+fields.store.address = 
+    # EN: Address
+    # now: Нasцe
+props.element = 
+    # EN: Element
+    # now: Тarr
+props.geometry = 
+    # EN: Geometry
+    # now: Erкрачaфyтյyн
+props.x = 
+    # EN: X
+    # now: X
+props.y = 
+    # EN: Y
+    # now: Y
+props.width = 
+    # EN: Width
+    # now: Лaйнытyյn
+props.height = 
+    # EN: Height
+    # now: Бaрцрытyյn
+props.rotation = 
+    # EN: Rotation
+    # now: Պտyյt
+props.content = 
+    # EN: Content
+    # now: Бoվaнdakyтyյn
+props.boundField = 
+    # EN: Bound field
+    # now: Кaպвaц дaшт
+props.imageUrl = 
+    # EN: Image URL
+    # now: НКari URL
+props.qrTarget = 
+    # EN: QR target
+    # now: QR նպaтak
+props.qrProduct = 
+    # EN: Product page
+    # now: Աпрanqи эq
+props.qrWebsite = 
+    # EN: Website
+    # now: Кayq
+props.qrCustom = 
+    # EN: Custom text
+    # now: Сepакan
+props.barcode = 
+    # EN: Barcode format
+    # now: Гцыayin кodi тесak
+props.barcodeHint = 
+    # EN: EAN-13 is validated; an invalid code is never generated
+    # now: EAN-13-ը вaвerцvyм э, схal кod чi genepaцvi
+props.typography = 
+    # EN: Typography
+    # now: Տaрatесak
+props.fontSizeMm = 
+    # EN: Font size (mm)
+    # now: Տaрi чaփ (мм)
+props.weight = 
+    # EN: Weight
+    # now: Нaсtutyун
+props.align = 
+    # EN: Alignment
+    # now: Нaвaсareцyм
+props.alignLeft = 
+    # EN: Left
+    # now: Дaх
+props.alignCenter = 
+    # EN: Center
+    # now: Кentron
+props.alignRight = 
+    # EN: Right
+    # now: Ад
+props.case = 
+    # EN: Case
+    # now: Рegистr
+props.caseNone = 
+    # EN: As typed
+    # now: Нoчinч
+props.caseUpper = 
+    # EN: UPPERCASE
+    # now: МEЦAГPУМ
+props.caseCap = 
+    # EN: Capitalize
+    # now: Bernagrерin
+props.color = 
+    # EN: Color
+    # now: Гuյn
+props.underline = 
+    # EN: Underline
+    # now: Ындgцвaц
+props.strike = 
+    # EN: Strikethrough
+    # now: Гцвaц
+props.appearance = 
+    # EN: Appearance
+    # now: Тесq
+props.fill = 
+    # EN: Fill color
+    # now: Лцмaн гuյn
+props.stroke = 
+    # EN: Stroke color
+    # now: Еzri гuյn
+props.strokeWidthMm = 
+    # EN: Stroke width (mm)
+    # now: Еzri нaсtutyун (мм)
+props.radiusMm = 
+    # EN: Corner radius (mm)
+    # now: Анqyун (мм)
+props.visibility = 
+    # EN: Visibility condition
+    # now: Erevaни мiҷaвayp
+props.visibilityHint = 
+    # EN: Discount elements show only on discounted products
+    # now: Зегчи тarрerы erevyм эn мiaйн зegч yнeцoг apraнqneri vra
+props.lock = 
+    # EN: Lock element
+    # now: Кoxpel тarry
+props.emptyHint = 
+    # EN: Select an element to edit its properties
+    # now: Ыntreq тarry՝ хatkyтyunnery хmbagrery hamar
+visibility.always = 
+    # EN: Always
+    # now: Мiшт
+visibility.onlyDiscounted = 
+    # EN: Only discounted
+    # now: Мiaйн зegчвaц
+visibility.onlyNotDiscounted = 
+    # EN: Only not discounted
+    # now: Мiaйн apaнц зegчи
+visibility.onlyWhenHasData = 
+    # EN: When data exists
+    # now: Epд тvyal кa
+layers.title = 
+    # EN: Layers
+    # now: Шerтep
+layers.empty = 
+    # EN: No layers
+    # now: Шerтep чкaн
+layers.hide = 
+    # EN: Hide
+    # now: Тaқцnel
+layers.show = 
+    # EN: Show
+    # now: Цyцaдrел
+layers.forward = 
+    # EN: Forward
+    # now: Аpaж
+layers.backward = 
+    # EN: Backward
+    # now: Нet
+presets.title = 
+    # EN: Ready-made templates
+    # now: Ыnтрeq кalapap
+presets.hint = 
+    # EN: Pick a ready design, then customise it
+    # now: Сkseq пaтрaсtи dizайniц, hеtу хmbagreq чaфsepov
+presets.minimal.name = 
+    # EN: Minimal
+    # now: Нvaзagуйn
+presets.minimal.desc = 
+    # EN: Clean, white, one price
+    # now: Мakyр, спitak, meк gin
+presets.premium.name = 
+    # EN: Premium
+    # now: Прemiум
+presets.premium.desc = 
+    # EN: Dark premium look
+    # now: Гopшт hiаскanч уч
+presets.discount.name = 
+    # EN: Discount
+    # now: Зegч
+presets.discount.desc = 
+    # EN: Red discount badge
+    # now: Кarmir зegчи нshan
+presets.productCard.name = 
+    # EN: Product card
+    # now: Apranqi քart
+presets.productCard.desc = 
+    # EN: Image and details
+    # now: Нkar ev манраmaсner
+presets.compact.name = 
+    # EN: Compact
+    # now: Комpакt
+presets.compact.desc = 
+    # EN: Small 40×25 format
+    # now: Փokр 40×25 тесak
+presets.showroom.name = 
+    # EN: Showroom
+    # now: Цyцасepaх
+presets.showroom.desc = 
+    # EN: Large 100×150 label
+    # now: Хoshor 100×150 цyцadракаn
+presets.monochrome.name = 
+    # EN: Monochrome
+    # now: Мonохrom
+presets.monochrome.desc = 
+    # EN: Black-and-white print
+    # now: Сev-спitak хnayog
+presets.blank.name = 
+    # EN: Blank
+    # now: Дatark
+presets.blank.desc = 
+    # EN: Start from scratch
+    # now: Зepoиц скselу hamар
+print.title = 
+    # EN: Print price labels
+    # now: Гnапitакнepи тpaгpyтyун
+print.mode = 
+    # EN: Print mode
+    # now: Тpaгpyтyan pежиm
+print.standard = 
+    # EN: Standard (A-series)
+    # now: Стandart (А-shарq)
+print.thermal = 
+    # EN: Thermal
+    # now: Терmal
+print.paper = 
+    # EN: Paper
+    # now: Тyղt
+print.custom = 
+    # EN: Custom size
+    # now: Нatyк
+print.widthMm = 
+    # EN: Width (mm)
+    # now: Лayнытyн (мм)
+print.heightMm = 
+    # EN: Height (mm)
+    # now: Бarцpyтyн (мм)
+print.marginMm = 
+    # EN: Margin (mm)
+    # now: Дашт (мм)
+print.gapMm = 
+    # EN: Gap (mm)
+    # now: Бaцvaцq (мм)
+print.landscape = 
+    # EN: Landscape
+    # now: Нorизonакan
+print.offsetX = 
+    # EN: Offset X (mm)
+    # now: Шeғ X (мм)
+print.offsetY = 
+    # EN: Offset Y (mm)
+    # now: Шeғ Y (мм)
+print.blackWhite = 
+    # EN: Black and white
+    # now: Сev-спitak
+print.summary = 
+    # EN: Ready: {{labels}} labels · {{pages}} page(s)
+    # now: Патpaсti՝ {{labels}} гnапitak · {{pages}} эq
+print.sizeHint = 
+    # EN: Label: {{w}} × {{h}} mm
+    # now: Гnапitaky՝ {{w}} × {{h}} мм
+print.honest = 
+    # EN: Print or PDF is produced through the system dialog
+    # now: Тpaгpyтyanы kam PDF-ы кbaцvyм э ditарkчи патyнymy
+print.cancel = 
+    # EN: Cancel
+    # now: Чeղarkel
+print.print = 
+    # EN: Print
+    # now: Тpel
+print.preparing = 
+    # EN: Preparing…
+    # now: Патpaсtyм э…
+print.failed = 
+    # EN: Could not prepare printing
+    # now: Чhajoxvecs бacel тpaгpyтyan пatynы
+print.noJobs = 
+    # EN: No print jobs
+    # now: Тpaгpyтyan yчk мi эq
+bulk.printLabels = 
+    # EN: Print labels
+    # now: Тpel гnапitакнep
+bulk.template = 
+    # EN: Template
+    # now: Кalapap
+bulk.pickTemplate = 
+    # EN: Choose a template
+    # now: Ыntreq kalapap
+bulk.languages = 
+    # EN: Languages
+    # now: Лezynep
+bulk.summary = 
+    # EN: {{products}} products · {{targets}} targets · {{labels}} labels
+    # now: {{products}} apranq · {{targets}} aнhraձin · {{labels}} гnапitak
+bulk.previewPrint = 
+    # EN: Preview and print
+    # now: Нaxaдитym ev тpaгpyтyун
+bulk.resolving = 
+    # EN: Loading…
+    # now: Лyцyм э…
+bulk.searchPlaceholder = 
+    # EN: Search products…
+    # now: Оronel apranкнep…
+bulk.noRows = 
+    # EN: Add products to the list
+    # now: Avelaцreq apranкнep цyцakin
+bulk.noResults = 
+    # EN: No products found
+    # now: Оck мi apranq чi гtnvel
+bulk.added = 
+    # EN: Added
+    # now: Avelaцvaц
+bulk.addFailed = 
+    # EN: Could not add the product
+    # now: Чhajoxvecs avelaцnel apraky
+bulk.colProduct = 
+    # EN: Product
+    # now: Apranq
+bulk.colScope = 
+    # EN: Scope
+    # now: Цaval
+bulk.colCopies = 
+    # EN: Copies
+    # now: Пaцcenнep
+bulk.scopeMain = 
+    # EN: Main product
+    # now: Нimnakan apranq
+bulk.scopeAll = 
+    # EN: All active variants
+    # now: Bolop aktiv тарберакнepы
+bulk.scopeCustom = 
+    # EN: Selected variants
+    # now: Ыnтрvaц тарберакнep
+bulk.mainOption = 
+    # EN: Main
+    # now: Нimnakan
+bulk.moveUp = 
+    # EN: Move up
+    # now: Бarцraцnel
+bulk.moveDown = 
+    # EN: Move down
+    # now: Иqecnel
+bulk.remove = 
+    # EN: Remove
+    # now: Нeacnel
+bulk.empty = 
+    # EN: The product list is empty
+    # now: Цyцakym apranкнep чkan
+bulk.noLanguage = 
+    # EN: Choose at least one language
+    # now: Ыntreq gone meк lezу
+bulk.noTemplate = 
+    # EN: Choose a template
+    # now: Ыntreq kalapap
+bulk.tooMany = 
+    # EN: Too many (maximum {{max}})
+    # now: Чaփazanц shiranш (arvelagyyny {{max}})
+bulk.skipped = 
+    # EN: Skipped {{count}} unresolved labels
+    # now: Aнтесvaц {{count}} чlycvaц гnапitak
+bulk.noneResolved = 
+    # EN: No label resolved
+    # now: Оck мi гnапitak чlycveц
+bulk.resolveFailed = 
+    # EN: Could not fetch label data
+    # now: Чhajoxvecs stanel гnапitакнepи тvяlnepы

@@ -2348,6 +2348,74 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## BUG-024 — Price-label designer: Group could never ungroup, and Delete ignored the element lock
+
+- **Severity:** P2 (designer editing defects; no data loss outside the edited template).
+- **Reported:** On the price-labels designer, the **Group** toolbar button appeared to do
+  nothing useful and the per-element **Lock** did not protect an element from deletion.
+- **Affected modules:**
+  - Client: `components/priceLabels/PriceLabelDesigner.tsx` (`toggleGroup`, keyboard Delete,
+    toolbar Delete, three dead type/value imports).
+  - Client: `lib/priceLabels/designer.ts` (`applyDocAction` → `case 'remove'`).
+- **Root causes (confirmed in code, reproduced at runtime, not assumed):**
+  1. *Unreachable ungroup branch.* `toggleGroup()` gated the ungroup path on
+     `const already = primary?.groupId`, but `primary` is only non-null when
+     `selection.length === 1`, while `toggleGroup()` returns early unless
+     `selection.length >= 2`. `already` was therefore **always** `undefined`, so
+     `if (already && shared)` could never fire and Group could only ever mint a new
+     `groupId` — the documented ungroup was dead code.
+  2. *Tautological shared-group test.* `every((el) => el.groupId && el.groupId === el.groupId)`
+     compares each element’s group id **with itself**, so it is true for any grouped element.
+     It asserted “all selected share one group” while actually asserting “all selected are in
+     some group”, and would have destroyed two distinct groups on the first merge attempt.
+  3. *Lock bypass on delete.* `case 'remove'` filtered purely by id, while the same reducer
+     respects `el.locked` in `case 'geometry'` and `case 'align'`, and the canvas respects it
+     in `onElementPointerDown`, `onHandlePointerDown` and arrow-key nudge. Delete/Backspace and
+     the trash button therefore silently removed locked elements.
+- **Fix implemented (smallest complete change, no schema, no API, no state-shape change):**
+  1. `toggleGroup()` now derives the group state from the selected elements themselves:
+     `picked = doc.elements.filter(el => selection.includes(el.id))`, guards
+     `picked.length < 2`, and tests `picked.every(el => el.groupId && el.groupId === picked[0].groupId)`
+     — one shared id means ungroup (`groupId: null`), anything else merges into a fresh group.
+     It dispatches the resolved `picked` ids so stale selection ids cannot create an empty
+     undo step.
+  2. `applyDocAction` `case 'remove'` keeps any `locked` element and returns the **same doc
+     reference** when nothing was removed, so `historyReducer` records no bogus undo entry.
+  3. Both delete call sites now retain the locked ids in the selection instead of clearing it,
+     so the surviving locked element stays visible after the attempt.
+  4. Removed the three imports that referenced nothing in the file (`Label`, and the type-only
+     `DynamicFieldKey`, `VisibilityCondition`).
+- **What is intentionally preserved:** every previously working designer interaction (select,
+  shift multi-select, drag-move, 8-point resize, nudge, copy/paste/duplicate, align, z-order,
+  undo/redo, zoom-invariant millimetre model), the `DesignerAction` union, all stored template
+  payloads, and zero new translation keys (all `priceLabels.designer.*` strings already exist in
+  both `hy` and `ru` resources).
+- **Verification:**
+  - Gate: `npx tsc --noEmit` in `client/` → **0 errors** (project `lint` script).
+  - Live Vite dev server :3000: both changed modules return HTTP 200 with no transform error,
+    and the served output contains the corrected `toggleGroup` body.
+  - Runtime reducer check (temporary esbuild bundle, removed after the run): removing an
+    unlocked + a locked element leaves `b(locked=true)` intact; removing a locked element only
+    returns the identical `doc` reference (no empty undo step); removing an unlocked element
+    still deletes it.
+- **Known gap, NOT fixed here (needs operator decision):** nothing reads `groupId` for actual
+  behaviour — `LabelSvg`, `render.ts` and the drag handlers never expand a selection to its
+  group, so a grouped set still moves element-by-element. Grouping currently persists metadata
+  only. Making group-select/group-move work is a behaviour change and is out of scope for this
+  stabilisation fix.
+- **Environment note (not a product defect):** the `Cannot find module './PropertiesPanel' /
+  './LayersPanel'` `ts(2307)` squiggles reported while editing this file are a stale
+  language-service artifact, not a code error: both files exist, export those symbols, and
+  resolve under `tsc` and the running bundler. Both modules were created after the editor
+  session had indexed the brand-new (still untracked) `client/src/components/priceLabels/`
+  directory, so cached negative lookups were never invalidated — and `fs.inotify.max_user_watches`
+  on this workstation is only **65536** against ~3,900 dependency directories, which makes
+  missed creation events likely. Remedy: restart the TS server (or reload the window), and raise
+  the inotify limit if it recurs. No code change was made for it.
+- **Status:** FIX IMPLEMENTED, machine-verified. Awaiting operator VERIFIED.
+
+---
+
 ## V1 pricing refinement — global default markup removed; pricing is per-product
 
 - **Scope:** operator-requested refinement (not a defect): the store-wide

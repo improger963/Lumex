@@ -36,6 +36,7 @@ import { AdminFilters, type AdminFilterChip } from '../../components/admin/Admin
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
 import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
+import { useCanViewPriceLabels } from '../../hooks/admin/usePriceLabels';
 import {
   useRemoveProductPromotion,
   useSaveProductPromotion,
@@ -243,6 +244,7 @@ export function ProductsListPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const role = useAuthStore((s) => s.role);
   const canSeeCost = canViewCostPrice(role);
+  const canPrintLabels = useCanViewPriceLabels();
 
   const qParam = searchParams.get('q') ?? '';
   const archived = searchParams.get('archived') === 'true';
@@ -1704,6 +1706,17 @@ export function ProductsListPage() {
                   <Sparkles className="size-3.5" aria-hidden="true" />
                   <span>{t('adminExtra.bulkApplyDiscount')}</span>
                 </Button>
+                {canPrintLabels && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => navigate(`/admin/price-labels?tab=print&products=${selectedIds.join(',')}`)}
+                  >
+                    <Tag className="size-3.5" aria-hidden="true" />
+                    <span>{t('priceLabels.bulk.printLabels')}</span>
+                  </Button>
+                )}
                 {canSeeCost && (
                   <Button
                     type="button"

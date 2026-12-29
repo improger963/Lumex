@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceListController;
+use App\Http\Controllers\Api\V1\Admin\AdminPriceLabelController;
 use App\Http\Controllers\Api\V1\Admin\AdminPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductDiscountController;
@@ -593,6 +594,26 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::post('brands/{brand}/purge', [AdminBrandController::class, 'purge'])->whereNumber('brand');
             Route::delete('brands/{brand}', [AdminBrandController::class, 'destroy'])->whereNumber('brand');
         });
+    });
+
+    /* -----------------------------------------------------------------
+     |  Physical price-label designer (Visual Price Label Designer §1/§12).
+     |  Template writes are admin-only (`priceLabels.manage`, enforced by the
+     |  policy); label-data resolution + print logging ride the broader
+     |  `priceLabels` grant so product staff can generate and print. The route
+     |  group only needs an authenticated, active staff session — the per-action
+     |  policy is the authority, so no duplicate middleware gate is added here.
+     | -------------------------------------------------------------- */
+    Route::prefix('price-labels')->group(function (): void {
+        Route::get('templates', [AdminPriceLabelController::class, 'index']);
+        Route::post('templates', [AdminPriceLabelController::class, 'store']);
+        Route::get('templates/{template}', [AdminPriceLabelController::class, 'show'])->whereNumber('template');
+        Route::patch('templates/{template}', [AdminPriceLabelController::class, 'update'])->whereNumber('template');
+        Route::post('templates/{template}/duplicate', [AdminPriceLabelController::class, 'duplicate'])->whereNumber('template');
+        Route::post('templates/{template}/default', [AdminPriceLabelController::class, 'setDefault'])->whereNumber('template');
+        Route::delete('templates/{template}', [AdminPriceLabelController::class, 'destroy'])->whereNumber('template');
+        Route::post('labels', [AdminPriceLabelController::class, 'labels']);
+        Route::post('print-log', [AdminPriceLabelController::class, 'printLog']);
     });
 
     /* -----------------------------------------------------------------

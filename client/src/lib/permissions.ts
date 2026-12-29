@@ -41,6 +41,12 @@ export type Capability =
   | 'products.margin'
   | 'categories'
   | 'brands'
+  // Physical price-label designer (Visual Price Label Designer §1/§12). Mirrors
+  // server Permission::PRICE_LABELS (manager) and PRICE_LABELS_MANAGE (admin-only).
+  // Product staff generate & print (`priceLabels`); only admin edits the reusable
+  // templates every future sticker inherits (`priceLabels.manage`).
+  | 'priceLabels'
+  | 'priceLabels.manage'
   | 'discounts'
   | 'coupons'
   | 'promoRules'
@@ -96,6 +102,7 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   'products',
   'categories',
   'brands',
+  'priceLabels',
   'discounts',
   'coupons',
   'promoRules',
@@ -127,6 +134,7 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'returns.refund',
   'products.costPrice',
   'products.margin',
+  'priceLabels.manage',
   'content.siteInfo',
   'content.navigation',
   'content.pages',
@@ -198,6 +206,7 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   products: 'products',
   categories: 'categories',
   brands: 'brands',
+  'price-labels': 'priceLabels',
   orders: 'orders',
   inventory: 'inventory',
   // Phase 03 — the standalone returns/payments/refunds consoles retired; those

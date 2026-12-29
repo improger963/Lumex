@@ -19,6 +19,7 @@ import {
   Settings,
   ShoppingBag,
   Store,
+  Tag,
   TrendingUp,
   Users,
   type LucideIcon,
@@ -114,6 +115,13 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'admin.sidebar.products',
         icon: Package,
         end: false,
+      },
+      {
+        to: '/admin/price-labels',
+        labelKey: 'priceLabels.title',
+        icon: Tag,
+        end: false,
+        capability: 'priceLabels',
       },
       {
         to: '/admin/categories',

@@ -55,6 +55,16 @@ final class Permission
 
     public const BRANDS = 'brands';
 
+    // Physical price-label designer (Visual Price Label Designer §1/§12).
+    // `priceLabels` lets authorized product staff generate and print labels —
+    // it rides alongside `products` in the manager set. Template management
+    // (`priceLabels.manage`) is admin-only: it rewrites the reusable layout
+    // every future label inherits, so it is a distinct grant absent from
+    // managerDefaults() and reached only via all().
+    public const PRICE_LABELS = 'priceLabels';
+
+    public const PRICE_LABELS_MANAGE = 'priceLabels.manage';
+
     // Merchandising / promotions / pricing
     public const DISCOUNTS = 'discounts';
 
@@ -158,6 +168,7 @@ final class Permission
             self::PRODUCTS,
             self::CATEGORIES,
             self::BRANDS,
+            self::PRICE_LABELS,
             self::DISCOUNTS,
             self::COUPONS,
             self::PROMO_RULES,
@@ -197,6 +208,7 @@ final class Permission
             self::RETURNS_REFUND,
             self::PRODUCTS_COST_PRICE,
             self::PRODUCTS_MARGIN,
+            self::PRICE_LABELS_MANAGE,
             self::CONTENT_SITE_INFO,
             self::CONTENT_NAVIGATION,
             self::CONTENT_PAGES,
@@ -226,7 +238,7 @@ final class Permission
             // Phase 03 — payments live with orders; the accounting domain is retired.
             'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS, self::PAYMENTS],
             'inventory' => [self::INVENTORY, self::RETURNS, self::RETURNS_REFUND],
-            'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS],
+            'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS, self::PRICE_LABELS, self::PRICE_LABELS_MANAGE],
             'pricing' => [
                 self::DISCOUNTS, self::COUPONS, self::PROMO_RULES, self::PRICE_LIST_IMPORT,
                 self::PRICE_LISTS, self::CUSTOMER_PRICING, self::TAX_CONFIG,

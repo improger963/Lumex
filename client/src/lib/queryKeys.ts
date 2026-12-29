@@ -53,6 +53,16 @@ export const queryKeys = {
 
   categories: ['categories'] as const,
   brands: ['brands'] as const,
+  // Visual Price Label Designer (§12). Reusable templates are a server-owned,
+  // admin-editable catalogue; the family key invalidates the whole list and every
+  // open designer after a template write, and per-id keys scope a single editor.
+  priceLabels: {
+    templates: ['admin', 'price-labels', 'templates'] as const,
+    template: (id?: string) =>
+      id !== undefined
+        ? (['admin', 'price-labels', 'template', id] as const)
+        : (['admin', 'price-labels', 'template'] as const),
+  },
   // Admin directory reads (BUG-001): they expose unpublished/inactive/archived rows
   // the public projection hides, so they are keyed and invalidated separately.
   adminBrands: (archived = false) => ['admin', 'brands', archived] as const,
@@ -353,6 +363,7 @@ export type DomainEvent =
   | 'crmChanged'
   | 'paymentChanged'
   | 'refundChanged'
+  | 'priceLabelTemplateChanged'
   | 'backupRestored';
 
 export const DOMAIN_INVALIDATION_MAP: Record<
@@ -684,6 +695,15 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.salesReport.all,
     queryKeys.admin.salesReport.all,
     queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  // A price-label template is reused by every future sticker, so a create/update/
+  // duplicate/default/delete must refresh the list and any open designer. The
+  // server announces it on the admin-only realtime channel; the print-log is not a
+  // catalog mutation and deliberately does NOT use this event (nothing to refetch).
+  priceLabelTemplateChanged: [
+    queryKeys.priceLabels.templates,
+    queryKeys.priceLabels.template(),
     queryKeys.admin.auditLogs,
   ],
   backupRestored: [],

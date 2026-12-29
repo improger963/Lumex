@@ -44,9 +44,15 @@ RUN groupadd --gid 10001 lumex \
 WORKDIR /var/www/html
 
 # Dependencies first: this layer is cached across source changes.
+# The install MUST fail the build on error: a trailing `|| true` on the whole
+# `install && clear-cache` chain would let a broken/partial vendor tree build
+# successfully and only surface at runtime. Cache cleanup is therefore scoped so it
+# can never swallow an install failure.
 COPY server/composer.json server/composer.lock ./
-RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader \
-    && composer clear-cache || true
+RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist \
+        --optimize-autoloader --no-progress \
+    && test -f vendor/autoload.php \
+    && (composer clear-cache || true)
 
 COPY server/ ./
 COPY deploy/docker/php.ini /usr/local/etc/php/conf.d/99-lumex.ini

@@ -3213,3 +3213,46 @@ Shared verification gates for this section (all re-run after the last fix):
   was introduced.
 - **Status:** all entries above are **FIX IMPLEMENTED** and machine-verified; final
   manual acceptance stays with the operator, who alone can mark an issue VERIFIED.
+
+---
+
+## DEP-001 — Private-launch gating blocked the public storefront production cutover
+
+- **Severity:** P0 (the site could not be published; only the operator surface worked).
+- **Context:** Production deployment to `https://lumex.am` on the reuse-first VPS
+  (host Nginx edge + existing `lumex-production` MySQL/Redis containers + internal
+  app-tier gateway on `127.0.0.1:8082`). The committed `deploy/prod-vps/` chain was
+  built for a *private preparation launch* and had to be corrected for the public
+  launch. Root cause of each item was read directly from the committed files.
+- **Affected files & corrections (all in `deploy/prod-vps/`):**
+  - `host-lumex-maps.conf` — removed the `$lumex_storefront_denied` deny-by-default
+    map that 403'd the whole public commerce API (catalog/cart/checkout/pricing/
+    account/orders + `/sanctum/csrf-cookie`).
+  - `host-lumex-edge.conf` — dropped the `if ($lumex_storefront_denied) return 403`
+    edge gate; added `location ^~ /sanctum/` proxy; added the canonical
+    `www.lumex.am → lumex.am` 301.
+  - `gateway.conf` — `/` now serves the storefront SPA (history fallback to
+    `index.html`) instead of `return 404`; added the `/sanctum/` FastCGI route so
+    Sanctum CSRF/login reaches Laravel instead of the static fallback.
+  - `bootstrap.sh` — the edge injection now repoints the vhost Coming Soon
+    `location /` at the gateway (public cutover) instead of leaving Coming Soon as
+    the default; `.pre-lumex.bak` preserved for rollback.
+  - `deploy.sh` — `--profile batch` moved to a **global** Compose flag (was placed
+    after `run`, an invalid option); gateway-port preflight now ignores the stack's
+    own `lumex-app-web` container so redeploys are not blocked; added a `flock`
+    concurrency guard.
+  - `Dockerfile.app` — removed the trailing `|| true` that let the whole
+    `composer install && clear-cache` chain report success even on a failed install;
+    added a `test -f vendor/autoload.php` gate.
+  - `release-init.sh` — reference seeders are now run **only when the target table
+    is empty**, so later releases never overwrite operator pricing/payment/settings/
+    template data (tables verified: roles, price_lists, payment_methods,
+    store_settings, notification_templates, telegram_templates, content_records).
+  - `laravel.env.template` — `LUMEX_GUEST_CHECKOUT` set to `true` for public ordering.
+- **Safety:** no destructive operations; existing MySQL/Redis containers and volumes
+  reused; migrations additive only; admin creation never resets an existing account
+  (wrapper still refuses on an existing email).
+- **Status:** FIX IMPLEMENTED and synced to `/opt/lumex/app` (sha256-verified). The
+  actual public cutover requires the one-time privileged `bootstrap.sh` run
+  (interactive root) followed by `deploy.sh`; final LIVE confirmation and marking
+  this VERIFIED stay with the operator.

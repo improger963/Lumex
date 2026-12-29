@@ -49,6 +49,13 @@ if [ -r "$STACK_ENV" ]; then
 fi
 KEEP_RELEASES=5
 
+# --- concurrency guard ------------------------------------------------------
+# Two overlapping releases would race the atomic current-switch and the one-shot
+# migrate/seeder, so only one deployment may run at a time. The lock is advisory,
+# held on fd 9 for the life of the process, and released automatically on exit.
+exec 9>"$LUMEX_ROOT/.deploy.lock"
+flock -n 9 || { printf '[lumex-deploy] FATAL: another deployment is already running (lock: %s)\n' "$LUMEX_ROOT/.deploy.lock" >&2; exit 1; }
+
 log() { printf '[lumex-deploy] %s\n' "$*"; }
 die() { printf '[lumex-deploy] FATAL: %s\n' "$*" >&2; exit 1; }
 
@@ -83,10 +90,20 @@ for c in lumex-production-mysql-1 lumex-production-redis-1; do
   [ "$state" = "running" ] || die "existing infrastructure container $c is '$state'"
   log "$c is running (left untouched)"
 done
-if dk ps --format '{{.Names}} {{.Ports}}' | grep -q ":$GATEWAY_PORT->"; then
-  die "something already publishes $GATEWAY_PORT"
+# A redeploy legitimately reuses the loopback port that the CURRENT release's web
+# gateway already publishes; `compose up -d` stops and recreates that container, so
+# our own stack must not be treated as a collision. Only a FOREIGN publisher is a
+# real conflict. The prior form (`grep ":$GATEWAY_PORT->"` on all containers, plus an
+# unconditional ss probe) failed every redeploy by detecting the stack's own port.
+_web_owning="$(dk ps --format '{{.Names}} {{.Ports}}' | grep -E '^lumex-app-web-' | grep -c ":$GATEWAY_PORT->" || true)"
+if dk ps --format '{{.Names}} {{.Ports}}' | grep ":$GATEWAY_PORT->" | grep -vq '^lumex-app-web-'; then
+  die "a container outside the lumex-app stack already publishes $GATEWAY_PORT"
 fi
-(ss -ltn 2>/dev/null | grep -q "127.0.0.1:$GATEWAY_PORT ") && die "loopback port $GATEWAY_PORT is already in use"
+# Probe the raw socket only when our own gateway is not the listener, so a
+# legitimate redeploy does not false-positive on docker-proxy holding 8082.
+if [ "${_web_owning:-0}" = "0" ] && (ss -ltn 2>/dev/null | grep -q "127.0.0.1:$GATEWAY_PORT "); then
+  die "loopback port $GATEWAY_PORT is held by a non-LUMEX process"
+fi
 mkdir -p "$RELEASES" "$BACKUPS"
 
 # --- 2. fetch the exact revision --------------------------------------------
@@ -188,7 +205,11 @@ if [ "$INIT" = "1" ]; then
   log "starting the private cache backend for the initialization run"
   compose up -d redis-cache >/dev/null
   log "running release initialization in a single one-shot container"
-  compose run --rm --no-deps --profile batch \
+  # `--profile batch` is a GLOBAL compose flag: it must precede the subcommand, so
+  # it is passed to the compose() wrapper (which places global flags before "$@")
+  # rather than after `run` — the latter is not a valid `run` option and the
+  # profile-gated `migrate` service would be invisible to the invocation.
+  compose --profile batch run --rm --no-deps \
     -v "$SRC/release-init.sh:/opt/lumex/release-init.sh:ro" \
     --entrypoint /bin/bash migrate /opt/lumex/release-init.sh \
     || { cleanup_release; die "release initialization failed — previous release is still live"; }

@@ -73,13 +73,54 @@ if printf '%s\n' "$MIGRATE_STATUS" | grep -qiE 'pending'; then
 fi
 log "migrations up to date (no pending entries)"
 
-# --- 4. essential reference data, individually -----------------------------
-for s in RolesAndPermissionsSeeder PricingConfigSeeder PaymentMethodsSeeder \
-         StoreSettingsSeeder NotificationTemplatesSeeder TelegramTemplatesSeeder \
-         ContentDefaultsSeeder; do
-  log "seeding $s"
-  php artisan db:seed --class="$s" --force --no-interaction 2>&1 | tail -3
-done
+# --- 4. essential reference data — seeded ONLY when absent ------------------
+# A release initializer that unconditionally re-ran every reference seeder would
+# overwrite operator changes to pricing config, payment methods, store settings and
+# notification/telegram templates on EVERY deploy — explicitly forbidden ("future
+# deployments must never overwrite prices, settings, passwords"). So each concept
+# is seeded only if its table is still empty: a fresh production database gets its
+# reference data exactly once, and a later release preserves whatever the
+# operator has since edited. DatabaseSeeder / CatalogStructureSeeder are never run.
+if ! REF_PRESENCE="$(php artisan tinker --execute='
+  use Illuminate\Support\Facades\DB;
+  use Illuminate\Support\Facades\Schema;
+  $checks = [
+    "RolesAndPermissionsSeeder"      => "roles",
+    "PaymentMethodsSeeder"           => "payment_methods",
+    "StoreSettingsSeeder"            => "store_settings",
+    "PricingConfigSeeder"            => "price_lists",
+    "NotificationTemplatesSeeder"    => "notification_templates",
+    "TelegramTemplatesSeeder"        => "telegram_templates",
+    "ContentDefaultsSeeder"          => "content_records",
+  ];
+  $out = [];
+  foreach ($checks as $seeder => $table) {
+      $present = Schema::hasTable($table) && DB::table($table)->count() > 0;
+      $out[] = $seeder . "=" . ($present ? "set" : "empty");
+  }
+  echo implode(" ", $out);
+' 2>/dev/null)"; then
+  die "the reference-data probe failed — refusing to seed without knowing the current state"
+fi
+log "reference presence: $REF_PRESENCE"
+
+seed_if_absent() {
+  local seeder="$1" table="$2"
+  if printf '%s' "$REF_PRESENCE" | grep -q "${seeder}=set"; then
+    log "$seeder: '$table' already populated — skipped (operator data preserved)"
+    return 0
+  fi
+  log "seeding $seeder (table '$table' empty)"
+  php artisan db:seed --class="$seeder" --force --no-interaction 2>&1 | tail -3
+}
+
+seed_if_absent RolesAndPermissionsSeeder   roles
+seed_if_absent PricingConfigSeeder         price_lists
+seed_if_absent PaymentMethodsSeeder        payment_methods
+seed_if_absent StoreSettingsSeeder         store_settings
+seed_if_absent NotificationTemplatesSeeder notification_templates
+seed_if_absent TelegramTemplatesSeeder     telegram_templates
+seed_if_absent ContentDefaultsSeeder       content_records
 
 # --- 5. caches, warmed once after the schema is final ----------------------
 log "warming production caches"

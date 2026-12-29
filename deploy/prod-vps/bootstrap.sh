@@ -17,9 +17,11 @@
 #      template, reusing the MySQL/Redis credentials the data tier was created
 #      with — no secret is ever echoed, logged or placed on a command line;
 #   4. installs the host Nginx edge fragment plus one `include` line inside the
-#      existing lumex.am HTTPS server block (Coming Soon stays the default
-#      response), adds an auth rate-limit zone, validates with `nginx -t` and
-#      reloads gracefully; on any validation failure the previous edge is restored;
+#      existing lumex.am HTTPS server block and repoints its Coming Soon
+#      `location /` at the internal gateway, so the real storefront is published
+#      and www is canonicalised to apex; adds an auth rate-limit zone, validates
+#      with `nginx -t` and reloads gracefully; on any validation failure the
+#      previous edge (and the .pre-lumex.bak vhost) is restored;
 #   5. writes a narrow, command-specific sudoers file (no unrestricted sudo, no
 #      wildcards, no shells, no root-rung commands);
 #   6. installs and enables the daily backup service + timer, and host logrotate
@@ -223,31 +225,50 @@ if grep -qF 'snippets/lumex-app-proxy.conf' "$VHOST"; then
   log "vhost already includes the app-tier fragment"
 else
   cp -a "$VHOST" "$VHOST.pre-lumex.bak"
-  # Insert the include just before the closing brace of the first top-level
-  # server block that owns the Coming Soon root — i.e. the real HTTPS vhost,
-  # never the Certbot HTTP→HTTPS redirect stub.
-  awk -v mark="$TAG_MARK" '
+  # PUBLIC launch: rewrite the existing HTTPS server block in two ways —
+  #   (a) the Coming Soon `location / { try_files $uri $uri/ =404; }` becomes a
+  #       proxy to the internal gateway so the real storefront SPA is served at
+  #       `/`, /catalog, product pages and every deep link; and
+  #   (b) the app-tier snippet is included just before that server block closes
+  #       (never the Certbot HTTP→HTTPS stub), which owns the more specific
+  #       /admin, /api, /sanctum, /app, /storage, /assets, /fonts, /up locations.
+  # The rewrite is keyed on the unique Coming Soon signature, and the whole step
+  # is guarded by the marker, so re-running changes nothing.
+  awk -v mark="$TAG_MARK" -v gwport="$GATEWAY_PORT" '
     { text = text $0 "\n" }
     END {
       n = split(text, lines, "\n")
-      seenSoon = 0
-      injected = 0
+      seenSoon = 0; rewrote = 0; injected = 0
       for (i = 1; i <= n; i++) {
-        if (lines[i] ~ /root[ \t]+\/var\/www\/lumex;/) seenSoon = 1
-        if (!injected && seenSoon && lines[i] ~ /^}[ \t]*$/) {
+        line = lines[i]
+        if (line ~ /root[ \t]+\/var\/www\/lumex;/) seenSoon = 1
+        if (seenSoon && !rewrote && line ~ /try_files[ \t]+\$uri[ \t]+\$uri\/[ \t]+=404;/) {
+          print "        set $lumex_gateway 127.0.0.1:" gwport ";"
+          print "        proxy_pass http://$lumex_gateway;"
+          print "        proxy_http_version 1.1;"
+          print "        proxy_set_header Host              $host;"
+          print "        proxy_set_header X-Real-IP         $remote_addr;"
+          print "        proxy_set_header X-Forwarded-For   $remote_addr;"
+          print "        proxy_set_header X-Forwarded-Proto $scheme;"
+          print "        proxy_set_header X-Forwarded-Host  $host;"
+          print "        proxy_read_timeout 60s;"
+          rewrote = 1
+          continue
+        }
+        if (!injected && seenSoon && line ~ /^}[ \t]*$/) {
           print "    " mark
           print "    include /etc/nginx/snippets/lumex-app-proxy.conf;"
           injected = 1
         }
-        print lines[i]
+        print line
       }
-      if (!injected) exit 3
-    }' "$VHOST" > "$VHOST.new" || { rm -f "$VHOST.new"; die "could not place the include in $VHOST — aborting before any reload"; }
+      if (!injected || !rewrote) exit 3
+    }' "$VHOST" > "$VHOST.new" || { rm -f "$VHOST.new"; die "could not rewrite the edge in $VHOST — aborting before any reload"; }
   grep -qF 'snippets/lumex-app-proxy.conf' "$VHOST.new" \
     || { rm -f "$VHOST.new"; die "patched vhost does not reference the fragment — aborting"; }
   mv "$VHOST.new" "$VHOST"
   chmod 644 "$VHOST"
-  log "vhost patched (previous copy: $VHOST.pre-lumex.bak)"
+  log "vhost patched for the public launch (previous copy: $VHOST.pre-lumex.bak)"
 fi
 
 restore_edge() {

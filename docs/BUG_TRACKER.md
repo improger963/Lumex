@@ -2140,6 +2140,67 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## BUG-023 — Base variant option rendered the full product name instead of a colour/finish label
+
+- **Severity:** P2 (cosmetic-but-misleading storefront selector; follow-up to BUG-022).
+- **Reported:** On the product page, the base option of the selector repeats the whole product
+  title (“Վերին ցնցուղով ցնցուղային համակարգ VIEIR”) next to the real option “Սև”, so it reads
+  as a duplicated product rather than a short finish label such as “Քրոմ”.
+- **Affected modules:**
+  - Server: `App\Http\Resources\ProductResource::defaultVariant()`.
+  - Client (admin): `components/admin/SpecEditor.tsx` — `OptionManager`.
+- **Root cause (confirmed in code, not assumed):** two independent gaps.
+  1. `defaultVariant()` only accepted a product-level Select value whose option carried a
+     `color_hex`; without a hex it was skipped, so the label always fell back to the product
+     name. The colour identity of the base is a *product attribute value* (there is no
+     colour/finish column on `products` and no migration is permitted), so the projection was
+     gating the label on the wrong condition.
+  2. The admin attribute-option editor never sent `colorHex`, even though the backend already
+     fully supports it (`AttributeOptionRequest` validates `colorHex`, `UpsertAttributeOption`
+     persists `color_hex`, `AttributeOptionResource` returns it). There was therefore no way to
+     give an attribute option a swatch from the admin UI.
+- **Fix implemented (smallest complete change, migration-free, no schema touched):**
+  1. `ProductResource::defaultVariant()` now resolves the base label from the product’s own
+     Select values: a colour/finish axis attribute (code containing `color`, `colour`,
+     `finish`, `shade`, `hue`, `paint` — new private `isColourAxis()` helper) wins for the
+     label even without a hex; otherwise any Select value carrying a `color_hex` is used as a
+     swatch fallback; only then does it fall back to the product name. The hex is normalised to
+     `#rrggbb` (stored without `#`) exactly as the variant path already does. The payload keys
+     (`id`, `sku`, `label`, `colorHex`, `priceDelta`) and the `variants[]` shape are unchanged.
+  2. `SpecEditor` → `OptionManager` gained a native colour input on both existing and new
+     option rows; `edits`/`newColorHex` state, `addOption()` and `saveOption()` now carry
+     `colorHex`, sending `null` for an empty field so a clear persists. Rows reuse the existing
+     i18n key `adminExtra.variantColor`; a module-local `swatchInput()` normalises the native
+     input’s value. Grid template widened by one `auto` column.
+- **What is intentionally preserved:** the base variant remains the synthesized `Product` (no new
+  row, no competing source of truth); `?variant=` selection semantics; all previously working
+  variant labels/prices/stock; existing translation keys (zero new strings); no reset of catalog
+  data.
+- **Verification (live MySQL, transactional and fully rolled back, dev :8000):**
+  - With a `color` Select attribute (option `Քրոմ`, `color_hex C0C0C0`) assigned to product 1:
+    `defaultVariant` = `{id:'base', sku:'V343562', label:{hy:'Քրոմ',ru:'Хром'},
+    colorHex:'#C0C0C0', priceDelta:0}` — both assertions PASS.
+  - `finish` axis code **without** a hex → label is the option, `colorHex` stays `null` (proves
+    the old gate was the bug).
+  - Non-colour code (`material`) **with** a hex → swatch fallback picks it up.
+  - No matching attribute at all → unchanged previous behaviour (product name, `colorHex:null`),
+    i.e. no regression for other products.
+  - After `rollBack()`: `attribute_definitions = 0`, `attribute_options = 0`,
+    `product_attribute_values = 0`, product 1 untouched — no demo data was created.
+  - Live endpoint `GET /api/v1/catalog/products/V343562` → HTTP 200, still returns the product
+    name for `defaultVariant.label` because the product currently has **no attributes assigned**
+    (`pav_count = 0`); the projection is honest and does not invent a colour.
+  - Gates: `php -l ProductResource.php` clean; client `tsc --noEmit` clean; `check-guards`
+    **28 rules PASS**. Only the two files above are modified in the working tree.
+- **Operator action required for “Քրոմ” to appear:** in Admin create/select a colour attribute
+  whose code contains `color` or `finish`, add the option (e.g. hy `Քրոմ` / ru `Хром`,
+  optionally a swatch via the new picker) and assign that value to the product on the product
+  editor’s Specs tab. Until then the base option legitimately keeps showing the product name.
+- **Status:** FIX IMPLEMENTED, machine-verified against live MySQL with rollback. Awaiting
+  operator VERIFIED.
+
+---
+
 ## V1 pricing refinement — global default markup removed; pricing is per-product
 
 - **Scope:** operator-requested refinement (not a defect): the store-wide

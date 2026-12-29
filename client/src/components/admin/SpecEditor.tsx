@@ -78,6 +78,15 @@ export function validateProductAttributes(definitions: CategoryProductAttribute[
   return errors;
 }
 
+// Native <input type="color"> needs a 7-char #rrggbb; a stored option hex may be
+// bare ("rrggbb") or unset. Fall back to a neutral grey placeholder (never a real
+// product colour) so the picker always has a valid starting value.
+function swatchInput(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  const withHash = raw === '' ? '' : raw.startsWith('#') ? raw : `#${raw}`;
+  return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash : `#${'888888'}`;
+}
+
 function OptionManager({ definition, disabled, onRefresh }: {
   definition: CategoryProductAttribute;
   disabled?: boolean;
@@ -85,10 +94,11 @@ function OptionManager({ definition, disabled, onRefresh }: {
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [edits, setEdits] = useState<Record<string, { value: string; hy: string; ru: string }>>({});
+  const [edits, setEdits] = useState<Record<string, { value: string; hy: string; ru: string; colorHex: string }>>({});
   const [newValue, setNewValue] = useState('');
   const [newHy, setNewHy] = useState('');
   const [newRu, setNewRu] = useState('');
+  const [newColorHex, setNewColorHex] = useState('');
   const [busy, setBusy] = useState(false);
   const options = useMemo(
     () => [...(definition.options ?? [])].sort((a, b) => a.order - b.order),
@@ -113,11 +123,13 @@ function OptionManager({ definition, disabled, onRefresh }: {
       await api.adminCreateAttributeOption(definition.id, {
         value,
         label: { hy, ru: ru || hy },
+        colorHex: newColorHex.trim() ? newColorHex.trim() : null,
         order: options.length ? Math.max(...options.map((option) => option.order)) + 1 : 0,
       });
       setNewValue('');
       setNewHy('');
       setNewRu('');
+      setNewColorHex('');
       await onRefresh?.();
       toast.success(t('productEditor.optionSaved'));
     } catch (error) {
@@ -143,6 +155,7 @@ function OptionManager({ definition, disabled, onRefresh }: {
       await api.adminUpdateAttributeOption(definition.id, optionId, {
         value,
         label: { hy, ru: ru || hy },
+        colorHex: edit.colorHex.trim() ? edit.colorHex.trim() : null,
       });
       setEdits((previous) => {
         const next = { ...previous };
@@ -193,12 +206,21 @@ function OptionManager({ definition, disabled, onRefresh }: {
               value: option.value,
               hy: option.label.hy,
               ru: option.label.ru,
+              colorHex: option.colorHex ?? '',
             };
             const updateEdit = (patch: Partial<typeof edit>) => {
               setEdits((previous) => ({ ...previous, [option.id]: { ...edit, ...patch } }));
             };
             return (
-              <div key={option.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+              <div key={option.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto] sm:items-end">
+                <input
+                  type="color"
+                  aria-label={t('adminExtra.variantColor')}
+                  value={swatchInput(edit.colorHex)}
+                  disabled={disabled || busy}
+                  onChange={(event) => updateEdit({ colorHex: event.target.value })}
+                  className="h-9 w-10 shrink-0 cursor-pointer rounded-control border border-border-strong bg-surface p-0.5 disabled:cursor-not-allowed"
+                />
                 <Input
                   aria-label={t('productEditor.optionValue')}
                   value={edit.value}
@@ -247,7 +269,15 @@ function OptionManager({ definition, disabled, onRefresh }: {
               </div>
             );
           })}
-          <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+          <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-3 sm:grid-cols-[auto_1fr_1fr_1fr_auto] sm:items-end">
+            <input
+              type="color"
+              aria-label={t('adminExtra.variantColor')}
+              value={swatchInput(newColorHex)}
+              disabled={disabled || busy}
+              onChange={(event) => setNewColorHex(event.target.value)}
+              className="h-9 w-10 shrink-0 cursor-pointer rounded-control border border-border-strong bg-surface p-0.5 disabled:cursor-not-allowed"
+            />
             <Input
               aria-label={t('productEditor.optionValue')}
               placeholder={t('productEditor.optionValue')}

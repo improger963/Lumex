@@ -1,0 +1,285 @@
+# LUMEX — Phase 02 APPLICATION TIER ONLY (production VPS, reuse-first).
+# ---------------------------------------------------------------------------
+# Deliberately NOT compose.prod.yaml. That stack ships its own Nginx edge on
+# 80/443 plus its own MySQL and Redis; on this VPS the host Nginx already owns
+# 80/443 with a Let's Encrypt certificate and the `lumex-production` project
+# already runs healthy MySQL 8.4 / Redis 7.4 containers with persistent volumes.
+# Bringing that file up here would collide on ports and create a second, empty
+# database. This file therefore starts only:
+#
+#   web (internal gateway, 127.0.0.1:8082)  →  app (Laravel php-fpm)
+#   reverb · queue · scheduler · redis-cache (disposable, private)
+#
+# Memory ceilings are sized for the measured 6 GB host: the existing data tier
+# already reserves 2 GB (mysql) + 512 MB (redis), so the app tier totals ~2.35 GB
+# of hard limits and roughly 0.7 GB of reservations. php-fpm runs 10 dynamic
+# children (deploy/prod-vps/www-lumex.conf) inside its 1200M ceiling.
+#
+# and joins the EXISTING external network `lumex-production_default`, where the
+# data tier resolves as `mysql` and `redis`.
+#
+# Run from the VPS:  bash /opt/lumex/bin/deploy.sh            (unprivileged)
+#                    sudo bash /opt/lumex/bin/bootstrap.sh    (one-time, root)
+#
+# No secret is stored in this file: every PHP service reads the same
+# env_file, which lives outside the release folders and is never world-readable.
+name: lumex-app
+
+x-php-env: &php-env
+  # Values that must differ from the file's env_file, kept here so a single
+  # place describes the topology.
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  # Durable Redis (sessions, queue, Reverb) is the existing loopback instance:
+  # maxmemory 256mb, maxmemory-policy noeviction, appendonly yes, everysec —
+  # verified during Phase 02 reconnaissance, so queued work and sessions can be
+  # neither evicted nor lost. The disposable cache store is pointed at the
+  # dedicated private `redis-cache` service below instead of that instance,
+  # because one shared maxmemory cap would turn cache growth into write
+  # failures for durable data.
+  REDIS_CACHE_HOST: redis-cache
+  REDIS_CACHE_PORT: "6379"
+  # Migrations and cache warming are owned by the one-shot `migrate` service,
+  # never by five concurrently booting containers.
+  LUMEX_SKIP_MIGRATE: "1"
+  LUMEX_SKIP_CACHES: "1"
+  LUMEX_SKIP_CHOWN: "1"
+  LUMEX_SKIP_LINK: "1"
+
+x-build-app: &build-app
+  context: .
+  dockerfile: deploy/prod-vps/Dockerfile.app
+
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-app-volumes: &app-volumes
+  # Persistent, release-independent application state: uploads, private
+  # documents, runtime caches and logs survive every release switch.
+  - /opt/lumex/shared/storage:/var/www/html/storage
+  - /opt/lumex/shared/bootstrap-cache:/var/www/html/bootstrap/cache
+
+services:
+  # --- internal HTTP gateway (the only published port of this stack) ---------
+  web:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/prod-vps/Dockerfile.web
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_SITE_URL: ${LUMEX_SITE_URL:-https://lumex.am}
+        VITE_REVERB_APP_KEY: ${LUMEX_REVERB_APP_KEY:-}
+        VITE_REVERB_HOST: ${LUMEX_REVERB_HOST:-lumex.am}
+        VITE_REVERB_PORT: ${LUMEX_REVERB_PORT:-443}
+        VITE_REVERB_SCHEME: ${LUMEX_REVERB_SCHEME:-https}
+    image: lumex/web:prod
+    depends_on:
+      app:
+        condition: service_started
+      reverb:
+        condition: service_started
+    ports:
+      # Loopback only — the host Nginx is the public edge. No new public listener.
+      - "127.0.0.1:${LUMEX_GATEWAY_PORT:-8082}:80"
+    volumes:
+      # The gateway serves /storage/ straight from the persistent media directory
+      # (see deploy/prod-vps/gateway.conf), so it needs the same tree the app
+      # writes to. Read-only: only the PHP tier creates and deletes files.
+      - /opt/lumex/shared/storage:/var/www/html/storage:ro
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+        reservations:
+          memory: 32M
+
+  # --- Laravel application (php-fpm) ----------------------------------------
+  app:
+    <<: *runtime
+    build: *build-app
+    image: lumex/app:prod
+    env_file: /opt/lumex/shared/laravel.env
+    environment: *php-env
+    depends_on:
+      redis-cache:
+        condition: service_healthy
+    expose:
+      - "9000"
+    volumes: *app-volumes
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 1200M
+        reservations:
+          memory: 384M
+
+  # --- realtime ------------------------------------------------------------
+  reverb:
+    <<: *runtime
+    image: lumex/app:prod
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    env_file: /opt/lumex/shared/laravel.env
+    environment: *php-env
+    depends_on:
+      redis-cache:
+        condition: service_healthy
+    expose:
+      - "8080"
+    volumes: *app-volumes
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          memory: 96M
+
+  # --- queue workers --------------------------------------------------------
+  # Consumes every queue the application actually dispatches to: default
+  # (ExpireCartsAndCheckouts, ExpireInventoryReservations, ExpireCouponReservations
+  # and every job without an explicit onQueue), imports (ProcessProductImport,
+  # ProcessPriceImport) and notifications (DeliverOutboxMessage). The order is the
+  # priority order; without the explicit list the other queues would grow forever.
+  # --max-time recycles the worker so a release is picked up even if the container
+  # was not recreated.
+  queue:
+    <<: *runtime
+    image: lumex/app:prod
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--backoff=30", "--sleep=1", "--memory=256", "--max-time=3600", "--queue=default,imports,notifications"]
+    env_file: /opt/lumex/shared/laravel.env
+    environment: *php-env
+    depends_on:
+      app:
+        condition: service_started
+    volumes: *app-volumes
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 448M
+        reservations:
+          memory: 128M
+
+  # --- scheduler (exactly one) ----------------------------------------------
+  # schedule:work is the single in-container ticker; no host cron and no second
+  # replica, so a job can never run twice per tick.
+  scheduler:
+    <<: *runtime
+    image: lumex/app:prod
+    command: ["php", "artisan", "schedule:work"]
+    env_file: /opt/lumex/shared/laravel.env
+    environment: *php-env
+    depends_on:
+      app:
+        condition: service_started
+    volumes: *app-volumes
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 192M
+        reservations:
+          memory: 48M
+
+  # --- disposable cache (resolves REDIS_CACHE_HOST) --------------------------
+  # Private: no published port, no volume, no persistence by design. allkeys-lru
+  # may drop cached entries freely — a cold cache costs latency, never data.
+  redis-cache:
+    <<: *runtime
+    image: redis:7.4-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - ${REDIS_CACHE_MAXMEMORY:-96mb}
+      - --maxmemory-policy
+      - allkeys-lru
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks:
+      - lumex-app_default
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+        reservations:
+          memory: 24M
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- one-shot per-release job (never part of `up -d`) ----------------------
+  # The deploy script runs this with `run --rm --profile batch` so schema changes
+  # happen exactly once per release, before the long-running services are switched
+  # over. The explicit `restart: "no"` overrides the shared runtime anchor: a batch
+  # job must never come back after finishing.
+  migrate:
+    <<: *runtime
+    image: lumex/app:prod
+    restart: "no"
+    profiles: ["batch"]
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["echo 'use deploy.sh to run migrations'"]
+    env_file: /opt/lumex/shared/laravel.env
+    environment:
+      APP_ENV: production
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_CACHE_HOST: redis-cache
+      REDIS_CACHE_PORT: "6379"
+      LUMEX_SKIP_WAIT: "1"
+      LUMEX_SKIP_MIGRATE: "1"
+      LUMEX_SKIP_CACHES: "1"
+      LUMEX_SKIP_CHOWN: "1"
+      LUMEX_SKIP_LINK: "1"
+    volumes: *app-volumes
+    networks:
+      - lumex-production_default
+      - lumex-app_default
+
+networks:
+  # The existing data-tier network (created by /opt/lumex/infra/compose.yaml).
+  # External on purpose: this stack must never recreate or remove it.
+  lumex-production_default:
+    external: true
+    name: lumex-production_default
+  # Private intra-app network for web → app/reverb and app → redis-cache.
+  lumex-app_default:
+    name: lumex-app_default
+    driver: bridge

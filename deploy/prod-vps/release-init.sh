@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# LUMEX — Phase 02 release initialization (runs INSIDE one app container, once).
+# ---------------------------------------------------------------------------
+# The single owner of schema and reference-data changes per release. It exists so
+# that no long-running service (app/reverb/queue/scheduler) can race another one on
+# migrations or cache warming: the repository entrypoint is always invoked with
+# LUMEX_SKIP_MIGRATE=1 / LUMEX_SKIP_CACHES=1 in this topology, and this script does
+# the work exactly once, before the release is switched over.
+#
+# Data-safety contract:
+#   * additive `migrate --force` only. No migrate:fresh, no refresh, no wipe, no
+#     rollback, no hand-written DDL, no development data import.
+#   * the live database is reconfirmed before anything is written; the run aborts if
+#     it is not the configured schema or if a root account is in use.
+#   * essential reference seeders are invoked INDIVIDUALLY. DatabaseSeeder and
+#     CatalogStructureSeeder are never run — they create demo catalog content.
+#   * if business rows already exist they are preserved and the run reports it;
+#     nothing is ever deleted.
+set -euo pipefail
+
+log() { printf '[lumex-release-init] %s\n' "$*"; }
+die() { printf '[lumex-release-init] FATAL: %s\n' "$*" >&2; exit 1; }
+
+cd /var/www/html
+
+[ -n "${DB_DATABASE:-}" ] || die "DB_DATABASE is not set — refusing to run"
+
+# --- 1. reconfirm the live database identity --------------------------------
+# The probe is explicitly checked rather than trusted to `set -e`: a silent abort
+# here would look identical to "no such database" in the deploy log.
+if ! DB_ID="$(php artisan tinker --execute='
+  use Illuminate\Support\Facades\DB;
+  $r = DB::selectOne("select database() as db, current_user() as usr");
+  echo ($r->db ?? "?") . "|" . ($r->usr ?? "?");
+' 2>/dev/null | tr -d "[:space:]")"; then
+  die "cannot reach the database through artisan — refusing to migrate"
+fi
+[ -n "$DB_ID" ] || die "cannot reach the database — refusing to migrate"
+log "connected schema: ${DB_ID%%|*} (account: ${DB_ID##*|})"
+[ "${DB_ID%%|*}" = "$DB_DATABASE" ] || die "live schema '${DB_ID%%|*}' != DB_DATABASE '$DB_DATABASE' — aborting"
+case "${DB_ID##*|}" in root@*) die "the root MySQL account is in use — aborting";; esac
+
+# --- 2. business-data guard (preserve, never delete) ------------------------
+if ! COUNTS="$(php artisan tinker --execute='
+  use Illuminate\Support\Facades\DB;
+  use Illuminate\Support\Facades\Schema;
+  $tables = ["products","product_variants","categories","brands","attribute_definitions",
+             "orders","payments","promotions","coupons","users","chat_conversations"];
+  $out = [];
+  foreach ($tables as $t) {
+      if (!Schema::hasTable($t)) { continue; }
+      $n = DB::table($t)->count();
+      if ($n > 0) { $out[] = $t . "=" . $n; }
+  }
+  echo $out === [] ? "EMPTY" : implode(" ", $out);
+' 2>/dev/null | tr -d "[:space:]")"; then
+  die "the business-data probe failed — refusing to migrate without knowing the current state"
+fi
+if [ -n "$COUNTS" ] && [ "$COUNTS" != "EMPTY" ]; then
+  log "existing business rows found: $COUNTS"
+  log "they are PRESERVED; the affected reference steps are reported, nothing is deleted"
+else
+  log "business tables are empty — correct for a production launch"
+fi
+
+# --- 3. additive migrations, exactly once ----------------------------------
+log "running additive migrations"
+php artisan migrate --force --no-interaction 2>&1 | tail -20
+MIGRATE_STATUS="$(php artisan migrate:status 2>&1 || true)"
+if printf '%s\n' "$MIGRATE_STATUS" | grep -qiE 'pending'; then
+  printf '%s\n' "$MIGRATE_STATUS" | grep -iE 'pending' | head -5 >&2
+  die "migrations are still pending after migrate --force"
+fi
+log "migrations up to date (no pending entries)"
+
+# --- 4. essential reference data, individually -----------------------------
+for s in RolesAndPermissionsSeeder PricingConfigSeeder PaymentMethodsSeeder \
+         StoreSettingsSeeder NotificationTemplatesSeeder TelegramTemplatesSeeder \
+         ContentDefaultsSeeder; do
+  log "seeding $s"
+  php artisan db:seed --class="$s" --force --no-interaction 2>&1 | tail -3
+done
+
+# --- 5. caches, warmed once after the schema is final ----------------------
+log "warming production caches"
+php artisan cache:clear --no-interaction >/dev/null 2>&1 || true
+php artisan config:cache  >/dev/null
+php artisan route:cache   >/dev/null
+php artisan event:cache   >/dev/null
+php artisan view:cache    >/dev/null 2>&1 || true
+php artisan about --only=environment 2>/dev/null | head -12 || true
+
+# --- 6. post-init assertions ----------------------------------------------
+php artisan tinker --execute='
+  use App\Models\{Role, Permission, PaymentMethod, NotificationTemplate, TelegramTemplate,
+                  Product, Category, Brand, Order, User};
+  printf("reference: roles=%d permissions=%d payment_methods=%d notification_templates=%d telegram_templates=%d\n",
+    Role::count(), Permission::count(), PaymentMethod::count(),
+    NotificationTemplate::count(), TelegramTemplate::count());
+  printf("business : products=%d categories=%d brands=%d orders=%d users=%d\n",
+    Product::count(), Category::count(), Brand::count(), Order::count(), User::count());
+' 2>&1 | tail -2
+
+log "release initialization complete"

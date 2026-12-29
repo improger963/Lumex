@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# LUMEX — Phase 02 application deployment (runs as the `lumex` operator account).
+# ---------------------------------------------------------------------------
+# Usage:
+#   bash /opt/lumex/bin/deploy.sh <git-revision>          # deploy a release
+#   bash /opt/lumex/bin/deploy.sh <git-revision> --no-init # build/switch only
+#
+# What it does, in order, idempotently:
+#   1. preflight: bootstrap artifacts present, Docker reachable, external network
+#      and the existing MySQL/Redis containers healthy, no port collision;
+#   2. fetch the exact revision from GitHub into /opt/lumex/releases/<rev>-<ts>
+#      (a clean `git archive` export — no working tree, no git metadata shipped);
+#   3. materialize the build context by installing the secret-free deployment
+#      fragments from /opt/lumex/app into that release;
+#   4. take a pre-deploy backup (database dump + configs) before anything changes;
+#   5. build the app-tier images from locked dependencies (composer.lock /
+#      package-lock.json), tag the previous images as rollback targets;
+#   6. run release-init.sh in ONE one-shot container — additive migrations and
+#      essential seeders exactly once per release, never from every service;
+#   7. atomically switch /opt/lumex/current, `up -d` the app tier, validate;
+#   8. on any failure: restore the previous symlink + images and report.
+#
+# Privilege model: no root. Docker runs as the dedicated `lumexapp` service
+# account through the command-specific sudoers entry installed by bootstrap.sh.
+# Nothing prints a secret: the environment files are consumed by Docker itself.
+set -euo pipefail
+
+LUMEX_ROOT=/opt/lumex
+APP_UID=10001
+APP_GID=10001
+SRC="$LUMEX_ROOT/app"
+BIN="$LUMEX_ROOT/bin"
+RELEASES="$LUMEX_ROOT/releases"
+SHARED="$LUMEX_ROOT/shared"
+BACKUPS="$LUMEX_ROOT/backups"
+CURRENT="$LUMEX_ROOT/current"
+COMPOSE_FILE="$SHARED/compose.app.yaml"
+STACK_ENV="$SHARED/stack.env"
+LARAVEL_ENV="$SHARED/laravel.env"
+PROJECT=lumex-app
+NETWORK=lumex-production_default
+REPO_URL=https://github.com/improger963/Lumex.git
+GATEWAY_PORT="${LUMEX_GATEWAY_PORT:-8082}"
+# stack.env is authoritative for the published loopback port (bootstrap wrote it).
+if [ -r "$STACK_ENV" ]; then
+  _gp="$(sed -n 's/^LUMEX_GATEWAY_PORT=//p' "$STACK_ENV" | head -1)"
+  if [ -n "$_gp" ]; then GATEWAY_PORT="$_gp"; fi
+  unset _gp
+fi
+KEEP_RELEASES=5
+
+log() { printf '[lumex-deploy] %s\n' "$*"; }
+die() { printf '[lumex-deploy] FATAL: %s\n' "$*" >&2; exit 1; }
+
+# Docker must run as the service account that owns the persistent paths, so
+# bind-mounted writes land with the right numeric owner. No environment
+# assignments may sit between `sudo` and the command: the sudoers rule matches the
+# exact binary path, so HOME handling lives in sudoers (`always_set_home`).
+dk() { sudo -n -u lumexapp docker "$@"; }
+compose() { dk compose --env-file "$STACK_ENV" -f "$COMPOSE_FILE" -p "$PROJECT" --project-directory "$RELEASE" "$@"; }
+
+TARGET_REV="${1:-}"
+INIT=1
+# Every optional guard below uses `if` rather than an `&&` list: with `set -e`, a
+# standalone short-circuited test aborts the script on the very first deploy.
+if [ "${2:-}" = "--no-init" ]; then INIT=0; fi
+case "$TARGET_REV" in
+  ''|-h|--help) die "usage: $0 <git-revision> [--no-init]";;
+esac
+[[ "$TARGET_REV" =~ ^[0-9a-f]{7,40}$ ]] || die "revision must be a full or short commit sha"
+
+# --- 1. preflight -----------------------------------------------------------
+[ -r "$COMPOSE_FILE" ] || die "missing $COMPOSE_FILE — run sudo bash $SRC/bootstrap.sh first"
+[ -r "$STACK_ENV" ]    || die "missing $STACK_ENV — run bootstrap.sh first"
+[ -r "$LARAVEL_ENV" ]  || die "missing $LARAVEL_ENV — run bootstrap.sh first"
+[ -r "$SRC/release-init.sh" ] || die "missing $SRC/release-init.sh"
+# Only /usr/bin/docker is sudoers-granted as lumexapp, so the capability probe has
+# to go through that exact binary (`sudo -u lumexapp true` would be refused).
+dk info >/dev/null 2>&1 || die "docker is not reachable as lumexapp — check /etc/sudoers.d/lumex-deploy"
+dk network inspect "$NETWORK" >/dev/null 2>&1 || die "external network $NETWORK not present — the existing data tier must be up"
+for c in lumex-production-mysql-1 lumex-production-redis-1; do
+  state="$(dk inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
+  [ "$state" = "running" ] || die "existing infrastructure container $c is '$state'"
+  log "$c is running (left untouched)"
+done
+if dk ps --format '{{.Names}} {{.Ports}}' | grep -q ":$GATEWAY_PORT->"; then
+  die "something already publishes $GATEWAY_PORT"
+fi
+(ss -ltn 2>/dev/null | grep -q "127.0.0.1:$GATEWAY_PORT ") && die "loopback port $GATEWAY_PORT is already in use"
+mkdir -p "$RELEASES" "$BACKUPS"
+
+# --- 2. fetch the exact revision --------------------------------------------
+MIRROR="$SRC/mirror.git"
+if [ ! -d "$MIRROR" ]; then
+  log "creating the object cache"
+  git clone --bare --quiet "$REPO_URL" "$MIRROR"
+fi
+git --git-dir="$MIRROR" fetch --quiet --prune origin '+refs/heads/*:refs/heads/*' || die "git fetch failed"
+SHA="$(git --git-dir="$MIRROR" rev-parse --verify "${TARGET_REV}^{commit}" 2>/dev/null)" \
+  || die "revision ${TARGET_REV} is not present in $REPO_URL"
+git --git-dir="$MIRROR" cat-file -e "${SHA}^{commit}" || die "object ${SHA} missing"
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+RELEASE="$RELEASES/${SHA:0:12}-$TS"
+log "release $RELEASE (${SHA})"
+
+install -d -m 2750 "$RELEASE"
+git --git-dir="$MIRROR" archive --format=tar "$SHA" | tar -x -C "$RELEASE"
+[ -f "$RELEASE/server/artisan" ] || die "checkout does not look like the LUMEX repository"
+printf '%s\n' "$SHA" > "$RELEASE/REVISION"
+# The build context is read by the runtime account when the Docker CLI packs it.
+chgrp -R lumexapp "$RELEASE" 2>/dev/null || true
+chmod -R g+rX,o-rwx "$RELEASE" 2>/dev/null || true
+
+# --- 3. materialize the build context --------------------------------------
+install -d -m 2750 "$RELEASE/deploy/prod-vps"
+for f in gateway.conf Dockerfile.app Dockerfile.web www-lumex.conf entrypoint.sh release-init.sh \
+         laravel.env.template host-lumex-edge.conf host-lumex-maps.conf \
+         host-lumex-ratelimit.conf compose.app.yaml; do
+  if [ -r "$SRC/$f" ]; then install -m 644 "$SRC/$f" "$RELEASE/deploy/prod-vps/$f"; fi
+done
+find "$RELEASE" -maxdepth 3 -name '.env' -delete 2>/dev/null || true
+log "build context prepared"
+
+PREVIOUS_IMAGES_TAGGED=0
+tag_previous_images() {
+  if dk image inspect lumex/app:prod >/dev/null 2>&1; then
+    dk tag lumex/app:prod "lumex/app:rollback-$TS"
+    PREVIOUS_IMAGES_TAGGED=1
+    log "current app image retained as lumex/app:rollback-${TS}"
+  fi
+  if dk image inspect lumex/web:prod >/dev/null 2>&1; then
+    dk tag lumex/web:prod "lumex/web:rollback-$TS"
+  fi
+}
+
+PREVIOUS_RELEASE=''
+if [ -L "$CURRENT" ]; then PREVIOUS_RELEASE="$(readlink -f "$CURRENT")"; fi
+NEW_RELEASE="$RELEASE"
+
+cleanup_release() {
+  if [ -n "${RELEASE:-}" ] && [ -d "${RELEASE:-}" ]; then rm -rf "$RELEASE"; fi
+}
+
+# Puts the live state back exactly as it was found: the previous release symlink
+# and the images that were tagged `:rollback-<ts>` before this build replaced
+# `:prod`. Never called when there is no previous release (a first deploy simply
+# stops the half-started stack). It never touches the database or a volume.
+restore_previous_state() {
+  if [ -z "$PREVIOUS_RELEASE" ]; then
+    compose down --remove-orphans >/dev/null 2>&1 || true
+    log "no previous release existed — the half-started stack was stopped"
+    return 0
+  fi
+  log "restoring $PREVIOUS_RELEASE and its images"
+  if [ "$PREVIOUS_IMAGES_TAGGED" = "1" ]; then
+    dk tag "lumex/app:rollback-$TS" lumex/app:prod >/dev/null 2>&1 || true
+    dk tag "lumex/web:rollback-$TS" lumex/web:prod >/dev/null 2>&1 || true
+  fi
+  ln -sfn "$PREVIOUS_RELEASE" "$CURRENT.link" && mv -Tf "$CURRENT.link" "$CURRENT"
+  RELEASE="$PREVIOUS_RELEASE"
+  compose up -d --remove-orphans >/dev/null 2>&1 || true
+  RELEASE="$NEW_RELEASE"
+}
+
+# --- 4. pre-deploy backup --------------------------------------------------
+log "taking a pre-deploy backup"
+bash "$BIN/backup.sh" --label pre-deploy || die "pre-deploy backup failed — refusing to continue"
+
+# --- 5. build --------------------------------------------------------------
+tag_previous_images
+log "building the application image (composer install --no-dev from composer.lock)"
+compose build app
+log "building the web gateway image (npm ci from package-lock.json, production Vite build)"
+compose build web
+# Validate the gateway configuration inside the image that will serve it: a broken
+# nginx file must fail here, not after the release switch. `docker run` is used
+# deliberately instead of `compose run web`: the web service PUBLISHES the loopback
+# gateway port, so while the previous release is still live a second container on
+# that port would fail to bind and abort a perfectly good deployment.
+dk run --rm --entrypoint nginx lumex/web:prod -t >/dev/null 2>&1 \
+  || { cleanup_release; die "the internal gateway configuration is invalid — previous release is still live"; }
+
+# --- 6. migrate + seed, exactly once ---------------------------------------
+if [ "$INIT" = "1" ]; then
+  # The private cache backend must already answer: CACHE_STORE=redis, so seeding
+  # and cache warming inside the one-shot container connect to it. The durable
+  # MySQL/Redis belong to the existing data tier and are already running.
+  log "starting the private cache backend for the initialization run"
+  compose up -d redis-cache >/dev/null
+  log "running release initialization in a single one-shot container"
+  compose run --rm --no-deps --profile batch \
+    -v "$SRC/release-init.sh:/opt/lumex/release-init.sh:ro" \
+    --entrypoint /bin/bash migrate /opt/lumex/release-init.sh \
+    || { cleanup_release; die "release initialization failed — previous release is still live"; }
+fi
+
+# --- 7. atomic switch + start ---------------------------------------------
+ln -sfn "$RELEASE" "$CURRENT.link" && mv -Tf "$CURRENT.link" "$CURRENT"
+log "current -> $RELEASE"
+compose up -d --remove-orphans
+log "waiting for the gateway"
+ready=0
+for i in $(seq 1 30); do
+  if curl -fsS --max-time 5 "http://127.0.0.1:$GATEWAY_PORT/gateway-health" >/dev/null 2>&1; then ready=1; break; fi
+  sleep 2
+done
+[ "$ready" = "1" ] || { restore_previous_state; die "gateway did not become healthy — the previous release is live again (or the stack was stopped on a first deploy); inspect: sudo -n -u lumexapp docker logs --tail=80 lumex-app-web-1"; }
+
+health="$(curl -fsS --max-time 15 "http://127.0.0.1:$GATEWAY_PORT/api/v1/health/ready" 2>&1 || true)"
+printf '%s\n' "$health" | head -c 400; echo
+if ! printf '%s\n' "$health" | grep -q '"status":"ok"'; then
+  restore_previous_state
+  die "readiness is not ok — the previous release was restored; inspect: sudo -n -u lumexapp docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT logs --tail=80 app"
+fi
+
+# --- 8. housekeeping -------------------------------------------------------
+# The guards use `continue` rather than `&&`: under `set -e` a short-circuited
+# test in the last iteration would abort the script right after a successful
+# deployment. The current release and the previous one are never pruned.
+mapfile -t old < <(ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)))
+for d in "${old[@]:-}"; do
+  [ -n "$d" ] || continue
+  [ "$(readlink -f "$d")" != "$PREVIOUS_RELEASE" ] || continue
+  rm -rf "$d"
+done
+dk image prune -f --filter label=maintainer=lumex >/dev/null 2>&1 || dk builder prune -f >/dev/null 2>&1 || true
+compose images 2>/dev/null | head -8 || true
+
+log "deployed ${SHA} to $RELEASE"
+log "status:  sudo -n -u lumexapp docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT --project-directory $CURRENT ps"
+log "rollback: bash $BIN/rollback.sh"
+log "admin:    bash $BIN/admin-create.sh admin@lumex.am"

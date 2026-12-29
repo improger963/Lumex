@@ -46,10 +46,15 @@ wait_for() {
 }
 
 # --- 2. permissions on persistent paths --------------------------------------
-chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+# Opt-in only for topologies where the runtime user is unprivileged and ownership
+# is established by the deployment (deploy/prod-vps): a non-root container cannot
+# chown, and the attempt would only add noise to the boot log.
+if [ "${LUMEX_SKIP_CHOWN:-0}" != "1" ]; then
+  chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+fi
 
 # --- 3. public storage symlink -----------------------------------------------
-php artisan storage:link --force >/dev/null 2>&1 || true
+[ "${LUMEX_SKIP_LINK:-0}" = "1" ] || php artisan storage:link --force >/dev/null 2>&1 || true
 
 # --- 4. additive migrations (opt-out via LUMEX_SKIP_MIGRATE=1) ---------------
 if [ "${LUMEX_SKIP_MIGRATE:-0}" != "1" ]; then
@@ -58,10 +63,16 @@ if [ "${LUMEX_SKIP_MIGRATE:-0}" != "1" ]; then
 fi
 
 # --- 5. caches ---------------------------------------------------------------
-php artisan config:cache
-php artisan route:cache
-php artisan event:cache
-php artisan view:cache 2>/dev/null || true
+# Every PHP-tier service of a multi-container stack shares one bootstrap/cache
+# volume, so warming the caches from each of them boots concurrently and races on
+# the same files. The deployment warms them exactly once and starts the long
+# running services with LUMEX_SKIP_CACHES=1.
+if [ "${LUMEX_SKIP_CACHES:-0}" != "1" ]; then
+  php artisan config:cache
+  php artisan route:cache
+  php artisan event:cache
+  php artisan view:cache 2>/dev/null || true
+fi
 
 log "ready"
 

@@ -203,14 +203,17 @@ class ProductResource extends JsonResource
     /**
      * The base product as a selectable variant option.
      *
-     * Its swatch identity is read from the product's own variant-axis attribute
-     * — the first Select value whose option carries a color_hex (the designed
-     * swatch source, attribute_options.color_hex). When the operator has not
-     * tagged the main product with a colour attribute the option still exists
-     * and is labelled by the product name, so the base configuration is always
-     * present and default-selectable (BUG-022 §11). No competing source of truth:
-     * this only projects identity; price and stock stay engine-owned per the
-     * 'product' sellable.
+     * Its identity is read from the product's own variant-axis attribute — the
+     * colour/finish Select value (attribute code color/finish/…) whose option
+     * label names the base configuration (e.g. "Chrome"). Its color_hex (the
+     * designed swatch source, attribute_options.color_hex) paints the swatch when
+     * present. A colour/finish value WITHOUT a swatch still labels the base, so
+     * the option is never the full product name while a colour is tagged; a
+     * swatch-bearing Select value is the fallback. Only when the operator has
+     * tagged no colour at all is the option labelled by the product name, so the
+     * base configuration is always present and default-selectable (BUG-022 §11).
+     * No competing source of truth: this only projects identity; price and stock
+     * stay engine-owned per the 'product' sellable.
      *
      * @return array<string, mixed>
      */
@@ -221,16 +224,28 @@ class ProductResource extends JsonResource
         $label = null;
         $hex = null;
         if ($p->relationLoaded('attributeValues')) {
+            $axis = null;   // the product's own colour/finish value — names the base
+            $swatch = null; // a Select value whose option carries a colour hex
             foreach ($p->attributeValues as $av) {
                 if ($av->variant_id !== null || $av->value_type !== AttributeType::Select) {
                     continue;
                 }
-                if (! $av->relationLoaded('option') || $av->option === null || $av->option->color_hex === null) {
+                if (! $av->relationLoaded('option') || $av->option === null || ! $av->relationLoaded('attribute')) {
                     continue;
                 }
-                $label = $av->option->localized('label');
-                $hex = '#'.ltrim((string) $av->option->color_hex, '#');
-                break;
+                if ($av->option->color_hex !== null && $swatch === null) {
+                    $swatch = $av;
+                }
+                if ($axis === null && $this->isColourAxis((string) $av->attribute->code)) {
+                    $axis = $av;
+                }
+            }
+            $chosen = $axis ?? $swatch;
+            if ($chosen !== null) {
+                $label = $chosen->option->localized('label');
+                $hex = $chosen->option->color_hex !== null
+                    ? '#'.ltrim((string) $chosen->option->color_hex, '#')
+                    : null;
             }
         }
 
@@ -241,6 +256,23 @@ class ProductResource extends JsonResource
             'colorHex' => $hex,
             'priceDelta' => 0,
         ];
+    }
+
+    /**
+     * Whether a Select attribute code represents the product's colour/finish axis —
+     * the variant identity the base option should carry (mirrors the variant
+     * combination "color" key). Codes are operator-defined ASCII ([a-z0-9_]).
+     */
+    private function isColourAxis(string $code): bool
+    {
+        $code = strtolower($code);
+        foreach (['color', 'colour', 'finish', 'shade', 'hue', 'paint'] as $needle) {
+            if (str_contains($code, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function renderValue(ProductAttributeValue $av, string $locale): string

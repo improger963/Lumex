@@ -3121,6 +3121,79 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## UI-026 — Product cards and the admin products directory were visually overloaded
+
+- **Severity:** P3 (presentation only; no pricing, inventory, database, API or business
+  logic was touched, and no behaviour was removed).
+- **Observed:** storefront cards painted the artwork inside a grey padded frame, so the
+  image never reached the card edge. In the admin directory the manufacturer article only
+  appeared as a second line under the product name (no column of its own, no way to sort or
+  copy it independently of the internal code), the thumbnail sat in a grey frame, rows were
+  ~116px tall, cost/price/margin/stock shared one line with the crossed-out base price and
+  the discount chip chained after the selling price, stock repeated the availability state
+  as a second badge, and the toolbar stacked every filter above the table.
+- **Fixes (client presentation only):**
+  1. `LumexImage` gained an opt-in `surface` prop; the storefront frame and the admin
+     thumbnail set `--lumex-frame-bg` to `var(--surface)` (#FFFFFF) instead of the muted
+     grey, and the card frame is edge-to-edge `aspect-square` with `overflow-hidden` so
+     the image keeps the card's top radius. Padding was dropped and the image is
+     `w-full h-full object-contain` (no crop, no distortion). Badges, wishlist,
+     comparison and hover affordances are untouched.
+  2. `ProductsListPage` columns are now, in order: select, internal code, SKU, product,
+     category, brand, cost, selling price, margin, stock, availability, status, actions.
+     The SKU is its own sortable column right beside the internal code; both identifiers
+     are individually copyable buttons (`CopyIdButton`, localized `title`); the duplicate
+     SKU under the name is gone; the thumbnail is 60x60 on white.
+  3. Selling price reads as three distinct tiers: live price (semibold, with the dram
+     sign), the base price underneath struck through and number-only (`formatNumber`,
+     full value in `title`), and the discount percentage in its own chip. Cost, price,
+     margin and stock are right-aligned; stock is a bare quantity coloured by the same
+     threshold `StockBadge` resolves, so availability is stated once.
+  4. Availability (`catalog.filters.availability`) and publication status are separate
+     columns with distinct treatments; the row height dropped from ~116px to 85px.
+  5. Toolbar: search, status, density and the everyday actions stay inline; brand, stock
+     level, data health and archive fold into an expandable filters panel. Column
+     visibility, saved views, bulk actions, CSV import/export, pagination, permissions and
+     the mobile card layout are unchanged.
+- **Evidence (real Chromium against the running stack, Vite :3000 -> Laravel :8000):**
+  - Storefront desktop 1440 and mobile 390: frame background `rgb(255,255,255)`, image
+    rect equals frame rect (243x243 / 173x173), `padding: 0px`, `object-fit: contain`,
+    1:1, article `overflow: hidden` with a 16px radius, 3 card buttons + discount badge
+    preserved.
+  - Admin directory rendered in a browser with genuine payloads captured read-only from
+    the live Laravel HTTP kernel against live MySQL: 13 columns in the requested order in
+    **both** hy and ru, 60x60 white thumbnail, row height 85, both identifiers copyable
+    (`LX-10003`, `V393562`), no SKU repeated under the name, bare stock number, filters
+    panel collapsed -> expanded (4 -> 8 visible selects), SKU header issues
+    `sort=name`, exactly one `aria-sort`, actions reachable, mobile renders the card list.
+  - Table intrinsic width fell from 1902px to 1534px, which now fits a 1920 viewport with
+    no horizontal scrolling; identifiers stay pinned left and row actions pinned right.
+  - `tsc --noEmit` clean; `AdminAndRealtimeUX` **26 passed**; full Vitest **477 passed /
+    2 failed** — the two failures (`recently viewed` product-page case) reproduce
+    unchanged on a clean worktree at HEAD and are unrelated to this diff.
+- **Findings deliberately NOT changed (frozen API / business logic):**
+  1. `client/src/services/http/catalog.ts` `mapAdminSort()` whitelists
+     `newest, oldest, price_asc, price_desc, updated, name` and drops everything else, so
+     the internal-code and stock header sorts are silent no-ops against
+     `AdminProductQueryRequest` (which does accept `internalCode_*`, but not `stock_*`).
+     No request ever 422s, because the invalid keys are filtered client-side.
+  2. There is no descending article ordering server-side: `name_desc` collapses to
+     `sort=name`, so the SKU arrow toggles visually while the server keeps article-ascending
+     order. The `sortCol` URL parameter only records which header was clicked.
+  3. Console noise on every unauthenticated page load: `GET /auth/me` 401 (session
+     bootstrap in `providers.tsx`) and `POST /broadcasting/auth` 403 for guests. Pre-
+     existing, unrelated to this diff.
+  4. Below a ~1900px content width the thirteen columns still scroll horizontally; the
+     pinned leading identifier and trailing actions columns keep every row operable.
+- **Not changed:** prices, discounts, inventory, stock thresholds, API contracts,
+  database schema, queries, permissions, operator credentials, existing business records.
+  No commit, push or deploy.
+- **Status:** IMPLEMENTED, machine-verified (real browser, live API payloads, both
+  locales). Final visual acceptance stays with the operator, who alone can mark an issue
+  VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

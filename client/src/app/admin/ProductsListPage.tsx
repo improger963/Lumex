@@ -11,6 +11,7 @@ import type {
 import { useTranslation } from 'react-i18next';
 import {
   Check,
+  ChevronDown,
   Columns3,
   Copy,
   Download,
@@ -22,6 +23,7 @@ import {
   Power,
   Rows3,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   Trash2,
@@ -44,6 +46,7 @@ import {
 import { describeBulkDiscountOutcome } from '../../lib/promotions';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
+import { CollapseRegion } from '../../components/common/MotionPrimitives';
 import { ProductImageViewer } from '../../components/common/ProductImageViewer';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import type { DataTableSortState } from '../../components/admin/DataTable';
@@ -94,7 +97,7 @@ import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
 import { canViewCostPrice } from '../../lib/permissions';
 import { computeSellingPrice, roundTo10 } from '../../lib/pricing';
-import { cn, formatAmd, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, formatNumber, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type {
   AdminProduct,
@@ -109,7 +112,22 @@ import type {
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
-function parseSortState(sortParam: string | null): DataTableSortState | null {
+/**
+ * The API has one ordering over the manufacturer article (`sort=name` sorts by
+ * `sku`), and the directory surfaces it under two headers - SKU and Product.
+ * `sortCol` remembers which header the operator clicked so only that one renders
+ * the direction arrow, while the request itself stays exactly as before.
+ */
+function parseSortState(
+  sortParam: string | null,
+  sortCol?: string | null,
+): DataTableSortState | null {
+  if (
+    (sortCol === 'sku' || sortCol === 'name') &&
+    (sortParam === 'name' || sortParam === 'name_desc')
+  ) {
+    return { key: sortCol, dir: sortParam === 'name' ? 'asc' : 'desc' };
+  }
   switch (sortParam) {
     case 'name':
       return { key: 'name', dir: 'asc' };
@@ -137,7 +155,7 @@ function parseSortState(sortParam: string | null): DataTableSortState | null {
 }
 
 function toApiSort(next: DataTableSortState): AdminProductSort {
-  if (next.key === 'name') return next.dir === 'asc' ? 'name' : 'name_desc';
+  if (next.key === 'name' || next.key === 'sku') return next.dir === 'asc' ? 'name' : 'name_desc';
   if (next.key === 'price') return next.dir === 'asc' ? 'price_asc' : 'price_desc';
   if (next.key === 'stock') return next.dir === 'asc' ? 'stock_asc' : 'stock_desc';
   if (next.key === 'internalCode') {
@@ -147,11 +165,31 @@ function toApiSort(next: DataTableSortState): AdminProductSort {
 }
 
 /**
- * Admin product thumbnail: a 90x90 frame where the subject fills ~90-95% of the
- * box (minimal inset, `contain` so nothing is cropped or distorted) and a larger
- * preview appears on hover. The preview is portalled to <body> with fixed
- * coordinates because the table body virtualizes inside an overflow + transform
- * scroll container, which would clip an absolutely-positioned child.
+ * The toolbar only folds its secondary filters away on the desktop inline bar.
+ * Inside the mobile filter sheet every control already sits behind the Filters
+ * button, so there the panel stays open.
+ */
+function useDesktopToolbar() {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(min-width: 640px)').matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(min-width: 640px)');
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return isDesktop;
+}
+
+/**
+ * Admin product thumbnail: a 60x60 white frame where the subject fills the box
+ * (`contain`, so nothing is cropped or distorted) and a larger preview appears on
+ * hover. The preview is portalled to <body> with fixed coordinates because the
+ * table body virtualizes inside an overflow + transform scroll container, which
+ * would clip an absolutely-positioned child.
  */
 function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick?: () => void }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -203,7 +241,7 @@ function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick
           : undefined
       }
       className={cn(
-        'size-[90px] shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface',
+        'size-[60px] shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface',
         onClick && 'cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
       )}
     >
@@ -211,8 +249,9 @@ function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick
         src={src}
         alt={alt}
         fit="contain"
-        containPad="p-1"
-        sizes="90px"
+        containPad="p-0.5"
+        surface="white"
+        sizes="60px"
         className="size-full"
       />
       {preview &&
@@ -227,6 +266,7 @@ function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick
               alt=""
               fit="contain"
               containPad="p-3"
+              surface="white"
               sizes="260px"
               className="size-full"
             />
@@ -234,6 +274,45 @@ function ProductThumb({ src, alt, onClick }: { src: string; alt: string; onClick
           document.body,
         )}
     </div>
+  );
+}
+
+/**
+ * Directory identifier: monospace, one click copies it. Both the internal code
+ * and the manufacturer article get handed to suppliers and spreadsheets, so each
+ * is its own copy target instead of plain text.
+ */
+function CopyIdButton({
+  value,
+  label,
+  onCopied,
+  onFailed,
+}: {
+  value: string;
+  label: string;
+  onCopied: () => void;
+  onFailed: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        void (async () => {
+          try {
+            await navigator.clipboard?.writeText(String(value));
+            onCopied();
+          } catch {
+            onFailed();
+          }
+        })();
+      }}
+      title={label}
+      className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
+    >
+      <span className="whitespace-nowrap">{value}</span>
+      <Copy className="size-3 shrink-0 text-ink-muted opacity-70 transition-opacity duration-(--motion-button) group-hover:opacity-100 motion-reduce:transition-none" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -245,6 +324,7 @@ export function ProductsListPage() {
   const role = useAuthStore((s) => s.role);
   const canSeeCost = canViewCostPrice(role);
   const canPrintLabels = useCanViewPriceLabels();
+  const isDesktopToolbar = useDesktopToolbar();
 
   const qParam = searchParams.get('q') ?? '';
   const archived = searchParams.get('archived') === 'true';
@@ -261,6 +341,8 @@ export function ProductsListPage() {
     | 'low'
     | 'out';
   const sortParam = (searchParams.get('sort') ?? 'createdAt_desc') as AdminProductSort;
+  // Which header the article ordering was clicked from (see parseSortState).
+  const sortColParam = searchParams.get('sortCol');
   const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1);
   const pageSize = Math.min(
     1000,
@@ -274,6 +356,9 @@ export function ProductsListPage() {
     cost: canSeeCost,
     margin: canSeeCost,
   });
+  // Secondary filters (brand, stock level, data health, archive) fold into a
+  // panel on the desktop toolbar so search and the everyday controls stay put.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
     try {
       return localStorage.getItem('lumex_admin_table_density') === 'compact'
@@ -377,6 +462,21 @@ export function ProductsListPage() {
   const resetFilters = () => {
     setSearchInput('');
     setSearchParams(new URLSearchParams());
+    setRowSelection({});
+  };
+
+  const handleSortChange = (next: DataTableSortState) => {
+    const apiSort = toApiSort(next);
+    setSearchParams((prev) => {
+      const nextParams = new URLSearchParams(prev);
+      nextParams.set('sort', apiSort);
+      if (next.key === 'sku' || next.key === 'name') {
+        nextParams.set('sortCol', next.key);
+      } else {
+        nextParams.delete('sortCol');
+      }
+      return nextParams;
+    });
     setRowSelection({});
   };
 
@@ -851,6 +951,12 @@ export function ProductsListPage() {
     }
   };
 
+  const notifyCodeCopied = useCallback(() => toast.success(t('admin.products.codeCopied')), [t]);
+  const notifyCodeCopyFailed = useCallback(() => toast.error(t('common.error')), [t]);
+  // Same store-wide fallback StockBadge uses, so the directory never invents a
+  // second definition of "low".
+  const lowStockFallback = settingsQuery.data?.defaultLowStockThreshold ?? 3;
+
   const columns = useMemo<ColumnDef<AdminProduct, unknown>[]>(
     () => [
       {
@@ -874,30 +980,27 @@ export function ProductsListPage() {
         id: 'internalCode',
         header: t('admin.products.columns.code'),
         meta: { sortKey: 'internalCode', align: 'left', sticky: true },
-        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
-          const code = row.original.internalCode;
-          return (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void (async () => {
-                  try {
-                    await navigator.clipboard?.writeText(String(code));
-                    toast.success(t('admin.products.codeCopied'));
-                  } catch {
-                    toast.error(t('common.error'));
-                  }
-                })();
-              }}
-              title={t('admin.products.fields.internalCode')}
-              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-lime-700"
-            >
-              <span className="whitespace-nowrap">{code}</span>
-              <Copy className="size-3 text-ink-muted opacity-70 transition-opacity duration-(--motion-button) group-hover:opacity-100 motion-reduce:transition-none" aria-hidden="true" />
-            </button>
-          );
-        },
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
+          <CopyIdButton
+            value={row.original.internalCode}
+            label={t('admin.products.fields.internalCode')}
+            onCopied={notifyCodeCopied}
+            onFailed={notifyCodeCopyFailed}
+          />
+        ),
+      },
+      {
+        id: 'sku',
+        header: t('admin.products.columns.sku'),
+        meta: { sortKey: 'sku', align: 'left' },
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
+          <CopyIdButton
+            value={row.original.sku}
+            label={t('admin.products.columns.sku')}
+            onCopied={notifyCodeCopied}
+            onFailed={notifyCodeCopyFailed}
+          />
+        ),
       },
       {
         id: 'name',
@@ -906,23 +1009,19 @@ export function ProductsListPage() {
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           return (
-            <div className="flex min-w-[220px] items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <ProductThumb
                 src={p.images[0] ?? ''}
                 alt={getLocalized(p.name, lang)}
                 onClick={() => setViewerProduct({ images: p.images, title: getLocalized(p.name, lang) })}
               />
-              <div className="min-w-0">
-                <Link
-                  to={`/admin/products/${p.id}/edit`}
-                  className="line-clamp-2 max-w-[240px] font-medium text-ink transition-colors hover:text-lime-700"
-                >
-                  {getLocalized(p.name, lang)}
-                </Link>
-                <span className="font-mono text-caption text-ink-muted">
-                  {p.sku}
-                </span>
-              </div>
+              {/* The article has its own column now, so the name gets the room. */}
+              <Link
+                to={`/admin/products/${p.id}/edit`}
+                className="line-clamp-2 min-w-[140px] max-w-[288px] font-medium text-ink transition-colors hover:text-lime-700"
+              >
+                {getLocalized(p.name, lang)}
+              </Link>
             </div>
           );
         },
@@ -931,7 +1030,10 @@ export function ProductsListPage() {
         id: 'category',
         header: t('admin.products.columns.category'),
         cell: ({ row }: CellContext<AdminProduct, unknown>) => (
-          <span className="whitespace-nowrap text-ink-muted">
+          <span
+            title={categoryMap.get(row.original.categoryId)}
+            className="block max-w-[96px] truncate text-ink-muted"
+          >
             {categoryMap.get(row.original.categoryId) ?? '—'}
           </span>
         ),
@@ -940,7 +1042,10 @@ export function ProductsListPage() {
         id: 'brand',
         header: t('admin.products.columns.brand'),
         cell: ({ row }: CellContext<AdminProduct, unknown>) => (
-          <span className="whitespace-nowrap text-ink">
+          <span
+            title={brandMap.get(row.original.brandId)}
+            className="block max-w-[88px] truncate text-ink"
+          >
             {brandMap.get(row.original.brandId) ?? '—'}
           </span>
         ),
@@ -1023,26 +1128,26 @@ export function ProductsListPage() {
                 ? Math.round((1 - p.price / p.originalPrice) * 100)
                 : 0;
           return (
-            <div className="flex items-center justify-end gap-1 text-right font-sans tabular-nums whitespace-nowrap">
-              <div>
-                <span className="font-semibold text-ink">
-                  {formatAmd(p.price)}
-                </span>
+            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-right font-sans tabular-nums">
+              {/* Three signals, three tiers: the live price owns the line, the base
+                  price sits under it crossed out and bare of the currency sign, the
+                  discount keeps its own chip. Stacking instead of chaining also
+                  frees the widest column in the directory. */}
+              <div className="flex flex-col items-end gap-0.5 leading-tight">
+                <span className="text-small font-semibold text-ink">{formatAmd(p.price)}</span>
                 {hasDiscount && (
-                  <span className="block text-caption text-ink-muted line-through">
-                    {formatAmd(p.originalPrice!)}
+                  <span className="flex items-center gap-1 text-micro font-medium text-ink-muted">
+                    <span title={formatAmd(p.originalPrice!)} className="line-through">
+                      {formatNumber(p.originalPrice!)}
+                    </span>
+                    {discountPercent > 0 && (
+                      <Badge variant="default" className="shrink-0 px-1.5 py-0 text-micro font-sans font-bold tabular-nums">
+                        <span>-{discountPercent}%</span>
+                      </Badge>
+                    )}
                   </span>
                 )}
               </div>
-              {hasDiscount && discountPercent > 0 && (
-                <Badge
-                  variant="default"
-                  className="gap-1 px-1.5 py-0 text-caption font-sans tabular-nums"
-                >
-                  <Sparkles className="size-3" aria-hidden="true" />
-                  <span>-{discountPercent}%</span>
-                </Badge>
-              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -1089,24 +1194,34 @@ export function ProductsListPage() {
       {
         id: 'stock',
         header: t('admin.products.columns.stock'),
-        meta: { sortKey: 'stock', align: 'center' },
+        meta: { sortKey: 'stock', align: 'right' },
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           // Physical stock is owned by the inventory engine (BUG-015); the
-          // directory only reports the authoritative available quantity.
+          // directory only reports the authoritative available quantity. The
+          // availability column carries the qualitative state, so the number
+          // needs no second badge - colour alone flags low and out rows, over the
+          // same threshold StockBadge resolves.
+          const threshold = p.lowStockThreshold ?? lowStockFallback;
           return (
-            <div className="flex flex-col items-center gap-1">
-              <span className="font-sans text-caption font-semibold tabular-nums">
-                {p.stock}
-              </span>
-              <StockBadge stock={p.stock} threshold={p.lowStockThreshold} />
-            </div>
+            <span
+              className={cn(
+                'block text-right font-sans font-semibold tabular-nums',
+                p.stock <= 0
+                  ? 'text-lumex-error-text'
+                  : p.stock <= threshold
+                    ? 'text-lumex-warning-text'
+                    : 'text-ink',
+              )}
+            >
+              {p.stock}
+            </span>
           );
         },
       },
       {
         id: 'delivery',
-        header: t('delivery.filters.group'),
+        header: t('catalog.filters.availability'),
         meta: { align: 'center' },
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
@@ -1124,7 +1239,7 @@ export function ProductsListPage() {
             ? getDeliveryModeTone(availability, p.leadTimeDays?.max ?? 0)
             : 'neutral';
           return (
-            <div className="flex flex-col items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1 whitespace-nowrap">
               <StatusPill tone={tone}>{availabilityLabel}</StatusPill>
               {p.leadTimeDays && availability !== 'in_stock' && (
                 <span className="font-sans text-caption text-ink-muted tabular-nums">
@@ -1133,8 +1248,14 @@ export function ProductsListPage() {
                 </span>
               )}
               {p.pickupReady === false && (
-                <span className="text-caption text-lumex-warning-text">
-                  {t('delivery.product.pickupUnavailable')}
+                // Icon + accessible name instead of a second text line: the row
+                // stays one line tall while the warning keeps its meaning.
+                <span
+                  title={t('delivery.product.pickupUnavailable')}
+                  className="inline-flex items-center text-lumex-warning-text"
+                >
+                  <Truck className="size-3.5" aria-hidden="true" />
+                  <span className="sr-only">{t('delivery.product.pickupUnavailable')}</span>
                 </span>
               )}
             </div>
@@ -1148,7 +1269,7 @@ export function ProductsListPage() {
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           return (
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
               <Switch
                 checked={p.active}
                 disabled={Boolean(p.archivedAt) || operationMutation.isPending}
@@ -1228,8 +1349,18 @@ export function ProductsListPage() {
         },
       },
     ].filter((col) => canSeeCost || (col.id !== 'cost' && col.id !== 'margin')),
-    [lang, t, categoryMap, brandMap, navigate, operationMutation.isPending, editingCell, canSeeCost, handleToggle, handleSaveInlineEdit, handleDuplicate, stageOperation],
+    [lang, t, categoryMap, brandMap, navigate, operationMutation.isPending, editingCell, canSeeCost, handleToggle, handleSaveInlineEdit, handleDuplicate, stageOperation, notifyCodeCopied, notifyCodeCopyFailed, lowStockFallback],
   );
+
+  const secondaryFiltersCount = [
+    brandId,
+    stockParam !== 'all' ? stockParam : '',
+    health,
+    archived ? 'archived' : '',
+  ].filter(Boolean).length;
+  // An active secondary filter always reveals the panel, so its control - and the
+  // chip it can be cleared from - are never hidden behind a closed toggle.
+  const showSecondaryFilters = filtersOpen || secondaryFiltersCount > 0;
 
   const activeFiltersCount = [
     qParam,
@@ -1406,7 +1537,7 @@ export function ProductsListPage() {
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         <SavedViews
           scope="products"
           currentQuery={searchParams.toString()}
@@ -1447,20 +1578,6 @@ export function ProductsListPage() {
               </select>
 
               <select
-                value={brandId}
-                onChange={(e) => updateParam('brandId', e.target.value)}
-                aria-label={t('admin.products.filters.brand')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
-              >
-                <option value="">{t('admin.products.filters.brand')}</option>
-                {(brandsQuery.data ?? []).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
                 value={statusParam}
                 onChange={(e) => updateParam('status', e.target.value)}
                 aria-label={t('admin.products.filters.status')}
@@ -1473,38 +1590,93 @@ export function ProductsListPage() {
                 <option value="inactive">{t('admin.common.inactive')}</option>
               </select>
 
-              <select
-                value={stockParam}
-                onChange={(e) => updateParam('stock', e.target.value)}
-                aria-label={t('admin.products.filters.stock')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
-              >
-                <option value="all">{t('admin.products.filters.stockAll')}</option>
-                <option value="low">{t('admin.products.filters.stockLow')}</option>
-                <option value="out">{t('admin.products.filters.stockOut')}</option>
-              </select>
+              {/* The less frequent filters (brand, stock level, data health, archive)
+                  fold into a panel so search plus category/status stay reachable in a
+                  single row. The mobile sheet already hides every filter behind the
+                  Filters button, so it keeps the flat list. */}
+              {isDesktopToolbar && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setFiltersOpen((prev) => !prev)}
+                  aria-expanded={showSecondaryFilters}
+                  className="h-11 gap-1.5 sm:h-10"
+                >
+                  <SlidersHorizontal className="size-4" aria-hidden="true" />
+                  <span>{t('admin.perfection.filtersButton')}</span>
+                  {secondaryFiltersCount > 0 && (
+                    <Badge variant="default" className="h-5 min-w-5 justify-center px-1 text-micro">
+                      {secondaryFiltersCount}
+                    </Badge>
+                  )}
+                  <ChevronDown
+                    className={cn(
+                      'size-3.5 transition-transform duration-(--motion-button) motion-reduce:transition-none',
+                      showSecondaryFilters && 'rotate-180',
+                    )}
+                    aria-hidden="true"
+                  />
+                </Button>
+              )}
 
-              <select
-                value={health ?? ''}
-                onChange={(e) => updateParam('health', e.target.value)}
-                aria-label={t('adminV7.health')}
-                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
-              >
-                <option value="">{t('adminV7.health')}</option>
-                <option value="missingPhotos">{t('adminV7.missingPhotos')}</option>
-                <option value="missingPrices">{t('adminV7.missingPrices')}</option>
-                {canSeeCost && <option value="profitWarnings">{t('adminV7.profitWarnings')}</option>}
-              </select>
+              <CollapseRegion open={!isDesktopToolbar || showSecondaryFilters} className="w-full">
+                <div
+                  className={cn(
+                    'flex items-center gap-2',
+                    isDesktopToolbar
+                      ? 'flex-wrap border-t border-border-subtle pt-3'
+                      : 'w-full flex-col gap-3',
+                  )}
+                >
+                  <select
+                    value={brandId}
+                    onChange={(e) => updateParam('brandId', e.target.value)}
+                    aria-label={t('admin.products.filters.brand')}
+                    className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+                  >
+                    <option value="">{t('admin.products.filters.brand')}</option>
+                    {(brandsQuery.data ?? []).map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
 
-              <select
-                value={String(archived)}
-                onChange={(e) => updateParam('archived', e.target.value)}
-                aria-label={t('adminV7.archived')}
-                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
-              >
-                <option value="false">{t('adminV7.currentProducts')}</option>
-                <option value="true">{t('adminV7.archived')}</option>
-              </select>
+                  <select
+                    value={stockParam}
+                    onChange={(e) => updateParam('stock', e.target.value)}
+                    aria-label={t('admin.products.filters.stock')}
+                    className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
+                  >
+                    <option value="all">{t('admin.products.filters.stockAll')}</option>
+                    <option value="low">{t('admin.products.filters.stockLow')}</option>
+                    <option value="out">{t('admin.products.filters.stockOut')}</option>
+                  </select>
+
+                  <select
+                    value={health ?? ''}
+                    onChange={(e) => updateParam('health', e.target.value)}
+                    aria-label={t('adminV7.health')}
+                    className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
+                  >
+                    <option value="">{t('adminV7.health')}</option>
+                    <option value="missingPhotos">{t('adminV7.missingPhotos')}</option>
+                    <option value="missingPrices">{t('adminV7.missingPrices')}</option>
+                    {canSeeCost && <option value="profitWarnings">{t('adminV7.profitWarnings')}</option>}
+                  </select>
+
+                  <select
+                    value={String(archived)}
+                    onChange={(e) => updateParam('archived', e.target.value)}
+                    aria-label={t('adminV7.archived')}
+                    className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
+                  >
+                    <option value="false">{t('adminV7.currentProducts')}</option>
+                    <option value="true">{t('adminV7.archived')}</option>
+                  </select>
+                </div>
+              </CollapseRegion>
             </>
           }
         />
@@ -1519,12 +1691,17 @@ export function ProductsListPage() {
           onRowSelectionChange={setRowSelection}
           columnVisibility={columnVisibility}
           onColumnVisibilityChange={setColumnVisibility}
-          sort={parseSortState(sortParam)}
-          onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
+          sort={parseSortState(sortParam, sortColParam)}
+          onSortChange={handleSortChange}
           density={density}
-          estimateRowHeight={116}
+          estimateRowHeight={84}
           virtualize={products.length > 25}
-          maxHeightClassName="max-h-[680px]"
+          // The directory carries thirteen columns, so its cells borrow the
+          // shared scroll-region className slot to tighten the inline rhythm a
+          // notch below the standard table padding (see index.css
+          // `.lumex-products-grid`); the columns stay scannable instead of
+          // pushing the money columns off-screen.
+          maxHeightClassName="max-h-[680px] lumex-products-grid"
           renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
             const hasDiscount =
               typeof prod.originalPrice === 'number' && prod.originalPrice > prod.price;

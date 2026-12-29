@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ImageIcon, ImageOff, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
@@ -20,6 +20,13 @@ type LumexImageProps = {
    * keeps the established gallery spacing.
    */
   containPad?: string;
+  /**
+   * Frame background. `muted` keeps the established grey surface; `white` paints
+   * a pure-white frame and carries through to the shimmer and the fallback
+   * surface, which both read `--lumex-frame-bg`. Used by the product cards and
+   * the admin directory, where the artwork has to sit edge-to-edge on white.
+   */
+  surface?: 'muted' | 'white';
   sizes?: string;
   width?: number;
   height?: number;
@@ -48,6 +55,7 @@ export function LumexImage({
   priority = false,
   fit = 'cover',
   containPad = 'p-3 sm:p-4',
+  surface = 'muted',
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px',
   width = 800,
   height = 800,
@@ -74,6 +82,12 @@ export function LumexImage({
   }, [resolvedSrc]);
 
   const showFallback = errored || !resolvedSrc;
+  // One variable drives every surface behind the artwork, so a white frame stays
+  // white while the image loads and when it is missing.
+  const frameStyle =
+    surface === 'white'
+      ? ({ '--lumex-frame-bg': 'var(--surface)' } as CSSProperties)
+      : undefined;
   // A URL that arrived and then failed is a delivery problem, not an editorial
   // gap, so it gets its own message instead of "photography is coming".
   const loadFailed = errored && Boolean(resolvedSrc);
@@ -87,7 +101,14 @@ export function LumexImage({
   const showFallbackLabel = loadFailed || Boolean(missingKind);
 
   return (
-    <div className={cn('@container relative overflow-hidden bg-surface-muted', className)}>
+    <div
+      style={frameStyle}
+      className={cn(
+        '@container relative overflow-hidden',
+        surface === 'white' ? 'bg-surface' : 'bg-surface-muted',
+        className,
+      )}
+    >
       {!loaded && !showFallback && (
         <div
           aria-hidden="true"

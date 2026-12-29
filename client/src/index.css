@@ -481,17 +481,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* LumexImage frames repaint their own surface: `--lumex-frame-bg` lets a white
+   card (product grid, admin directory) keep the shimmer and the empty-artwork
+   fallback white instead of reverting to the muted grey. */
 .lumex-fallback-surface {
-  background: var(--surface-muted);
+  background: var(--lumex-frame-bg, var(--surface-muted));
 }
 
 .lumex-shimmer {
-  background-color: var(--surface-muted);
+  background-color: var(--lumex-frame-bg, var(--surface-muted));
   background-image: linear-gradient(
     90deg,
-    var(--surface-muted) 25%,
+    var(--lumex-frame-bg, var(--surface-muted)) 25%,
     var(--border-subtle) 50%,
-    var(--surface-muted) 75%
+    var(--lumex-frame-bg, var(--surface-muted)) 75%
   );
   background-size: 200% 100%;
   animation: lumex-shimmer 1.6s ease-in-out infinite;
@@ -504,6 +507,44 @@
 
 .lumex-no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* The product directory is thirteen columns wide, so its cells trade some of the
+   standard inline gutter for column room and keep the money, availability and
+   status columns on screen. Unlayered on purpose: it has to win over the table
+   component's own padding utilities. */
+.lumex-products-grid :is(th, td) {
+  padding-inline: 0.5rem;
+}
+
+/* Even trimmed down, the directory is wider than a 1920 viewport, so the row
+   actions stay pinned to the trailing edge the way the identifiers are pinned to
+   the leading one - a row can always be edited without hunting for the buttons
+   off-screen. The backgrounds mirror the table component's own row states, since a
+   sticky cell has to paint over whatever scrolls beneath it. Virtualisation spacer
+   cells span the whole row, so they are left out. */
+.lumex-products-grid :is(th, td):last-child {
+  position: sticky;
+  right: 0;
+  box-shadow: inset 1px 0 0 var(--border-subtle);
+}
+
+.lumex-products-grid th:last-child {
+  z-index: 20;
+  background: var(--surface-soft);
+}
+
+.lumex-products-grid td:not([colspan]):last-child {
+  z-index: 10;
+  background: var(--surface);
+}
+
+.lumex-products-grid tr:hover td:not([colspan]):last-child {
+  background: var(--surface-soft);
+}
+
+.lumex-products-grid tr[data-selected] td:not([colspan]):last-child {
+  background: var(--surface-select);
 }
 
 .safe-top {

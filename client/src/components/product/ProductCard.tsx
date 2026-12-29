@@ -252,16 +252,18 @@ function ProductCardInner({
         onMouseLeave={handleMouseLeave}
         className="group/card grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-card bg-surface p-3 shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-(--motion-image) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4 sm:p-4 xl:grid-cols-[9rem_minmax(0,1fr)_11rem] xl:items-center"
       >
-        <div className="relative aspect-square w-full overflow-hidden rounded-control bg-surface-muted">
+        <div className="relative aspect-square w-full overflow-hidden rounded-control bg-surface">
           <Link to={productUrl} className="block h-full w-full rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700">
             <LumexImage
               src={primaryImage}
               alt={name}
               fit="contain"
+              containPad=""
+              surface="white"
               missingKind="product"
               sizes="(max-width: 479px) 96px, 144px"
               className="h-full w-full"
-              imgClassName="p-2 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+              imgClassName="transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
             />
           </Link>
           {discountPercent > 0 && (
@@ -359,7 +361,7 @@ function ProductCardInner({
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-1 ring-1 ring-border-subtle/70 transition-[transform,box-shadow] duration-(--motion-hover) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-square w-full overflow-hidden bg-surface-muted">
+      <div className="relative aspect-square w-full overflow-hidden bg-surface">
         <Link
           to={productUrl}
           className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700"
@@ -368,12 +370,14 @@ function ProductCardInner({
             src={primaryImage}
             alt={name}
             fit="contain"
+            containPad=""
+            surface="white"
             priority={priority}
             missingKind="product"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
             className="h-full w-full"
             imgClassName={cn(
-              'p-2.5 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
+              'transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
               alternateImage &&
                 'transition-[transform,opacity] group-hover/card:opacity-0 motion-reduce:group-hover/card:opacity-100',
             )}
@@ -384,9 +388,11 @@ function ProductCardInner({
                 src={alternateImage}
                 alt=""
                 fit="contain"
+                containPad=""
+                surface="white"
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
                 className="h-full w-full"
-                imgClassName="p-2.5 sm:p-3 scale-[1.03]"
+                imgClassName="scale-[1.03]"
               />
             </div>
           )}

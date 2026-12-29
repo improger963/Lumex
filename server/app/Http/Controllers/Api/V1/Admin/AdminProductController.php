@@ -96,13 +96,19 @@ final class AdminProductController extends Controller
         }
         if (($q = trim((string) $request->input('q', ''))) !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
-            $query->where(function (mixed $w) use ($q, $like): void {
+            // The internal code is a deterministic projection of the primary key
+            // (Product::internalCode()), so searching "LX-10005" has to find the
+            // row whose id is 6 — resolving the code back to its id here keeps
+            // the directory and the editor on the same single source of truth.
+            $internalId = Product::idFromInternalCode($q);
+            $query->where(function (mixed $w) use ($q, $like, $internalId): void {
                 $w->where('sku', $q)->orWhere('sku', 'like', $like)
                     ->orWhere('manufacturer_model', 'like', $like)
                     // The record code the directory displays and copies to the clipboard:
                     // typing it must find the product, which is why a bare number is
                     // matched as an id as well as against the text fields.
                     ->orWhere('id', is_numeric($q) ? (int) $q : -1)
+                    ->orWhere('id', $internalId ?? -1)
                     ->orWhereHas('translations', fn (mixed $t) => $t->where('name', 'like', $like));
             });
         }
@@ -322,39 +328,5 @@ final class AdminProductController extends Controller
             ->all();
 
         return response()->json($ids);
-    }
-
-    /**
-     * The next free `LX-<code>` SKU for the create form.
-     *
-     * A SKU is a business identifier with a unique index, so the candidate is derived
-     * from the rows the database already holds rather than from a browser counter (§4).
-     * The high-water mark comes from the codes in circulation plus the highest product
-     * id — the number the API reports as `internalCode` — so the form is never handed
-     * a code that the store would reject.
-     */
-    public function skuSuggestion(): JsonResponse
-    {
-        $this->authorize('create', Product::class);
-
-        $highest = 0;
-        foreach (Product::query()->where('sku', 'like', 'LX-%')->pluck('sku') as $sku) {
-            $highest = max($highest, (int) substr($sku, 3));
-        }
-
-        $code = max(1000, $highest + 1, (int) Product::query()->max('id') + 1);
-
-        // A legacy row can still squat on the derived slot, so take the first free
-        // code after it. `sku` is compared case-folded because MySQL's default
-        // collation makes the unique index case-insensitive.
-        for ($attempt = 0; $attempt < 1000; $attempt++) {
-            $candidate = sprintf('LX-%d', $code);
-            if (! Product::query()->whereRaw('UPPER(sku) = ?', [strtoupper($candidate)])->exists()) {
-                return response()->json(['sku' => $candidate]);
-            }
-            $code++;
-        }
-
-        throw new ApiException(409, 'SKU_POOL_EXHAUSTED', 'No free product code is available.');
     }
 }

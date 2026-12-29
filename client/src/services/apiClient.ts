@@ -453,9 +453,6 @@ export const api = {
     await catalogTransport.adminBulkDeleteProducts(...args);
   },
 
-  // The next product code is allocated by Laravel from the rows it already holds (§4).
-  adminSuggestProductSku: catalogHttp.adminSuggestProductSku,
-
   async adminRunProductOperation(...args: AdminRunProductOperationArgs) {
     // The server announces catalog changes over Reverb after commit, so the
     // facade never echoes a local event for a committed write (§6).

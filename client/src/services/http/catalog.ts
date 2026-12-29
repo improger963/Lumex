@@ -156,6 +156,8 @@ export interface BackendProduct {
   availability?: BackendAvailability;
   /** Admin projection only — present solely when the actor holds products.costPrice. */
   status?: 'draft' | 'published' | 'archived';
+  /** Permanent, admin-only internal code (`LX-…`), derived server-side from the id. */
+  internalCode?: string;
   costPrice?: number;
   costPriceMinor?: number;
   publishedAt?: string | null;
@@ -407,7 +409,7 @@ export function toAdminProduct(row: BackendProduct): AdminProduct {
       costMinor !== null && costMinor > 0
         ? Math.round(((row.priceMinor - costMinor) / costMinor) * 100 * 10) / 10
         : 0,
-    internalCode: Number(row.id) || 0,
+    internalCode: typeof row.internalCode === 'string' ? row.internalCode : '',
     margin:
       typeof row.marginMinor === 'number'
         ? row.marginMinor / 100
@@ -1044,14 +1046,6 @@ export function toProductPatchBody(payload: Partial<ProductPayload>): ProductPat
   Object.assign(body, availabilityFields(payload));
 
   return body;
-}
-
-/** GET /admin/catalog/products/sku-suggestion
- * The server allocates the next free code from the rows it already holds, so the
- * create form can never propose a SKU that the unique index would reject (§4). */
-export async function adminSuggestProductSku(): Promise<string> {
-  const { sku } = await request<{ sku: string }>('/admin/catalog/products/sku-suggestion');
-  return sku;
 }
 
 /** POST /admin/catalog/products */

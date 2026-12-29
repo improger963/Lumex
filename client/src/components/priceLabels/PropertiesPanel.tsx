@@ -34,7 +34,7 @@ interface PropertiesPanelProps {
 
 const ALL_FIELDS: DynamicFieldKey[] = [
   'product.name', 'product.nameHy', 'product.nameRu', 'product.brand', 'product.category',
-  'product.sku', 'product.barcode', 'product.model', 'product.unit', 'product.image',
+  'product.internalCode', 'product.sku', 'product.barcode', 'product.model', 'product.unit', 'product.image',
   'product.url', 'product.variant', 'product.variantSku', 'product.color', 'product.size',
   'product.finish', 'product.specs',
   'pricing.current', 'pricing.original', 'pricing.discountPercent', 'pricing.discountAmount',

@@ -203,7 +203,7 @@ export function GlobalSearchModal({
                               {getLocalized(p.name, lang)}
                             </p>
                             <p className="font-mono text-caption text-ink-muted">
-                              #{p.internalCode} · {p.sku}
+                              {p.internalCode} · {p.sku}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">

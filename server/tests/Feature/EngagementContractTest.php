@@ -501,13 +501,18 @@ final class EngagementContractTest extends TestCase
     public function test_products_expose_their_internal_code_to_staff_only(): void
     {
         $productId = $this->publishProduct('LX-CODE-1');
+        $expectedCode = sprintf('LX-%d', 9999 + $productId);
 
         $adminRow = $this->actingAs($this->admin())
             ->getJson('/api/v1/admin/catalog/products?q=LX-CODE-1&pageSize=5')->assertOk()->json('items.0');
-        $this->assertSame($productId, (int) $adminRow['internalCode']);
+        $this->assertSame($expectedCode, $adminRow['internalCode']);
 
         // Searching the numeric code finds the same product the SKU search finds.
         $this->actingAs($this->admin())->getJson('/api/v1/admin/catalog/products?q='.$productId)
+            ->assertOk()->assertJsonPath('items.0.sku', 'LX-CODE-1');
+
+        // Searching the LX internal code itself must find the product too.
+        $this->actingAs($this->admin())->getJson('/api/v1/admin/catalog/products?q='.$expectedCode)
             ->assertOk()->assertJsonPath('items.0.sku', 'LX-CODE-1');
 
         $this->actingAs($this->admin())->getJson('/api/v1/admin/catalog/products?sort=internalCode_desc&pageSize=1')
@@ -515,7 +520,7 @@ final class EngagementContractTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $body = (string) $this->getJson('/api/v1/catalog/products/LX-CODE-1')->assertOk()->getContent();
-        $this->assertStringNotContainsString('internalCode', $body, 'the surrogate id is staff metadata, not storefront data');
+        $this->assertStringNotContainsString('internalCode', $body, 'the internal code is staff metadata, not storefront data');
     }
 
     /* ------------------------- account deletion --------------------------- */

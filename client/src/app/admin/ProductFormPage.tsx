@@ -249,6 +249,9 @@ export function ProductFormPage() {
   const canSeeCost = canViewCostPrice(role);
   const discountSectionRef = useRef<HTMLDivElement | null>(null);
   const discountScrolledRef = useRef(false);
+  // "Save & create another" clears the form on purpose; this stops the product
+  // hydration effect below from immediately refilling it from the cached read.
+  const suppressNextReload = useRef(false);
 
   const productQuery = useAdminProduct(id ?? '');
   // Authoritative per-product pricing: the admin product read model already carries
@@ -496,6 +499,7 @@ export function ProductFormPage() {
   );
 
   useEffect(() => {
+    if (suppressNextReload.current) { suppressNextReload.current = false; return; }
     if (isEdit && productQuery.data && (!form.formState.isDirty || forceReload)) {
       const p = productQuery.data;
       editingVersion.current = p.version;
@@ -573,9 +577,9 @@ export function ProductFormPage() {
     return () => window.clearTimeout(timer);
   }, [watchedSlug, isEdit, id]);
 
-  const handleCopyInternalCode = async (code: number) => {
+  const handleCopyInternalCode = async (code: string) => {
     try {
-      await navigator.clipboard?.writeText(String(code));
+      await navigator.clipboard?.writeText(code);
       setCopiedCode(true);
       toast.success(t('admin.products.codeCopied'));
     } catch {
@@ -759,20 +763,6 @@ export function ProductFormPage() {
     }, 0);
   };
 
-  const suggestSku = async () => {
-    try { setValue('sku', await api.adminSuggestProductSku(), { shouldDirty: true, shouldValidate: true }); }
-    catch { toast.error(t('common.error')); }
-  };
-
-  useEffect(() => {
-    if (isEdit) return;
-    let cancelled = false;
-    void api.adminSuggestProductSku().then((sku) => {
-      if (!cancelled && !form.getValues('sku')) setValue('sku', sku, { shouldDirty: false });
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [isEdit, form, setValue]);
-
   const handleAutoSlug = () => {
     const source = nameHy.trim() || watch('name.ru').trim();
     if (!source) return;
@@ -887,6 +877,7 @@ export function ProductFormPage() {
         persistedProductId.current = undefined;
         editingVersion.current = undefined;
         setAttributeErrors({});
+        suppressNextReload.current = true;
         reset(canSeeCost ? EMPTY_DEFAULTS : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 });
         setSlugManual(false);
         setAdvancedOpen(false);
@@ -894,7 +885,6 @@ export function ProductFormPage() {
         // reset form is not flagged as "unsaved changes" by the blocker.
         navigate('/admin/products/new');
         setSavedBypass(false);
-        void suggestSku();
       } else if (intent === 'preview') {
         navigate(`/product/${saved.slug}?preview=1`);
       } else navigate('/admin/products');
@@ -1469,22 +1459,13 @@ export function ProductFormPage() {
                     {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
                   </select>
                 </FieldWrapper>
-                <FieldWrapper htmlFor="product-sku" label={t('admin.products.form.sku')} error={errors.sku?.message ? t(errors.sku.message) : undefined} required>
-                  <div className="flex gap-2">
-                    <Input id="product-sku" {...register('sku')} className="min-w-0 flex-1 font-mono" />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-11 shrink-0"
-                      onClick={() => void suggestSku()}
-                      aria-label={t('adminV7.suggestSku')}
-                      title={t('adminV7.suggestSku')}
-                    >
-                      <Wand2 className="size-3.5 text-lime-700" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('adminV7.suggestSku')}</span>
-                    </Button>
-                  </div>
+                <FieldWrapper
+                  htmlFor="product-sku"
+                  label={t('admin.products.form.sku')}
+                  error={errors.sku?.message ? t(errors.sku.message) : undefined}
+                  required
+                >
+                  <Input id="product-sku" {...register('sku')} className="font-mono" />
                 </FieldWrapper>
                 <FieldWrapper
                   htmlFor="product-barcode"
@@ -1719,7 +1700,7 @@ export function ProductFormPage() {
                         data-testid="product-internal-code"
                         className="font-mono text-price font-semibold text-ink tabular-nums"
                       >
-                        #{productQuery.data.internalCode}
+                        {productQuery.data.internalCode}
                       </p>
                     ) : (
                       <p className="text-caption text-ink-muted">

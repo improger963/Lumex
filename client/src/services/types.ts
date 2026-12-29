@@ -295,7 +295,7 @@ export type Product = {
   sku: string;
   barcode?: string;
   archivedAt?: string;
-  internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
+  internalCode: string; // permanent `LX-…` code derived from the id server-side — admin only, NEVER exposed publicly
   active: boolean;
   seo?: ProductSeo;
   availabilityType?: ProductAvailabilityType;

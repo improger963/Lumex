@@ -29,6 +29,7 @@ export type DynamicFieldKey =
   | 'product.nameRu'
   | 'product.brand'
   | 'product.category'
+  | 'product.internalCode'
   | 'product.sku'
   | 'product.barcode'
   | 'product.model'
@@ -231,6 +232,8 @@ export interface PriceLabelData {
   resolved: boolean;
   product: {
     name: { hy: string; ru: string };
+    /** Permanent, admin-only `LX-…` internal code, distinct from the manufacturer SKU. */
+    internalCode?: string | null;
     sku: string | null;
     brandName: string | null;
     categoryName: { hy: string; ru: string } | null;

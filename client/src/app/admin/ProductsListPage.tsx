@@ -722,6 +722,7 @@ export function ProductsListPage() {
       const headers = [
         'internalCode',
         'sku',
+        'barcode',
         'slug',
         'name_hy',
         'name_ru',
@@ -740,6 +741,7 @@ export function ProductsListPage() {
       const rows = all.map((p) => [
         escapeCell(p.internalCode),
         escapeCell(p.sku),
+        escapeCell(p.barcode ?? ''),
         escapeCell(p.slug),
         escapeCell(p.name.hy),
         escapeCell(p.name.ru),
@@ -1550,7 +1552,7 @@ export function ProductsListPage() {
                         <p className="break-words">{getLocalized(prod.name, lang)}</p>
                       </Link>
                       <div className="flex flex-wrap items-center gap-x-2 break-all font-mono text-caption text-ink-muted">
-                        <span>#{prod.internalCode}</span>
+                        <span>{prod.internalCode}</span>
                         <span>·</span>
                         <span>{prod.sku}</span>
                       </div>

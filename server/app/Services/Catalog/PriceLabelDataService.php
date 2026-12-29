@@ -204,6 +204,9 @@ final class PriceLabelDataService
             'resolved' => true,
             'product' => [
                 'name' => $product->localized('name'),
+                // Admin-only identity, exposed alongside (never instead of) the
+                // manufacturer SKU below. Derived from Product::internalCode().
+                'internalCode' => $product->internalCode(),
                 'sku' => $variant?->sku ?: $product->sku,
                 'brandName' => $product->brand?->name,
                 'categoryName' => $product->relationLoaded('category') && $product->category !== null

@@ -527,8 +527,6 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             // Which products real documents already reference — the directory's guard
             // against rewriting a SKU or deleting a product with a history.
             Route::get('products/ordered-product-ids', [AdminProductController::class, 'orderedProductIds']);
-            // The create form's pre-filled code, allocated from the rows that exist.
-            Route::get('products/sku-suggestion', [AdminProductController::class, 'skuSuggestion']);
             Route::get('products/preview/{slug}', [AdminProductController::class, 'preview']);
             Route::post('products/bulk', [AdminProductController::class, 'bulk']);
             Route::post('products', [AdminProductController::class, 'store']);

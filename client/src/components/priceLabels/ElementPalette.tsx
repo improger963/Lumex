@@ -32,6 +32,7 @@ const DYNAMIC_GROUPS: Array<{ group: string; items: Array<{ field: DynamicFieldK
       { field: 'product.name', key: 'productName' },
       { field: 'product.brand', key: 'brand' },
       { field: 'product.category', key: 'category' },
+      { field: 'product.internalCode', key: 'internalCode' },
       { field: 'product.sku', key: 'sku' },
       { field: 'product.model', key: 'model' },
       { field: 'product.unit', key: 'unit' },

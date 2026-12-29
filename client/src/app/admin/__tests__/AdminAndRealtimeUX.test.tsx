@@ -80,7 +80,7 @@ const ADMIN_PRODUCT: AdminProduct = {
   specs: [],
   stock: 10,
   sku: 'RUN4-TEST-1',
-  internalCode: 1001,
+  internalCode: 'LX-10001',
   active: true,
   createdAt: '2026-01-01T00:00:00',
   margin: 10000,
@@ -130,7 +130,6 @@ vi.mock('../../../services/apiClient', async (importOriginal) => {
       adminGetAttributes: async () => [],
       adminGetOrderProductIds: async () => [],
       adminGetStockMovements: async () => [],
-      adminSuggestProductSku: async () => 'LX-015',
       adminGetOrders: async () => EMPTY_PAGE,
       adminGetChatConversations: async () => [CHAT_CONV],
       adminGetChatMessages: async () => ({ conversation: CHAT_CONV, messages: [] }),
@@ -265,7 +264,9 @@ async function openEditorTab(labelKey: string) {
 }
 
 async function fillNewProduct() {
-  await waitFor(() => expect((document.getElementById('product-sku') as HTMLInputElement)?.value).toBe('LX-015'));
+  // SKU is the operator-entered manufacturer article; the editor never prefills it.
+  await waitFor(() => expect((document.getElementById('product-sku') as HTMLInputElement)?.value).toBe(''));
+  changeEditorField('product-sku', 'RUN4-MANUAL-015');
   changeEditorField('product-name-hy', 'BUG-015 product');
   await openEditorTab('admin.products.form.pricingTitle');
   changeEditorField('product-original-price', '1200');

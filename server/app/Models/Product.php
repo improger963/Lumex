@@ -193,4 +193,43 @@ class Product extends Model
     {
         return $this->status === ProductStatus::Published;
     }
+
+    /**
+     * The permanent, admin-only internal product code (e.g. `LX-10000`).
+     *
+     * Derived deterministically from the immutable, never-reused primary key
+     * rather than stored in its own column: `products.id` is a UNIQUE,
+     * AUTO_INCREMENT surrogate that survives editing, archiving and restoring
+     * and is never reassigned to another row, so formatting it with the
+     * `LX-<id + 9999>` offset already satisfies uniqueness, permanence and
+     * non-reuse without a second identifier that could drift out of sync.
+     * This is the single authoritative implementation — every surface (admin
+     * resource, search, export, price labels) reads this method instead of
+     * re-deriving the format itself.
+     */
+    public function internalCode(): string
+    {
+        return self::internalCodeFromId((int) $this->id);
+    }
+
+    public static function internalCodeFromId(int $id): string
+    {
+        return sprintf('LX-%d', 9999 + $id);
+    }
+
+    /**
+     * Reverse of {@see internalCodeFromId()}: the product id an `LX-<n>` code
+     * points at, or null when the text is not an internal code at all (e.g. a
+     * manufacturer article number, which lives in `sku` and is never
+     * `LX-`-formatted by this system).
+     */
+    public static function idFromInternalCode(string $code): ?int
+    {
+        if (preg_match('/^LX-(\d{1,15})$/i', trim($code), $m) !== 1) {
+            return null;
+        }
+        $id = (int) $m[1] - 9999;
+
+        return $id >= 1 ? $id : null;
+    }
 }

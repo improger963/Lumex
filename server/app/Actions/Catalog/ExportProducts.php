@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 final class ExportProducts
 {
     private const HEADERS = [
-        'sku', 'slug', 'name_hy', 'name_ru', 'description_hy', 'description_ru',
+        'internal_code', 'sku', 'slug', 'name_hy', 'name_ru', 'description_hy', 'description_ru',
         'manufacturer_model', 'barcode', 'gtin', 'category', 'brand', 'unit',
         'price', 'status', 'featured', 'specs',
     ];
@@ -80,6 +80,10 @@ final class ExportProducts
             : '';
 
         $row = [
+            // The permanent, admin-only internal code (Product::internalCode()) —
+            // always present, never editable, never reused. Distinct from `sku`
+            // below, which is the manufacturer's own article number.
+            'internal_code' => $this->guard($p->internalCode()),
             'sku' => $this->guard($p->sku),
             'slug' => $this->guard($p->slug),
             'name_hy' => $this->guard((string) $p->translationValue('name', 'hy')),

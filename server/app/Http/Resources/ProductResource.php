@@ -150,9 +150,11 @@ class ProductResource extends JsonResource
         // never by the client asking (§15).
         if ($this->admin) {
             $payload['status'] = $p->status->value;
-            // The directory's stable record code — the database's own auto-increment,
-            // which is what the operator reads, sorts on and copies to a ticket.
-            $payload['internalCode'] = (int) $p->id;
+            // The directory's stable record code — derived from the immutable
+            // primary key via Product::internalCode(), the one authoritative
+            // implementation (§1, LX-<id + 9999>). Never the raw id, never a
+            // `#` prefix: the client renders this string verbatim.
+            $payload['internalCode'] = $p->internalCode();
             $payload['costPriceMinor'] = $p->cost_price_minor;
             $payload['costPrice'] = $this->major($p->cost_price_minor);
             $payload['publishedAt'] = $p->published_at?->toIso8601String();

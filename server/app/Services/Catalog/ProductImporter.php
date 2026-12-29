@@ -32,6 +32,7 @@ final class ProductImporter
 {
     /** Canonical target field => acceptable source column aliases (snake/camel/romanised). */
     private const ALIASES = [
+        'internalCode' => ['internalcode', 'internal_code', 'nerqin_kod'],
         'sku' => ['sku', 'article', 'articlenumber', 'itemcode', 'apranqi_kod'],
         'name_hy' => ['name_hy', 'name', 'title', 'title_hy', 'anun'],
         'name_ru' => ['name_ru', 'name_russian', 'title_ru', 'name_ru_'],
@@ -163,14 +164,15 @@ final class ProductImporter
         $errors = [];
         $fields = $mapped['fields'];
         $sku = $fields['sku'] ?? '';
+        $internalCode = $fields['internalCode'] ?? '';
 
-        if ($sku === '') {
+        if ($sku === '' && $internalCode === '') {
             $errors[] = __('catalog.errors.NOT_FOUND'); // missing identifier
-        } elseif (isset($fileSkus[$sku]) && $fileSkus[$sku] !== $rowNumber) {
+        } elseif ($sku !== '' && isset($fileSkus[$sku]) && $fileSkus[$sku] !== $rowNumber) {
             $errors[] = __('catalog.errors.SKU_TAKEN');
         }
 
-        $existing = $sku !== '' ? Product::query()->where('sku', $sku)->exists() : false;
+        $existing = $this->findExisting($sku, $internalCode) !== null;
 
         if (in_array($mode, ['create', 'upsert'], true) && ! $existing) {
             if (($fields['name_hy'] ?? '') === '') {
@@ -225,14 +227,19 @@ final class ProductImporter
         $mapped = ['fields' => $row->payload['fields'] ?? [], 'attributes' => $row->payload['attributes'] ?? []];
         $fields = $mapped['fields'];
         $sku = (string) ($fields['sku'] ?? '');
-        if ($sku === '') {
+        $internalCode = (string) ($fields['internalCode'] ?? '');
+
+        $mode = $import->mode;
+        // A row may identify its target by SKU (the manufacturer's own article
+        // number) or by the LUMEX internal code — the latter is never invented
+        // here, only reversed back to the id Product::internalCode() derives from.
+        $product = $this->findExisting($sku, $internalCode);
+
+        if ($sku === '' && $product === null) {
             $row->forceFill(['status' => 'skipped'])->save();
 
             return 'skipped';
         }
-
-        $mode = $import->mode;
-        $product = Product::query()->where('sku', $sku)->first();
 
         if ($product === null) {
             if ($mode === 'update') {
@@ -354,6 +361,25 @@ final class ProductImporter
             ->all();
 
         $this->resolver->replaceForProduct((int) $product->id, $attributes, $definitions);
+    }
+
+    /**
+     * Locate an existing product by SKU first, then by the admin-only internal
+     * code. Never creates anything — a miss simply returns null so the caller
+     * can fall back to the create/skip branch it already owns.
+     */
+    private function findExisting(string $sku, string $internalCode): ?Product
+    {
+        if ($sku !== '') {
+            $bySku = Product::query()->where('sku', $sku)->first();
+            if ($bySku !== null) {
+                return $bySku;
+            }
+        }
+
+        $id = $internalCode !== '' ? Product::idFromInternalCode($internalCode) : null;
+
+        return $id !== null ? Product::query()->find($id) : null;
     }
 
     private function resolveCategory(?string $needle): ?Category

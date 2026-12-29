@@ -123,6 +123,8 @@ export function resolveFieldValue(field: DynamicFieldKey, ctx: RenderContext): s
       return trimOrNull(product.brandName);
     case 'product.category':
       return pick(product.categoryName, locale);
+    case 'product.internalCode':
+      return trimOrNull(product.internalCode);
     case 'product.sku':
       return trimOrNull(variant?.sku ?? product.sku);
     case 'product.barcode':

@@ -3060,6 +3060,67 @@ Shared verification gates for this section (all re-run after the last fix):
 
 ---
 
+## BUG-025 — Product identity conflated the raw DB id with the internal code and SKU
+
+- **Severity:** P1 (the admin presented the mutable-looking primary key as the product
+  code, and the editor auto-generated that code into the SKU field).
+- **Reported:** `ProductResource` returned the raw `products.id` as `internalCode`,
+  `services/http/catalog.ts` re-derived it from `row.id`, and `ProductFormPage.tsx`
+  displayed it as `#1`. The editor also pre-filled the SKU and offered a “generate SKU”
+  button, so manufacturer article numbers risked being replaced by internal codes.
+- **Business rules applied:** the internal code is a permanent, unique, read-only staff
+  code in the form `LX-<id + 9999>` (starting at `LX-10000`); SKU is the operator-entered
+  manufacturer/supplier article and must stay independent; barcode stays a separate field.
+- **Root cause:** no single authoritative internal-code concept existed — the primary key
+  was surfaced directly and reconstructed on the client, and a now-dead `sku-suggestion`
+  endpoint fed the product editor.
+- **Fixes (one authoritative backend implementation, no schema change):**
+  1. `App\Models\Product` now owns the code: `internalCode()` / `internalCodeFromId()` /
+     `idFromInternalCode()`. It is a deterministic projection of the immutable PK
+     (`sprintf('LX-%d', 9999 + id)`), so it is permanent, unique, never reused
+     (MySQL AUTO_INCREMENT PKs are never recycled), concurrency-safe and needs **no new
+     column or migration**. Primary keys are untouched.
+  2. `ProductResource` emits `internalCode` as that string **only when `admin` is set**;
+     the public projection is unchanged and never exposes it. The client no longer
+     re-derives it (`catalog.ts` reads `row.internalCode`, typed `string`).
+  3. `AdminProductController::index` resolves an `LX-…` query back to the product id, so
+     admin search finds a product by **both** the internal code and the manufacturer
+     article (SKU); global search reuses this endpoint. Sort keys `internalCode_*` still
+     map to `id` order (monotonic with the code).
+  4. Removed the SKU-suggestion endpoint, route, transport, client call and the editor’s
+     auto-prefill effect + generate button, eliminating the competing source of truth.
+     The SKU field is now a plain, independently editable input; the `#` prefix is gone.
+  5. CSV: `ExportProducts` adds an `internal_code` column; `ProductImporter` accepts an
+     `internalCode` alias and matches existing rows by SKU first, then by internal code
+     (`findExisting()`), never substituting an LX code for a SKU. The price-label
+     designer exposes separate dynamic fields for Internal Code, SKU and Barcode
+     (`PriceLabelDataService`, `priceLabels/{types,render}`, palette/properties).
+  6. Localization (hy/ru) corrected across admin + storefront: internal code
+     (Ներքին կոդ / Внутренний код), SKU as article (Արտիկուլ (SKU) / Артикул (SKU)),
+     barcode (Շտրիխկոդ / Штрихкод). The stale `suggestSku` labels were removed.
+- **Regression guarded:** removing the `suggestSku` side effect that used to mark the
+  editor dirty let the product-hydration effect refill the “Save & create another” form from
+  cache. Added an explicit `suppressNextReload` guard so “create another” reliably starts
+  empty — verified by the edit-mode *another* test that passed before.
+- **Evidence:**
+  - Live MySQL: product `id=1` → `internalCode=LX-10000`, `sku=V343562` (preserved);
+    `idFromInternalCode('LX-10000')=1`.
+  - Live public API `GET /catalog/products` item keys include `sku`, `barcode`, `gtin`
+    but **not** `internalCode` (staff-only confirmed).
+  - Admin `ProductResource` resolves `internalCode='LX-10000'` with `sku='V343562'` intact.
+  - Server: `CatalogContractTest` + `EngagementContractTest` **45 passed / 757 assertions**,
+    including the staff-only internal-code test asserting `?q=LX-<code>` search hits and
+    the verbatim-SKU test; `php -l` clean on all changed files.
+  - Client: `tsc --noEmit` **clean**; `AdminAndRealtimeUX` **26 passed**, plus
+    `search`/`promotions` unit tests updated to the `LX-…` string form.
+- **Not changed:** prices, discounts, inventory, orders, historical snapshots, variant
+  identities/relationships, primary keys. No destructive DB operation, no commit/push/deploy.
+- **Status:** IMPLEMENTED, machine-verified (live API + live MySQL + affected suites).
+  Final manual acceptance (opening the editor/list/price-labels in a browser in both
+  locales) stays with the operator, who alone can mark an issue VERIFIED.
+
+---
+
 ### Verification summary for this register
 
 - **Live API + live MySQL:** every workflow in `docs/FUNCTIONAL_ACCEPTANCE.md` was

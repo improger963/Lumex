@@ -30,7 +30,7 @@ function makeProduct(
     specs: [],
     stock: 10,
     sku: `SKU-${overrides.id}`,
-    internalCode: 1000,
+    internalCode: 'LX-10000',
     active: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     margin: 10000,

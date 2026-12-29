@@ -283,6 +283,7 @@ export const api = {
     options?: GetProductArgs[1],
   ) => catalogTransport.getProduct(slug, options),
   getProductsByIds: (ids: string[], activeOnly = false) => catalogTransport.getProductsByIds(ids, activeOnly),
+  getSellables: (items: string[]) => catalogTransport.getSellables(items),
   getSearchSuggestions: (query: string) => catalogTransport.getSearchSuggestions(query),
   getBrands: () => catalogTransport.getBrands(),
   getCatalogFacets: (scope: CatalogFacetScope = {}): Promise<CatalogFacets> =>

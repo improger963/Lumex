@@ -73,6 +73,9 @@ export interface BackendAvailability {
   /** variant id → sellable units on that variant's balances. Absent on rows
    * cached before the field existed; callers must tolerate its absence. */
   variant_qty?: Record<string, number>;
+  /** Base product's own balance, never the aggregate of its variants. */
+  product_qty?: number;
+  product_status?: BackendAvailability['status'];
 }
 
 export interface BackendImage {
@@ -99,12 +102,20 @@ export interface BackendVariant {
   priceDelta: number;
   isActive: boolean;
   order: number;
+  specs?: BackendProduct['specs'];
+  attributes?: ProductAttributes;
+  images?: BackendImage[];
   /** Admin projection only — present solely when the actor holds products.costPrice. */
   cost?: number | null;
 }
 
 export interface BackendProduct {
   id: string;
+  catalogKey?: string;
+  parentProductId?: string;
+  variantId?: string | null;
+  sellableType?: 'product' | 'variant';
+  sellableId?: string;
   slug: string;
   sku: string;
   manufacturerModel: string | null;
@@ -245,16 +256,18 @@ function mapVariants(row: BackendProduct, admin = false): ProductVariant[] {
       }
       const suffix = skuSuffix(variant.sku, row.sku);
       if (suffix) mapped.skuSuffix = suffix;
-      // Sellable units on this variant's own balances; absent when the engine
-      // has no variant-specific row, so the storefront falls back honestly.
+      // A variant without an inventory row has zero sellable units of its own;
+      // it must never inherit the parent's or another variant's balance.
       const qty = variantQty?.[variant.id];
-      if (typeof qty === 'number' && Number.isFinite(qty)) mapped.stock = qty;
-      const variantImages = variantImageUrls(row.images, variant.id);
+      mapped.stock = typeof qty === 'number' && Number.isFinite(qty) ? qty : 0;
+      const variantImages = variantImageUrls(variant.images ?? row.images, variant.id);
       if (variantImages.length > 0) mapped.images = variantImages;
-      // The admin projection carries the full identity: SKU, combination,
-      // active state and (when the actor holds products.costPrice) cost.
+      mapped.specs = variant.specs?.map((spec) => ({ key: localized(spec.key), value: localized(spec.value) }));
+      mapped.attributes = variant.attributes;
+      mapped.sku = variant.sku ?? undefined;
+      // The admin projection additionally carries combination, active state and
+      // (when the actor holds products.costPrice) cost.
       if (admin) {
-        mapped.sku = variant.sku ?? undefined;
         mapped.combination = variant.combination ?? {};
         mapped.isActive = variant.isActive !== false;
         if (typeof variant.cost === 'number' || variant.cost === null) mapped.cost = variant.cost;
@@ -291,7 +304,9 @@ function mapLeadTime(row: BackendProduct): Product['leadTimeDays'] {
 
 /** Sellable units, or 0 when the engine reported none. Never an estimate. */
 function mapStock(row: BackendProduct): number {
-  const qty = row.availability?.available_qty;
+  const qty = row.variantId
+    ? row.availability?.variant_qty?.[row.variantId]
+    : row.availability?.product_qty ?? row.availability?.available_qty;
   return typeof qty === 'number' && Number.isFinite(qty) ? qty : 0;
 }
 
@@ -309,17 +324,22 @@ function mapSeo(row: BackendProduct): Product['seo'] {
 function baseProduct(
   row: BackendProduct,
   admin = false,
-): Omit<Product, 'cost' | 'markupPercent' | 'internalCode'> {
+): Omit<PublicProduct, 'cost' | 'markupPercent' | 'internalCode'> {
   const variants = mapVariants(row, admin);
   return {
     id: row.id,
+    catalogKey: row.catalogKey ?? `product:${row.id}`,
+    parentProductId: row.parentProductId ?? row.id,
+    variantId: row.variantId ?? null,
+    sellableType: row.sellableType ?? 'product',
+    sellableId: row.sellableId ?? row.id,
     slug: row.slug,
     name: localized(row.name),
     description: localized(row.description),
     price: row.price,
     categoryId: row.categoryId ?? '',
     brandId: row.brandId ?? '',
-    images: imageUrls(row.images),
+    images: row.variantId ? imageUrls(row.images, true) : imageUrls(row.images),
     specs: (row.specs ?? []).map((spec) => ({ key: localized(spec.key), value: localized(spec.value) })),
     attributes: row.attributes && !Array.isArray(row.attributes) ? row.attributes : {},
     variants: variants.length > 0 ? variants : undefined,
@@ -353,7 +373,14 @@ function baseProduct(
  * catalogue, enforced by construction rather than by deletion.
  */
 export function toPublicProduct(row: BackendProduct): PublicProduct {
-  return baseProduct(row) as PublicProduct;
+  const product = baseProduct(row) as PublicProduct;
+  if (row.pricing) product.pricing = row.pricing;
+  if (typeof row.originalPrice === 'number') product.originalPrice = row.originalPrice;
+  if (typeof row.discountPercent === 'number') product.discountPercent = row.discountPercent;
+  if (row.discountStatus !== undefined) product.discountStatus = row.discountStatus;
+  if (row.activePromoSource) product.activePromoSource = row.activePromoSource;
+  if (row.discount) product.discount = row.discount;
+  return product;
 }
 
 /**
@@ -467,6 +494,7 @@ function mapAdminSort(sort: string | undefined): string | undefined {
 
 function toPublicQuery(params: GetProductsParams = {}): Record<string, unknown> {
   const query: Record<string, unknown> = {};
+  if (params.expanded !== false) query.expanded = 1;
   if (params.page) query.page = params.page;
   if (params.pageSize) query.pageSize = params.pageSize;
   if (params.q) query.q = params.q;
@@ -542,6 +570,7 @@ export function fetchCatalogFacets(scope: CatalogFacetScope = {}): Promise<Catal
   const query: Record<string, unknown> = {};
   if (scope.categoryIds?.length) query.categoryIds = scope.categoryIds;
   if (scope.brandIds?.length) query.brandId = scope.brandIds;
+  query.expanded = 1;
 
   return request<CatalogFacets>('/catalog/filters', { query, anonymous: true });
 }
@@ -598,6 +627,16 @@ export function fetchProductsByIds(ids: string[], activeOnly = false): Promise<P
   if (unique.length === 0) return Promise.resolve([]);
   return request<{ items: BackendProduct[] }>('/catalog/products/by-ids', {
     query: { ids: unique, activeOnly: activeOnly ? true : undefined },
+    anonymous: true,
+  }).then((row) => (row.items ?? []).map(toPublicProduct));
+}
+
+/** GET /catalog/sellables — exact product:/variant: identities for saved sets. */
+export function fetchSellables(items: string[]): Promise<PublicProduct[]> {
+  const unique = Array.from(new Set(items.filter(Boolean)));
+  if (unique.length === 0) return Promise.resolve([]);
+  return request<{ items: BackendProduct[] }>('/catalog/sellables', {
+    query: { items: unique },
     anonymous: true,
   }).then((row) => (row.items ?? []).map(toPublicProduct));
 }
@@ -1580,14 +1619,17 @@ export function buildExportUrl(query: Record<string, unknown> = {}): string {
 export async function validateCartLinesHttp(
   lines: { productId: string; variantId?: string; qty: number }[],
 ): Promise<{ issues: CartValidationLineIssue[]; products: PublicProduct[] }> {
-  const ids = Array.from(new Set(lines.map((l) => l.productId)));
-  const products = ids.length > 0 ? await fetchProductsByIds(ids, false) : [];
-  const byId = new Map(products.map((p) => [p.id, p]));
+  const tokens = lines.map((line) =>
+    line.variantId ? `variant:${line.variantId}` : `product:${line.productId}`,
+  );
+  const products = tokens.length > 0 ? await fetchSellables(tokens) : [];
+  const byKey = new Map(products.map((p) => [p.catalogKey ?? `product:${p.id}`, p]));
   const issues: CartValidationLineIssue[] = [];
   const loaded: PublicProduct[] = [];
 
   for (const line of lines) {
-    const prod = byId.get(line.productId);
+    const key = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}`;
+    const prod = byKey.get(key);
 
     if (prod === undefined) {
       issues.push({
@@ -1599,7 +1641,7 @@ export async function validateCartLinesHttp(
       });
       continue;
     }
-    if (!loaded.some((p) => p.id === prod.id)) loaded.push(prod);
+    if (!loaded.some((p) => (p.catalogKey ?? `product:${p.id}`) === key)) loaded.push(prod);
 
     if (prod.availabilityType === 'discontinued') {
       issues.push({
@@ -1616,10 +1658,7 @@ export async function validateCartLinesHttp(
     // single authority on whether the order actually places.
     if (prod.availabilityType === 'on_order') continue;
 
-    const variant = line.variantId
-      ? prod.variants?.find((v) => v.id === line.variantId)
-      : undefined;
-    const stock = variant?.stock ?? prod.stock ?? 0;
+    const stock = prod.stock;
 
     if (stock <= 0) {
       issues.push({

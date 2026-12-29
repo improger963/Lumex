@@ -11,12 +11,11 @@ use Illuminate\Support\Str;
 /**
  * Sellable-item identity resolution (Backend V4 §04).
  *
- * The inventory vocabulary is exactly two kinds: a plain product (no variants)
- * or one variant of a product. This service turns either into the canonical
- * (sellable_type, sellable_id) pair, refuses the ambiguous cases (a product
- * that HAS variants may never hold balances itself — variant availability is
- * only aggregated for presentation), and answers unit questions for the
- * fractional-quantity rules (§07).
+ * The inventory vocabulary is exactly two kinds: a plain product or one
+ * variant of a product. This service turns either into the canonical
+ * (sellable_type, sellable_id) pair and answers unit questions for the
+ * fractional-quantity rules (§07). Stock remains owned by the exact balance row;
+ * resolving a parent never aggregates or borrows its variants' quantities.
  */
 final class SellableItems
 {
@@ -62,11 +61,6 @@ final class SellableItems
         $product = Product::query()->find($id);
         if ($product === null) {
             throw new ApiException(404, 'NOT_FOUND', __('inventory.errors.SELLABLE_NOT_FOUND'));
-        }
-
-        // §04: parent products with variants never hold balances of their own.
-        if ($product->variants()->where('is_active', true)->exists()) {
-            throw new ApiException(422, 'PRODUCT_HAS_VARIANTS', __('inventory.errors.PRODUCT_HAS_VARIANTS'));
         }
 
         return [

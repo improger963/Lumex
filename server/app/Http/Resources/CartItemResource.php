@@ -34,6 +34,10 @@ final class CartItemResource extends JsonResource
         $product = $meta['product'] ?? null;
         /** @var ProductVariant|null $variant */
         $variant = $meta['variant'] ?? null;
+        $images = $product?->images ?? collect();
+        $image = $variant === null
+            ? $images->whereNull('variant_id')->first()
+            : $images->where('variant_id', $variant->id)->first() ?? $images->whereNull('variant_id')->first();
 
         return [
             'id' => $item?->id !== null ? (string) $item->id : null,
@@ -43,7 +47,7 @@ final class CartItemResource extends JsonResource
             'variantId' => $variant?->id !== null ? (string) $variant->id : null,
             'name' => $product?->translationValue('name'),
             'sku' => $variant?->sku ?? $product?->sku,
-            'image' => $product?->images?->first()?->path,
+            'image' => $image?->path,
             'unit' => (string) ($meta['unit'] ?? 'pcs'),
             'quantity' => $this->qty($line['qty']),
             'maxQty' => $item?->max_qty_per_line !== null ? $this->qty($item->max_qty_per_line) : null,

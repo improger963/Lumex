@@ -10,21 +10,26 @@ import { ProductGrid } from '../../components/product/ProductGrid';
 import { Button } from '../../components/ui/button';
 import { useBrands } from '../../hooks/useBrands';
 import { useWishlist } from '../../hooks/useCommerce';
-import { useProductsByIds } from '../../hooks/useProducts';
+import { useSellables } from '../../hooks/useProducts';
 import {
   LUMEX_EASE,
   MOTION_DURATION,
   useLumexReducedMotion,
 } from '../../lib/motion';
 import { usePageSeo } from '../../lib/seo';
+import { catalogKeyFor, normalizeCatalogKey } from '../../lib/utils';
 import type { Brand } from '../../services/types';
 
 export function WishlistPage() {
   const { t } = useTranslation();
   const prefersReduced = useLumexReducedMotion();
   const { items: wishlistIds, hydrated } = useWishlist();
+  const normalizedWishlistIds = useMemo(
+    () => Array.from(new Set(wishlistIds.map(normalizeCatalogKey))),
+    [wishlistIds],
+  );
   const brandsQuery = useBrands();
-  const productsQuery = useProductsByIds(wishlistIds, true);
+  const productsQuery = useSellables(normalizedWishlistIds);
 
   // User-state page: canonical stays self-referencing but it is never indexed.
   usePageSeo({
@@ -41,13 +46,13 @@ export function WishlistPage() {
   }, [brandsQuery.data]);
 
   const orderedProducts = useMemo(() => {
-    const byId = new Map((productsQuery.data ?? []).map((p) => [p.id, p]));
-    return wishlistIds
-      .map((id) => byId.get(id))
+    const byKey = new Map((productsQuery.data ?? []).map((p) => [catalogKeyFor(p), p]));
+    return normalizedWishlistIds
+      .map((id) => byKey.get(id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
-  }, [productsQuery.data, wishlistIds]);
+  }, [productsQuery.data, normalizedWishlistIds]);
 
-  const isLoading = !hydrated || (wishlistIds.length > 0 && productsQuery.isLoading);
+  const isLoading = !hydrated || (normalizedWishlistIds.length > 0 && productsQuery.isLoading);
 
   return (
     <div className="min-w-0 space-y-5">
@@ -64,7 +69,7 @@ export function WishlistPage() {
           <h1 className="font-heading text-h1 font-bold text-ink">{t('wishlist.title')}</h1>
           {hydrated && (
             <p className="text-small text-ink-muted" aria-live="polite">
-              {t('wishlist.savedCount', { count: wishlistIds.length })}
+              {t('wishlist.savedCount', { count: normalizedWishlistIds.length })}
             </p>
           )}
         </div>
@@ -76,9 +81,9 @@ export function WishlistPage() {
         )}
       </header>
 
-      {hydrated && productsQuery.isSuccess && !productsQuery.isPlaceholderData && wishlistIds.length > orderedProducts.length && (
+      {hydrated && productsQuery.isSuccess && !productsQuery.isPlaceholderData && normalizedWishlistIds.length > orderedProducts.length && (
         <p role="status" className="rounded-control bg-surface-muted px-4 py-3 text-small text-ink-muted">
-          {t('catalog.unavailableCount', { count: wishlistIds.length - orderedProducts.length })}
+          {t('catalog.unavailableCount', { count: normalizedWishlistIds.length - orderedProducts.length })}
         </p>
       )}
 
@@ -96,7 +101,7 @@ export function WishlistPage() {
           >
             <ErrorState onRetry={() => void productsQuery.refetch()} />
           </motion.div>
-        ) : wishlistIds.length === 0 && hydrated ? (
+        ) : normalizedWishlistIds.length === 0 && hydrated ? (
           <motion.div
             key="empty"
             initial={prefersReduced ? false : { opacity: 0, y: 6 }}

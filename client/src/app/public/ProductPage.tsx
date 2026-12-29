@@ -84,7 +84,7 @@ import {
   usePageSeo,
 } from '../../lib/seo';
 import { buildCanonicalUrl } from '../../lib/seoConfig';
-import { cn, formatShortDate, getLocalized } from '../../lib/utils';
+import { catalogKeyFor, cn, formatShortDate, getLocalized } from '../../lib/utils';
 import {
   backInStockSchema,
   reviewFormSchema,
@@ -181,6 +181,27 @@ export function ProductPage() {
     }
     return product.variants.find((v) => v.id === requestedVariantParam);
   }, [product?.variants, requestedVariantParam]);
+  const catalogKey = product
+    ? selectedVariant
+      ? `variant:${selectedVariant.id}`
+      : `product:${product.id}`
+    : '';
+  const activeSpecs = selectedVariant
+    ? selectedVariant.specs ?? []
+    : product?.specs ?? [];
+
+  useEffect(() => {
+    if (!product || product.slug !== slug || !requestedVariantParam || requestedVariantParam === 'base') {
+      return;
+    }
+    if (product.variants?.some((variant) => variant.id === requestedVariantParam)) return;
+    setSearchParams((prev) => {
+      if (prev.get('variant') !== requestedVariantParam) return prev;
+      const next = new URLSearchParams(prev);
+      next.delete('variant');
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  }, [product, slug, requestedVariantParam, setSearchParams]);
 
   const selectVariant = useCallback(
     (id?: string) => {
@@ -222,21 +243,14 @@ export function ProductPage() {
     setShippingOpen(false);
     setReviewsOpen(false);
     liveSnapshotRef.current = null;
-    // A product change must not inherit the previous product's variant.
-    setSearchParams((prev) => {
-      if (!prev.get('variant') || prev.get('variant') === 'base') return prev;
-      const next = new URLSearchParams(prev);
-      next.delete('variant');
-      return next;
-    }, { replace: true, preventScrollReset: true });
-  }, [slug, setSearchParams]);
+  }, [slug]);
 
   useEffect(() => {
     if (product?.id && product.slug === slug) {
       setLoadedSnapshotSlug(slug);
-      if (product.active) pushRecentlyViewed(product.id);
+      if (product.active) pushRecentlyViewed(catalogKey);
     }
-  }, [product?.id, product?.slug, product?.active, slug, pushRecentlyViewed]);
+  }, [product?.id, product?.slug, product?.active, catalogKey, slug, pushRecentlyViewed]);
 
   // The active gallery: variant-specific media when a variant resolves real
   // images, otherwise the shared product gallery. This is what makes clicking a
@@ -262,7 +276,9 @@ export function ProductPage() {
   const priceCard = selectedVariant?.id ? variantPriceCard : productPriceCard;
 
   const availableStock = product
-    ? (selectedVariant?.stock ?? product.stock)
+    ? selectedVariant
+      ? selectedVariant.stock ?? 0
+      : product.stock
     : 0;
   const selectedVariantStock =
     selectedVariant && typeof selectedVariant.stock === 'number'
@@ -274,24 +290,24 @@ export function ProductPage() {
     const prev = liveSnapshotRef.current;
     if (
       prev &&
-      prev.id === product.id &&
-      (prev.price !== product.price || prev.stock !== product.stock)
+      prev.id === `${product.id}:${selectedVariant?.id ?? 'base'}` &&
+      (prev.price !== (priceCard?.effectivePrice ?? product.price) || prev.stock !== availableStock)
     ) {
       setLiveUpdated(true);
       const timer = window.setTimeout(() => setLiveUpdated(false), 4500);
       liveSnapshotRef.current = {
-        id: product.id,
-        price: product.price,
-        stock: product.stock,
+        id: `${product.id}:${selectedVariant?.id ?? 'base'}`,
+        price: priceCard?.effectivePrice ?? product.price,
+        stock: availableStock,
       };
       return () => window.clearTimeout(timer);
     }
     liveSnapshotRef.current = {
-      id: product.id,
-      price: product.price,
-      stock: product.stock,
+      id: `${product.id}:${selectedVariant?.id ?? 'base'}`,
+      price: priceCard?.effectivePrice ?? product.price,
+      stock: availableStock,
     };
-  }, [product?.id, product?.price, product?.stock]);
+  }, [product?.id, product?.price, priceCard?.effectivePrice, selectedVariant?.id, availableStock]);
 
   useEffect(() => {
     if (product) {
@@ -388,6 +404,14 @@ export function ProductPage() {
   }, [brands]);
 
   const productName = product ? getLocalized(product.name, lang) : '';
+  const selectedVariantLabel = selectedVariant
+    ? getLocalized(selectedVariant.label, lang)
+    : '';
+  const displayName = selectedVariantLabel &&
+    !productName.toLocaleLowerCase().includes(selectedVariantLabel.toLocaleLowerCase())
+    ? `${productName} — ${selectedVariantLabel}`
+    : productName;
+  const displaySku = selectedVariant?.sku ?? `${product?.sku ?? ''}${selectedVariant?.skuSuffix ?? ''}`;
   const productDescription = product
     ? getLocalized(product.description, lang)
     : '';
@@ -428,7 +452,7 @@ export function ProductPage() {
         variantId: v.id,
         label: getLocalized(v.label, lang),
         colorHex: v.colorHex ?? null,
-        stock: v.stock ?? product.stock,
+        stock: v.stock ?? 0,
       });
     }
     return opts;
@@ -440,29 +464,43 @@ export function ProductPage() {
   const canonical = product
     ? resolveCanonicalUrl(`/product/${product.slug}`, lang)
     : null;
-  // Structured data reflects the public (anonymous) price only, never the
-  // viewer's wholesale tier, and matches the price rendered in the offer UI.
-  const publicPrice = product ? resolveCatalogPricing(product).price : 0;
-  const schemaPrice = publicPrice
-    ? Math.max(10, publicPrice + (selectedVariant?.priceDelta ?? 0))
-    : undefined;
+  // Structured data uses the same exact authoritative card as the offer UI;
+  // it never reconstructs a variant price by adding a browser-side delta.
+  const schemaPrice = priceCard?.effectivePrice;
+
+  const variantPriceIdsKey = (product?.variants ?? [])
+    .map((variant) => `variant:${variant.id}`)
+    .sort()
+    .join(',');
+  const variantPriceCardsQuery = useQuery<Map<string, BackendPriceCard | null>>({
+    queryKey: queryKeys.priceCardBundle(`pdp-variants:${variantPriceIdsKey}`),
+    queryFn: async () => {
+      const tokens = variantPriceIdsKey.split(',').filter(Boolean);
+      const prices = await api.pricingApi.getPriceCards(tokens);
+      return new Map(tokens.map((token) => [token, prices[token] ?? null]));
+    },
+    enabled: Boolean(product?.variants?.length),
+    staleTime: 30_000,
+    retry: 0,
+  });
+  const variantPriceCards = variantPriceCardsQuery.data;
 
   useEffect(() => {
     if (!product) {
       setContactContext({ type: 'generic' });
       return;
     }
-    const skuText = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
+    const skuText = displaySku;
     setContactContext({
       type: 'product',
-      productName,
+      productName: displayName,
       sku: skuText,
       url: canonical ?? undefined,
     });
     return () => {
       setContactContext({ type: 'generic' });
     };
-  }, [product, selectedVariant?.skuSuffix, productName, canonical, setContactContext]);
+  }, [product, selectedVariant?.skuSuffix, displayName, displaySku, canonical, setContactContext]);
 
   const jsonLd = useMemo(() => {
     if (!product || !canonical || schemaPrice === undefined) return undefined;
@@ -514,12 +552,16 @@ export function ProductPage() {
       { name: productName, url: canonical },
     ];
     const allowOnOrder = settings?.delivery?.allowOnOrderPurchases ?? true;
+    const variants = product.variants ?? [];
+    const allVariantPricesResolved = variants.length > 0 && variants.every((variant) =>
+      Boolean(variantPriceCards?.get(`variant:${variant.id}`)),
+    );
     return [
       buildProductJsonLd({
-        name: productName,
+        name: displayName,
         description: productDescription,
-        images: product.images,
-        sku: `${product.sku}${selectedVariant?.skuSuffix ?? ''}`,
+        images: activeImages,
+        sku: displaySku,
         brandName: brand?.name,
         price: schemaPrice,
         priceCurrency: 'AMD',
@@ -530,7 +572,7 @@ export function ProductPage() {
         ratingValue: product.ratingAvg,
         reviewCount: product.reviewCount,
       }),
-      ...(product.variants && product.variants.length > 0
+      ...(allVariantPricesResolved
         ? [
             buildProductGroupJsonLd({
               name: productName,
@@ -539,13 +581,14 @@ export function ProductPage() {
               description: productDescription,
               images: product.images,
               brandName: brand?.name,
-              variants: product.variants.map((variant) => {
-                const stock = variant.stock ?? product.stock;
+              variants: variants.map((variant) => {
+                const stock = variant.stock ?? 0;
+                const card = variantPriceCards?.get(`variant:${variant.id}`);
                 return {
                   name: `${productName} — ${getLocalized(variant.label, lang)}`,
-                  sku: `${product.sku}${variant.skuSuffix ?? ''}`,
-                  url: canonical,
-                  price: Math.max(10, publicPrice + (variant.priceDelta ?? 0)),
+                  sku: variant.sku ?? `${product.sku}${variant.skuSuffix ?? ''}`,
+                  url: `${canonical}?variant=${encodeURIComponent(variant.id)}`,
+                  price: card?.effectivePrice ?? 0,
                   priceCurrency: 'AMD',
                   inStock: stock > 0,
                   availability:
@@ -554,7 +597,7 @@ export function ProductPage() {
                       : allowOnOrder
                         ? 'PreOrder'
                         : 'OutOfStock',
-                  image: product.images[0],
+                  image: variant.images?.[0] ?? product.images[0],
                 };
               }),
             }),
@@ -567,6 +610,7 @@ export function ProductPage() {
     canonical,
     schemaPrice,
     productName,
+    displayName,
     productDescription,
     brand,
     category,
@@ -576,16 +620,18 @@ export function ProductPage() {
     settings,
     selectedVariant,
     availableStock,
-    publicPrice,
+    activeImages,
+    displaySku,
+    variantPriceCards,
   ]);
 
   usePageSeo({
-    title: seoTitle || productName || t('pages.productTitle'),
+    title: seoTitle || displayName || t('pages.productTitle'),
     description:
       seoDescription || productDescription || t('catalog.seoDescription'),
     canonical,
     ogType: product ? 'product' : 'website',
-    ogImage: product?.images[0],
+    ogImage: activeImages[0],
     productPriceAmount: schemaPrice,
     productPriceCurrency: 'AMD',
     robots:
@@ -713,10 +759,8 @@ export function ProductPage() {
   const hasActiveDiscount =
     originalUnitPrice !== undefined && originalUnitPrice > unitPrice;
   const discountPercent = hasActiveDiscount ? display.discountPercent : 0;
-  const displaySku = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
-
-  const wishlisted = isWishlisted(product.id);
-  const compared = compareIds.includes(product.id);
+  const wishlisted = isWishlisted(catalogKey);
+  const compared = compareIds.includes(catalogKey);
   const reviews = reviewsQuery.data ?? [];
   const reviewCount = product.reviewCount ?? reviews.length;
   const ratingAvg = product.ratingAvg ?? 0;
@@ -745,7 +789,7 @@ export function ProductPage() {
   const handleToggleWishlist = () => {
     if (wishlistPending) return;
     setWishlistPending(true);
-    void toggleWishlist(product.id)
+    void toggleWishlist(catalogKey)
       .then((added) => {
         toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
       })
@@ -754,7 +798,7 @@ export function ProductPage() {
   };
 
   const handleToggleCompare = () => {
-    const res = toggleCompare(product.id);
+    const res = toggleCompare(catalogKey);
     if (res.limitReached) {
       toast.error(t('compare.limitReached'));
       return;
@@ -902,7 +946,7 @@ export function ProductPage() {
                 </div>
 
                 <h1 className="break-words font-heading text-h1 font-bold text-ink">
-                  {productName}
+                  {displayName}
                 </h1>
 
                 {reviewCount > 0 && (
@@ -1256,7 +1300,7 @@ export function ProductPage() {
                 <MessengerLinks
                   context={{
                     type: 'product',
-                    productName,
+                    productName: displayName,
                     sku: displaySku,
                     url: canonical ?? undefined,
                   }}
@@ -1267,13 +1311,13 @@ export function ProductPage() {
               </div>
 
               {/* Key Specs Ledger */}
-              {product.specs.length > 0 && (
+              {activeSpecs.length > 0 && (
                 <div className="space-y-3 border-t border-border-subtle pt-5">
                   <p className="text-overline uppercase text-ink-muted">
                     {t('product.keySpecs')}
                   </p>
                   <dl className="divide-y divide-border-subtle text-small">
-                    {product.specs.slice(0, 3).map((spec, idx) => (
+                    {activeSpecs.slice(0, 3).map((spec, idx) => (
                       <div
                         key={idx}
                         className="grid grid-cols-2 items-start gap-4 py-2.5"
@@ -1403,7 +1447,7 @@ export function ProductPage() {
             </CollapseRegion>
           </div>
 
-          {product.specs.length > 0 && (
+          {activeSpecs.length > 0 && (
           <div>
             <button
               type="button"
@@ -1425,7 +1469,7 @@ export function ProductPage() {
               <div className="mb-6 overflow-hidden rounded-control border border-border-subtle">
                 {/* Mobile stacked key/value specs */}
                 <dl className="divide-y divide-border-subtle sm:hidden">
-                  {product.specs.map((spec, idx) => (
+                  {activeSpecs.map((spec, idx) => (
                     <div
                       key={idx}
                       className={cn(
@@ -1446,7 +1490,7 @@ export function ProductPage() {
                 {/* Tablet / Desktop table */}
                 <table className="hidden w-full table-fixed border-collapse text-small sm:table [&_td]:break-words [&_th]:break-words">
                   <tbody>
-                    {product.specs.map((spec, idx) => (
+                    {activeSpecs.map((spec, idx) => (
                       <tr
                         key={idx}
                         className={cn(
@@ -1691,7 +1735,7 @@ export function ProductPage() {
         </section>
       )}
 
-      <RecentlyViewedStrip excludeProductId={product.id} excludeProductIds={relatedProducts.map((item) => item.id)} />
+      <RecentlyViewedStrip excludeProductId={catalogKey} excludeProductIds={relatedProducts.map((item) => catalogKeyFor(item))} />
 
       <QuickOrderModal
         product={product}

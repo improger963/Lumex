@@ -44,7 +44,8 @@ export function ProductGrid({
   // One batched authoritative price-card read for the whole visible grid instead
   // of one request per card (see usePriceCardBatch).
   const priceCardItems = useMemo(
-    () => products.map((product) => `product:${product.id}`),
+    () => products.map((product) => product.catalogKey
+      ?? `${product.sellableType ?? 'product'}:${product.sellableId ?? product.id}`),
     [products],
   );
   const gridColsClass =
@@ -93,7 +94,7 @@ export function ProductGrid({
               ))}
             </>
           ) : products.map((product, index) => (
-            <StaggerItem key={product.id} immediate={index < priorityCount} className="h-full min-w-0">
+            <StaggerItem key={product.catalogKey ?? `${product.sellableType ?? 'product'}:${product.sellableId ?? product.id}`} immediate={index < priorityCount} className="h-full min-w-0">
               <ProductCard
                 product={product}
                 brand={brandsById?.[product.brandId]}

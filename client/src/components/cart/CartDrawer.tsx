@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowRight, ShoppingCart, Trash2, Truck, X } from 'lucide-react';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
-import { useProductsByIds } from '../../hooks/useProducts';
+import { useAuthoritativePriceCards, type AuthoritativePriceCardItem } from '../../hooks/usePricing';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { useDeliveryContext } from '../../hooks/useDelivery';
@@ -15,10 +15,8 @@ import { useUiStore } from '../../store/uiStore';
 import {
   computeFreeShippingProgress,
   computeIncludedVat,
-  resolveCatalogPricing,
 } from '../../lib/pricing';
-import type { WholesaleTierInput } from '../../lib/pricing';
-import { formatAmd, getLocalized } from '../../lib/utils';
+import { catalogKeyFor, formatAmd, getLocalized, productHref } from '../../lib/utils';
 import type {
   CartValidationLineIssue,
   Locale,
@@ -39,12 +37,17 @@ import { ErrorState } from '../common/ErrorState';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
 import { QuantityStepper } from '../common/QuantityStepper';
+import type { BackendPriceCard } from '../../services/http/pricing';
+
+function cartLineKey(item: { productId: string; variantId?: string }): string {
+  return item.variantId ? `variant:${item.variantId}` : `product:${item.productId}`;
+}
 
 type CartRowProps = {
   item: CartItem;
   product?: PublicProduct;
   issues: CartValidationLineIssue[];
-  tier?: WholesaleTierInput;
+  priceCard?: BackendPriceCard | null;
   lang: Locale;
   onSetQty: (productId: string, qty: number, variantId?: string) => void;
   onRemove: (productId: string, variantId?: string) => void;
@@ -59,7 +62,7 @@ const CartRow = memo(function CartRow({
   item,
   product,
   issues,
-  tier,
+  priceCard,
   lang,
   onSetQty,
   onRemove,
@@ -92,14 +95,8 @@ const CartRow = memo(function CartRow({
   }
 
   const name = getLocalized(product.name, lang);
-  const variant = item.variantId
-    ? product.variants?.find((v) => v.id === item.variantId)
-    : undefined;
-  const unitPrice = Math.max(
-    10,
-    resolveCatalogPricing(product, Date.now(), tier ? { ...tier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
-  );
-  const availableStock = variant?.stock ?? product.stock;
+  const unitPrice = priceCard?.effectivePrice ?? product.price;
+  const availableStock = product.stock;
   const maxStock = Math.max(1, availableStock);
   const lineTotal = unitPrice * item.qty;
 
@@ -118,18 +115,13 @@ const CartRow = memo(function CartRow({
 
         <div className="min-w-0 flex-1 space-y-2">
           <Link
-            to={`/product/${product.slug}`}
+            to={productHref(product)}
             onClick={() => setCartOpen(false)}
             title={name}
             className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-lime-500"
           >
             {name}
           </Link>
-          {variant && (
-            <p className="break-words text-caption text-ink-muted">
-              {getLocalized(variant.label, lang)}
-            </p>
-          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Money amount={unitPrice} className="text-small font-medium text-ink-muted" />
             <QuantityStepper
@@ -317,20 +309,25 @@ export function CartDrawer() {
     }
   };
 
-  const cartProductIds = useMemo(
-    () => items.map((i) => i.productId),
+  const validationQuery = useCartValidation(items, cartOpen);
+  const priceCardItems = useMemo<AuthoritativePriceCardItem[]>(
+    () => items.map((item) => ({
+      type: item.variantId ? 'variant' : 'product',
+      id: item.variantId ?? item.productId,
+      qty: item.qty,
+    })),
     [items],
   );
-  const productsQuery = useProductsByIds(cartProductIds);
-  const validationQuery = useCartValidation(items, cartOpen);
+  const priceCardsQuery = useAuthoritativePriceCards(priceCardItems, cartOpen);
   const { data: settings } = useStoreSettings();
   const wholesaleTier = useWholesaleTier();
 
-  const allProducts = productsQuery.data ?? [];
-  const productsById: Record<string, PublicProduct> = {};
+  const allProducts = validationQuery.data?.products ?? [];
+  const productsByKey: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
-    productsById[p.id] = p;
+    productsByKey[catalogKeyFor(p)] = p;
   }
+  const priceCards = priceCardsQuery.data;
 
   const issues = validationQuery.data?.issues ?? [];
   const hasBlockingIssues = issues.some(
@@ -341,38 +338,24 @@ export function CartDrawer() {
   );
 
   const validItems = items.filter((i) => {
-    const p = productsById[i.productId];
-    if (!p || !p.active) return false;
-    const variant = i.variantId
-      ? p.variants?.find((v) => v.id === i.variantId)
-      : undefined;
-    const stock = variant?.stock ?? p.stock;
-    return stock > 0;
+    const p = productsByKey[cartLineKey(i)];
+    return Boolean(p?.active);
   });
 
   const subtotal = validItems.reduce((sum, item) => {
-    const p = productsById[item.productId];
+    const key = cartLineKey(item);
+    const p = productsByKey[key];
     if (!p) return sum;
-    const variant = item.variantId
-      ? p.variants?.find((v) => v.id === item.variantId)
-      : undefined;
-    const unitPrice = Math.max(
-      10,
-      resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
-    );
+    const unitPrice = priceCards?.get(key)?.effectivePrice ?? p.price;
     return sum + unitPrice * item.qty;
   }, 0);
-  const anyWholesaleLine = validItems.some((item) => {
-    const p = productsById[item.productId];
-    return (
-      p &&
-      resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).wholesaleApplied != null
-    );
-  });
+  const anyWholesaleLine = validItems.some((item) =>
+    Boolean(priceCards?.get(cartLineKey(item))?.tier),
+  );
 
   const { coupon, discount } = useCartCouponSync({
     subtotal,
-    productsReady: productsQuery.isSuccess,
+    productsReady: validationQuery.isSuccess && !priceCardsQuery.isLoading,
   });
   const total = Math.max(0, subtotal - discount);
   const vatRate = settings?.vatRate ?? 20;
@@ -475,13 +458,13 @@ export function CartDrawer() {
                 }
               />
             </div>
-          ) : productsQuery.isError ? (
-            <ErrorState onRetry={() => void productsQuery.refetch()} />
-          ) : productsQuery.isLoading && allProducts.length === 0 ? (
+          ) : validationQuery.isError ? (
+            <ErrorState onRetry={() => void validationQuery.refetch()} />
+          ) : validationQuery.isLoading && allProducts.length === 0 ? (
             <div className="space-y-3">
               {items.map((item) => (
                 <Skeleton
-                  key={`${item.productId}::${item.variantId ?? ''}`}
+                  key={cartLineKey(item)}
                   className="h-24 rounded-card border border-border-subtle"
                 />
               ))}
@@ -490,7 +473,7 @@ export function CartDrawer() {
             <div className="space-y-3">
               <AnimatePresence initial={false}>
                 {items.map((item) => {
-                  const rowKey = `${item.productId}::${item.variantId ?? ''}`;
+                  const rowKey = cartLineKey(item);
                   const rowIssues = issues.filter(
                     (issue) =>
                       issue.productId === item.productId &&
@@ -510,9 +493,9 @@ export function CartDrawer() {
                     >
                       <CartRow
                         item={item}
-                        product={productsById[item.productId]}
+                        product={productsByKey[rowKey]}
                         issues={rowIssues}
-                        tier={wholesaleTier}
+                        priceCard={priceCards?.get(rowKey)}
                         lang={lang}
                         onSetQty={handleSetQtyItem}
                         onRemove={handleRemoveItem}
@@ -591,7 +574,7 @@ export function CartDrawer() {
               <Button
                 type="button"
                 size="lg"
-                disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues || belowWholesaleMin}
+                disabled={validationQuery.isFetching || validationQuery.isError || priceCardsQuery.isLoading || priceCardsQuery.isError || validItems.length === 0 || hasBlockingIssues || belowWholesaleMin}
                 onClick={handleCheckout}
                 className="h-auto min-h-12 w-full whitespace-normal py-3 [&_svg]:size-6"
               >

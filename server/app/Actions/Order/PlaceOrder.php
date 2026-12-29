@@ -343,6 +343,13 @@ final class PlaceOrder
             /** @var Product $product */
             $product = $resolved['product'];
             $product->loadMissing(['translations', 'images']);
+            $variant = $resolved['variant'];
+            $images = $variant === null
+                ? $product->images->whereNull('variant_id')
+                : $product->images->where('variant_id', $variant->id);
+            if ($variant !== null && $images->isEmpty()) {
+                $images = $product->images->whereNull('variant_id');
+            }
 
             $lineTotal = (int) $line['line_total_minor'];
             $isLast = $index === count($lines) - 1;
@@ -364,7 +371,7 @@ final class PlaceOrder
                 'name_ru' => $product->translationValue('name', 'ru') ?? $product->sku,
                 'attributes_snapshot' => $this->attributeSnapshot($product),
                 'variant_config_snapshot' => $resolved['variant']?->combination,
-                'image_path' => $product->images->first()?->path,
+                'image_path' => $images->first()?->path,
                 'unit' => (string) $resolved['unit'],
                 'quantity' => $qty,
                 'unit_base_minor' => (int) $line['unit_base_minor'],

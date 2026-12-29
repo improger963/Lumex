@@ -49,6 +49,7 @@ export interface BackendOrderItem {
   productId: string | null;
   variantId: string | null;
   sku: string | null;
+  variantLabel?: LocalizedString | null;
   name: string | null;
   image: string | null;
   unit: string;
@@ -231,7 +232,9 @@ export function normalizeOrder(raw: BackendOrder): Order {
   const items: OrderItem[] = (raw.items ?? []).map((i) => ({
     productId: i.productId ?? i.sellableId,
     variantId: i.variantId ?? undefined,
+    variantLabel: i.variantLabel ?? undefined,
     sku: i.sku ?? null,
+    image: i.image ?? null,
     name: localized(i.name ?? i.sku),
     price: i.unitPrice,
     qty: i.quantity,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\WishlistItem;
 use Illuminate\Http\JsonResponse;
@@ -22,28 +23,29 @@ use Illuminate\Support\Facades\Validator;
  *   - `user:{userId}` — an account list: readable/writable only by its owner
  *     or staff holding the `customers` capability (support tools).
  *
- * Every product id is validated against the real catalog before it is stored,
+ * Every sellable id is validated against the real catalog before it is stored,
  * so a wishlist can never reference a record the storefront cannot resolve.
  */
 final class WishlistController extends Controller
 {
-    /** GET /wishlist?ownerKey=... — the scope's product ids, newest first. */
+    /** GET /wishlist?ownerKey=... — the scope's sellable identities, newest first. */
     public function index(Request $request): JsonResponse
     {
         $ownerKey = $this->ownerKey($request->query('ownerKey'));
         $this->authorizeScope($request, $ownerKey);
 
         return response()->json([
-            'items' => $this->productIds(WishlistItem::query()->where('owner_key', $ownerKey)),
+            'items' => $this->items(WishlistItem::query()->where('owner_key', $ownerKey)),
         ]);
     }
 
-    /** POST /wishlist {ownerKey, productId} — add/remove, returns the full list. */
+    /** POST /wishlist {ownerKey, productId|variantId} — add/remove an exact sellable. */
     public function toggle(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'ownerKey' => 'required|string|max:100',
-            'productId' => 'required|integer|min:1',
+            'productId' => 'required_without:variantId|nullable|integer|min:1',
+            'variantId' => 'required_without:productId|nullable|integer|min:1',
         ]);
         if ($validator->fails()) {
             throw new ApiException(422, 'VALIDATION_ERROR', $validator->errors()->first());
@@ -52,14 +54,31 @@ final class WishlistController extends Controller
         $ownerKey = $this->ownerKey($request->input('ownerKey'));
         $this->authorizeScope($request, $ownerKey);
 
-        $productId = (int) $request->input('productId');
-        if (! Product::query()->whereKey($productId)->exists()) {
+        $variantId = $request->filled('variantId') ? (int) $request->input('variantId') : null;
+        $productId = $request->filled('productId') ? (int) $request->input('productId') : null;
+
+        if ($variantId !== null) {
+            $variant = ProductVariant::query()
+                ->whereKey($variantId)
+                ->where('is_active', true)
+                ->first();
+            if ($variant === null) {
+                throw new ApiException(404, 'VARIANT_NOT_FOUND', 'Variant does not exist or is inactive');
+            }
+            if ($productId !== null && (int) $variant->product_id !== $productId) {
+                throw new ApiException(422, 'VARIANT_PRODUCT_MISMATCH', 'Variant does not belong to product');
+            }
+            $productId = (int) $variant->product_id;
+        }
+
+        if ($productId === null || ! Product::query()->published()->whereKey($productId)->exists()) {
             throw new ApiException(404, 'PRODUCT_NOT_FOUND', 'Product does not exist');
         }
 
         $existing = WishlistItem::query()
             ->where('owner_key', $ownerKey)
             ->where('product_id', $productId)
+            ->where('variant_id', $variantId)
             ->first();
 
         if ($existing !== null) {
@@ -69,13 +88,14 @@ final class WishlistController extends Controller
             WishlistItem::query()->create([
                 'owner_key' => $ownerKey,
                 'product_id' => $productId,
+                'variant_id' => $variantId,
             ]);
             $added = true;
         }
 
         return response()->json([
             'added' => $added,
-            'items' => $this->productIds(WishlistItem::query()->where('owner_key', $ownerKey)),
+            'items' => $this->items(WishlistItem::query()->where('owner_key', $ownerKey)),
         ]);
     }
 
@@ -109,35 +129,48 @@ final class WishlistController extends Controller
         $targetKey = "user:{$userId}";
         $existing = WishlistItem::query()
             ->where('owner_key', $targetKey)
-            ->pluck('product_id')
+            ->get(['product_id', 'variant_id'])
+            ->map(fn (WishlistItem $row): string => $row->variant_id === null
+                ? (string) $row->product_id
+                : 'variant:'.$row->variant_id)
             ->flip();
 
         foreach (WishlistItem::query()->where('owner_key', $guestKey)->cursor() as $row) {
-            if ($existing->has($row->product_id)) {
+            $identity = $row->variant_id === null
+                ? (string) $row->product_id
+                : 'variant:'.$row->variant_id;
+            if ($existing->has($identity)) {
                 continue;
             }
             WishlistItem::query()->updateOrCreate(
-                ['owner_key' => $targetKey, 'product_id' => $row->product_id],
+                [
+                    'owner_key' => $targetKey,
+                    'product_id' => $row->product_id,
+                    'variant_id' => $row->variant_id,
+                ],
             );
+            $existing->put($identity, true);
         }
 
         WishlistItem::query()->where('owner_key', $guestKey)->delete();
 
         return response()->json([
-            'items' => $this->productIds(WishlistItem::query()->where('owner_key', $targetKey)),
+            'items' => $this->items(WishlistItem::query()->where('owner_key', $targetKey)),
         ]);
     }
 
     /**
      * @return array<string>
      */
-    private function productIds($query): array
+    private function items($query): array
     {
         return $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->pluck('product_id')
-            ->map(fn ($id) => (string) $id)
+            ->get(['product_id', 'variant_id'])
+            ->map(fn (WishlistItem $row): string => $row->variant_id === null
+                ? (string) $row->product_id
+                : 'variant:'.$row->variant_id)
             ->all();
     }
 

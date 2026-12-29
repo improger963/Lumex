@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBrands } from '../../hooks/useBrands';
-import { useProductsByIds } from '../../hooks/useProducts';
+import { useSellables } from '../../hooks/useProducts';
 import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
 import { ProductGrid } from './ProductGrid';
 import { EditorialHeader } from '../common/EditorialHeader';
+import { catalogKeyFor, normalizeCatalogKey } from '../../lib/utils';
 
 type RecentlyViewedStripProps = {
   excludeProductId?: string;
@@ -24,13 +25,17 @@ export function RecentlyViewedStrip({
 
   const ids = useMemo(
     () =>
-      rawIds
-        .filter((id) => Boolean(id) && id !== excludeProductId && !excludeProductIds?.includes(id))
-        .slice(0, limit),
+      Array.from(
+        new Set(
+          rawIds
+            .map(normalizeCatalogKey)
+            .filter((id) => Boolean(id) && id !== excludeProductId && !excludeProductIds?.includes(id)),
+        ),
+      ).slice(0, limit),
     [rawIds, excludeProductId, excludeProductIds, limit]
   );
 
-  const productsQuery = useProductsByIds(ids);
+  const productsQuery = useSellables(ids);
   const brandsQuery = useBrands();
   const products = productsQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
@@ -40,7 +45,7 @@ export function RecentlyViewedStrip({
   );
 
   const orderedProducts = useMemo(() => {
-    const map = new Map(products.filter((p) => p.active).map((p) => [p.id, p]));
+    const map = new Map(products.filter((p) => p.active).map((p) => [catalogKeyFor(p), p]));
     return ids
       .map((id) => map.get(id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));

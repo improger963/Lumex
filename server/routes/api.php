@@ -221,6 +221,7 @@ Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function
  | ---------------------------------------------------------------------- */
 Route::prefix('catalog')->group(function (): void {
     Route::get('products', [CatalogController::class, 'indexProduct']);
+    Route::get('sellables', [CatalogController::class, 'sellables']);
     Route::get('best-sellers', [CatalogController::class, 'bestSellers']);
     // Registered before the {identifier} catch-all: "by-ids" is a valid identifier
     // character-wise, so the static segment must win the match (§ route order).

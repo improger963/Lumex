@@ -1,3 +1,4 @@
+import { normalizeCatalogKey } from '../../lib/utils';
 import { request } from './client';
 
 /**
@@ -6,8 +7,8 @@ import { request } from './client';
  * them to localStorage so the UI survives a fast reload, exactly as in demo
  * mode (§6: server is the authority, local mirror is UI convenience).
  *
- * Shapes mirror WishlistController: `items` is always an array of product id
- * strings, newest first.
+ * Shapes mirror WishlistController: `items` contains stable sellable tokens,
+ * newest first. Legacy numeric base-product ids are normalized client-side.
  */
 
 export async function fetchWishlist(ownerKey: string): Promise<string[]> {
@@ -16,18 +17,27 @@ export async function fetchWishlist(ownerKey: string): Promise<string[]> {
     anonymous: true,
   });
 
-  return res.items;
+  return res.items.map(normalizeCatalogKey);
 }
 
 export async function toggleWishlist(
   ownerKey: string,
-  productId: string | number,
+  sellable: string | number,
 ): Promise<{ added: boolean; items: string[] }> {
-  return request<{ added: boolean; items: string[] }>('/wishlist', {
+  const token = normalizeCatalogKey(String(sellable));
+  const variant = /^variant:(\d+)$/.exec(token);
+  const product = /^product:(\d+)$/.exec(token);
+  const body = variant
+    ? { ownerKey, variantId: Number(variant[1]) }
+    : { ownerKey, productId: Number(product?.[1] ?? token) };
+
+  const res = await request<{ added: boolean; items: string[] }>('/wishlist', {
     method: 'POST',
-    body: { ownerKey, productId: Number(productId) },
+    body,
     anonymous: true,
   });
+
+  return { added: res.added, items: res.items.map(normalizeCatalogKey) };
 }
 
 export async function mergeWishlist(
@@ -39,5 +49,5 @@ export async function mergeWishlist(
     body: { guestOwnerKey, userId: Number(userId) },
   });
 
-  return res.items;
+  return res.items.map(normalizeCatalogKey);
 }

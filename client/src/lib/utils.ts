@@ -98,6 +98,35 @@ export function getLocalized(
   return value[locale] || value.hy || value.ru;
 }
 
+type CatalogIdentity = {
+  id: string;
+  slug: string;
+  catalogKey?: string;
+  parentProductId?: string;
+  variantId?: string | null;
+  sellableType?: 'product' | 'variant';
+  sellableId?: string;
+};
+
+/** Stable identity for one visible catalog card, including legacy parent rows. */
+export function catalogKeyFor(product: CatalogIdentity): string {
+  return product.catalogKey
+    ?? `${product.sellableType ?? 'product'}:${product.sellableId ?? product.id}`;
+}
+
+/** Parent route stays canonical; the exact variant is a query selection on it. */
+export function productHref(product: CatalogIdentity): string {
+  const variantId = product.variantId ?? undefined;
+  return variantId
+    ? `/product/${product.slug}?variant=${encodeURIComponent(variantId)}`
+    : `/product/${product.slug}`;
+}
+
+/** Legacy numeric saved ids are parent products; arbitrary demo ids stay intact. */
+export function normalizeCatalogKey(value: string): string {
+  return /^\d+$/.test(value) ? `product:${value}` : value;
+}
+
 const HY_MONTHS_GENITIVE: Record<string, string> = {
   հունվար: 'հունվարի',
   փետրվար: 'փետրվարի',

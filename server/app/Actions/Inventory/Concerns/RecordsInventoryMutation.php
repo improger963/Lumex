@@ -112,7 +112,7 @@ trait RecordsInventoryMutation
      *
      * @param  list<string>  $families
      */
-    protected function invalidateInventory(CatalogCache $cache, array $families = ['availability', 'lowstock', 'product', 'filters']): void
+    protected function invalidateInventory(CatalogCache $cache, array $families = ['availability', 'lowstock', 'product', 'filters', 'search']): void
     {
         foreach ($families as $family) {
             $cache->forgetFamily($family);

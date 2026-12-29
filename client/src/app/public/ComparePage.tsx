@@ -14,13 +14,13 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
-import { useProductsByIds } from '../../hooks/useProducts';
+import { useSellables } from '../../hooks/useProducts';
 import { overlayAuthoritativePrice, useAuthoritativePriceCard } from '../../hooks/usePricing';
 import { PriceCardBatchProvider } from '../../hooks/usePriceCardBatch';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import type { WholesaleTierInput } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
-import { cn, getLocalized } from '../../lib/utils';
+import { catalogKeyFor, cn, getLocalized, normalizeCatalogKey, productHref } from '../../lib/utils';
 import type { Brand, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
 import { useCompareStore } from '../../store/compareStore';
@@ -45,12 +45,19 @@ function ComparePriceCell({
   product: PublicProduct;
   wholesaleTier: WholesaleTierInput | undefined;
   inCart: boolean;
-  onAdd: (productId: string, qty?: number, options?: { expectedPrice?: number }) => void;
+  onAdd: (
+    productId: string,
+    qty?: number,
+    options?: { expectedPrice?: number; variantId?: string },
+  ) => void;
 }) {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const resolved = resolveCatalogPricing(product, Date.now(), wholesaleTier);
-  const { data: priceCard } = useAuthoritativePriceCard('product', product.id);
+  const { data: priceCard } = useAuthoritativePriceCard(
+    product.sellableType ?? 'product',
+    product.sellableId ?? product.id,
+  );
   const display = overlayAuthoritativePrice(
     {
       price: resolved.price,
@@ -63,7 +70,7 @@ function ComparePriceCell({
   const hasActiveDiscount =
     display.discountStatus === 'active' && display.basePrice > display.price;
   return (
-    <td key={product.id} className="border-l border-border-subtle px-4 py-4 align-top">
+    <td key={catalogKeyFor(product)} className="border-l border-border-subtle px-4 py-4 align-top">
       <PriceBlock
         price={display.price}
         originalPrice={hasActiveDiscount ? display.basePrice : undefined}
@@ -75,7 +82,7 @@ function ComparePriceCell({
         type="button"
         disabled={product.stock <= 0}
         onClick={() => {
-          onAdd(product.id, 1, { expectedPrice: display.price });
+          onAdd(product.id, 1, { expectedPrice: display.price, variantId: product.variantId ?? undefined });
           toast.success(t('toast.addedToCart'));
         }}
         className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none [&_svg]:size-5"
@@ -101,8 +108,12 @@ export function ComparePage() {
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const wholesaleTier = useWholesaleTier();
 
+  const normalizedCompareIds = useMemo(
+    () => Array.from(new Set(compareIds.map(normalizeCatalogKey))),
+    [compareIds],
+  );
   const brandsQuery = useBrands();
-  const productsQuery = useProductsByIds(compareIds, true);
+  const productsQuery = useSellables(normalizedCompareIds);
 
   // User-state page: canonical stays self-referencing but it is never indexed.
   usePageSeo({
@@ -119,16 +130,16 @@ export function ComparePage() {
   }, [brandsQuery.data]);
 
   const orderedProducts = useMemo(() => {
-    const byId = new Map((productsQuery.data ?? []).map((p) => [p.id, p]));
-    return compareIds
-      .map((id) => byId.get(id))
+    const byKey = new Map((productsQuery.data ?? []).map((p) => [catalogKeyFor(p), p]));
+    return normalizedCompareIds
+      .map((id) => byKey.get(id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
-  }, [productsQuery.data, compareIds]);
+  }, [productsQuery.data, normalizedCompareIds]);
 
   // The comparison column prices resolve through one batched card read, the same
   // scope the product grid uses (see usePriceCardBatch).
   const comparePriceCardItems = useMemo(
-    () => orderedProducts.map((p) => `product:${p.id}`),
+    () => orderedProducts.map(catalogKeyFor),
     [orderedProducts],
   );
 
@@ -177,7 +188,7 @@ export function ComparePage() {
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 className="font-heading text-h1 font-bold text-ink">{t('compare.title')}</h1>
             <p className="text-small text-ink-muted" aria-live="polite">
-              {t('compare.selectedCount', { count: compareIds.length })}
+              {t('compare.selectedCount', { count: normalizedCompareIds.length })}
             </p>
           </div>
           <p className="text-small text-ink-muted">{t('compare.subtitle')}</p>
@@ -187,7 +198,7 @@ export function ComparePage() {
             {t('nav.catalog')}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
-          {compareIds.length > 0 && (
+          {normalizedCompareIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-4">
               <label
                 htmlFor="compare-only-diff"
@@ -216,9 +227,9 @@ export function ComparePage() {
         </div>
       </header>
 
-      {productsQuery.isSuccess && !productsQuery.isPlaceholderData && compareIds.length > orderedProducts.length && (
+      {productsQuery.isSuccess && !productsQuery.isPlaceholderData && normalizedCompareIds.length > orderedProducts.length && (
         <p role="status" className="rounded-control bg-surface-muted px-4 py-3 text-small text-ink-muted">
-          {t('catalog.unavailableCount', { count: compareIds.length - orderedProducts.length })}
+          {t('catalog.unavailableCount', { count: normalizedCompareIds.length - orderedProducts.length })}
         </p>
       )}
       {orderedProducts.length > 1 && (
@@ -230,7 +241,7 @@ export function ComparePage() {
 
       {productsQuery.isError ? (
         <ErrorState onRetry={() => void productsQuery.refetch()} />
-      ) : productsQuery.isLoading && compareIds.length > 0 ? (
+      ) : productsQuery.isLoading && normalizedCompareIds.length > 0 ? (
         <Skeleton className="h-96 w-full rounded-card lumex-shimmer" />
       ) : orderedProducts.length === 0 ? (
         <EmptyState
@@ -254,7 +265,7 @@ export function ComparePage() {
           >
             <colgroup>
               <col className="w-[var(--compare-label)]" />
-              {orderedProducts.map((product) => <col key={product.id} />)}
+              {orderedProducts.map((product) => <col key={catalogKeyFor(product)} />)}
             </colgroup>
             <thead>
               <tr className="border-b border-border-subtle align-top">
@@ -264,11 +275,11 @@ export function ComparePage() {
                 {orderedProducts.map((product) => {
                   const name = getLocalized(product.name, lang);
                   return (
-                    <th scope="col" key={product.id} className="border-l border-border-subtle p-3 text-left font-normal sm:p-4">
+                    <th scope="col" key={catalogKeyFor(product)} className="border-l border-border-subtle p-3 text-left font-normal sm:p-4">
                       <div className="space-y-3">
                         <div className="relative">
                           <Link
-                            to={`/product/${product.slug}`}
+                            to={productHref(product)}
                             className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface-muted"
                           >
                             <LumexImage
@@ -282,7 +293,7 @@ export function ComparePage() {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => removeCompare(product.id)}
+                            onClick={() => removeCompare(catalogKeyFor(product))}
                             aria-label={`${t('compare.remove')}: ${name}`}
                             title={t('compare.remove')}
                             className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none"
@@ -291,7 +302,7 @@ export function ComparePage() {
                           </button>
                         </div>
                         <Link
-                          to={`/product/${product.slug}`}
+                          to={productHref(product)}
                           title={name}
                           className="line-clamp-2 block min-h-[2.9em] font-heading text-product text-ink hover:text-ink"
                         >
@@ -312,10 +323,13 @@ export function ComparePage() {
                 <PriceCardBatchProvider items={comparePriceCardItems}>
                   {orderedProducts.map((p) => (
                     <ComparePriceCell
-                      key={p.id}
+                      key={catalogKeyFor(p)}
                       product={p}
                       wholesaleTier={wholesaleTier}
-                      inCart={cartItems.some((item) => item.productId === p.id)}
+                      inCart={cartItems.some((item) =>
+                        item.productId === p.id &&
+                        (item.variantId ?? undefined) === (p.variantId ?? undefined),
+                      )}
                       onAdd={addToCart}
                     />
                   ))}
@@ -326,7 +340,7 @@ export function ComparePage() {
                   {t('compare.brandRow')}
                 </th>
                 {orderedProducts.map((p) => (
-                  <td key={p.id} className="border-l border-border-subtle px-4 py-3 font-medium text-ink">
+                  <td key={catalogKeyFor(p)} className="border-l border-border-subtle px-4 py-3 font-medium text-ink">
                     {brandsById[p.brandId]?.name ?? '—'}
                   </td>
                 ))}
@@ -336,7 +350,7 @@ export function ComparePage() {
                   {t('compare.skuRow')}
                 </th>
                 {orderedProducts.map((p) => (
-                  <td key={p.id} className="border-l border-border-subtle px-4 py-3 font-mono text-caption text-ink-muted">
+                  <td key={catalogKeyFor(p)} className="border-l border-border-subtle px-4 py-3 font-mono text-caption text-ink-muted">
                     {p.sku}
                   </td>
                 ))}
@@ -346,7 +360,7 @@ export function ComparePage() {
                   {t('compare.stockRow')}
                 </th>
                 {orderedProducts.map((p) => (
-                  <td key={p.id} className="border-l border-border-subtle px-4 py-3">
+                  <td key={catalogKeyFor(p)} className="border-l border-border-subtle px-4 py-3">
                     <StockBadge stock={p.stock} threshold={p.lowStockThreshold} />
                   </td>
                 ))}
@@ -356,7 +370,7 @@ export function ComparePage() {
                   {t('compare.ratingRow')}
                 </th>
                 {orderedProducts.map((p) => (
-                  <td key={p.id} className="border-l border-border-subtle px-4 py-3 text-caption text-ink">
+                  <td key={catalogKeyFor(p)} className="border-l border-border-subtle px-4 py-3 text-caption text-ink">
                     {(p.reviewCount ?? 0) > 0 ? (
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         <Star className="size-3.5 fill-status-warning text-status-warning" />

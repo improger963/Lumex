@@ -105,7 +105,7 @@ export type ProductVariant = {
   skuSuffix?: string;
   /** Swatch colour ("#rrggbb") for professional colour selectors; null when unset. */
   colorHex?: string | null;
-  /** Full variant SKU — admin projection only; the public shape exposes just the suffix. */
+  /** Full variant SKU — public catalog cards and the admin projection expose it. */
   sku?: string;
   /** Structured attribute combination that produced this variant. */
   combination?: Record<string, unknown>;
@@ -115,6 +115,9 @@ export type ProductVariant = {
   cost?: number | null;
   /** Variant-specific image URLs in gallery order. */
   images?: string[];
+  /** Resolved inherited specifications with this variant's overrides. */
+  specs?: ProductSpec[];
+  attributes?: ProductAttributes;
 };
 
 /**
@@ -312,8 +315,17 @@ export type PublicProduct = Omit<
   'cost' | 'markupPercent' | 'internalCode'
 > & {
   activePromoSource?: 'product' | 'category' | 'brand';
+  /** Stable storefront identity; parent id remains available as `id`. */
+  catalogKey?: string;
+  parentProductId?: string;
+  variantId?: string | null;
+  sellableType?: 'product' | 'variant';
+  sellableId?: string;
   /** Resolved pricing produced by the pricing engine (single source of truth). */
   pricing?: PricingSummary;
+  originalPrice?: number;
+  discountPercent?: number;
+  discountStatus?: DiscountStatus | null;
 };
 
 export type AdminProduct = Product & {
@@ -407,6 +419,8 @@ export type OrderItem = {
    * Demo-mode lines have none.
    */
   sku?: string | null;
+  /** Image frozen on the order line at placement. */
+  image?: string | null;
   name: LocalizedString;
   price: number;
   qty: number;
@@ -935,6 +949,8 @@ export type GetProductsParams = {
   maxPrice?: number;
   inStock?: boolean;
   discounted?: boolean;
+  /** Expand active variants before pagination (storefront lists only). */
+  expanded?: boolean;
   stock?: 'low' | 'out';
   incomingOnly?: boolean;
   status?: 'all' | 'active' | 'inactive';

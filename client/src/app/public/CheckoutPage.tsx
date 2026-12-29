@@ -9,6 +9,7 @@ import { AlertTriangle, ArrowRight, Banknote, Check, ChevronDown, CreditCard, In
 import { toast } from 'sonner';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
+import { useAuthoritativePriceCards, type AuthoritativePriceCardItem } from '../../hooks/usePricing';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useAuthStore } from '../../store/authStore';
@@ -16,7 +17,6 @@ import { useUiStore } from '../../store/uiStore';
 import { useWishlistStore } from '../../store/wishlistStore';
 import { useMyAddresses } from '../../hooks/useAddresses';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
-import { useProductsByIds } from '../../hooks/useProducts';
 import {
   useDeliveryNow,
   useDeliveryTranslate,
@@ -36,7 +36,6 @@ import { visiblePaymentMethodsFor } from '../../lib/paymentVisibility';
 import {
   calculateShippingCost,
   computeIncludedVat,
-  resolveCatalogPricing,
 } from '../../lib/pricing';
 import {
   cartHasSplitShipments,
@@ -47,7 +46,7 @@ import {
   resolveShippingMethodConfig,
 } from '../../lib/delivery';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
-import { formatAmd, getLocalized, cn } from '../../lib/utils';
+import { catalogKeyFor, formatAmd, getLocalized, cn } from '../../lib/utils';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { confirmationTotal, placeBackendOrder } from '../../lib/backendCheckout';
 import { usePageSeo } from '../../lib/seo';
@@ -63,6 +62,18 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
 import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { Stepper } from '../../components/common/Stepper';
+import type { BackendPriceCard } from '../../services/http/pricing';
+
+function cartLineKey(item: { productId: string; variantId?: string }): string {
+  return item.variantId ? `variant:${item.variantId}` : `product:${item.productId}`;
+}
+
+function volumeTierSavings(card: BackendPriceCard | null | undefined, qty: number): number {
+  if (!card?.tier || typeof card.tier !== 'object') return 0;
+  const previousMinor = (card.tier as { previous_minor?: unknown }).previous_minor;
+  if (typeof previousMinor !== 'number' || !Number.isFinite(previousMinor)) return 0;
+  return Math.max(0, previousMinor / 100 - card.effectivePrice) * qty;
+}
 
 const DRAFT_KEY = 'lumex_checkout_draft';
 
@@ -145,15 +156,22 @@ export function CheckoutPage() {
     [settings?.enabledPaymentMethods],
   );
 
-  const cartProductIds = useMemo(
-    () => items.map((i) => i.productId),
+  const validationQuery = useCartValidation(items);
+  const priceCardItems = useMemo<AuthoritativePriceCardItem[]>(
+    () => items.map((item) => ({
+      type: item.variantId ? 'variant' : 'product',
+      id: item.variantId ?? item.productId,
+      qty: item.qty,
+    })),
     [items],
   );
-  const productsQuery = useProductsByIds(cartProductIds);
-  const validationQuery = useCartValidation(items);
+  const priceCardsQuery = useAuthoritativePriceCards(priceCardItems);
 
-  const allProducts = productsQuery.data ?? [];
-  const productsById = Object.fromEntries(allProducts.map((p) => [p.id, p]));
+  const allProducts = validationQuery.data?.products ?? [];
+  const sellablesByKey: Record<string, PublicProduct> = Object.fromEntries(
+    allProducts.map((p) => [catalogKeyFor(p), p]),
+  );
+  const priceCards = priceCardsQuery.data;
 
   const validationIssues = validationQuery.data?.issues ?? [];
   const priceChangeIssues = validationIssues.filter(
@@ -167,12 +185,8 @@ export function CheckoutPage() {
   );
 
   const validItems = items.filter((i) => {
-    const p = productsById[i.productId];
+    const p = sellablesByKey[cartLineKey(i)];
     if (!p || !p.active) return false;
-    const variant = i.variantId
-      ? p.variants?.find((v) => v.id === i.variantId)
-      : undefined;
-    if (variant && typeof variant.stock === 'number') return variant.stock > 0;
     // Zero stock is still sellable when the store allows pre-orders.
     return estimateDelivery(
       p,
@@ -277,22 +291,14 @@ export function CheckoutPage() {
 
   const { subtotal, wholesaleSavings } = validItems.reduce(
     (acc, item) => {
-      const p = productsById[item.productId];
+      const key = cartLineKey(item);
+      const p = sellablesByKey[key];
       if (!p) return acc;
-      const variant = item.variantId
-        ? p.variants?.find((v) => v.id === item.variantId)
-        : undefined;
-      const delta = variant?.priceDelta ?? 0;
-      // p.price is already resolved server-side (promotion applied); re-running
-      // the catalog resolver only applies the wholesale tier once on top.
-      const baseUnit = Math.max(10, p.price + delta);
-      const tieredUnit = Math.max(
-        10,
-        resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + delta,
-      );
+      const card = priceCards?.get(key);
+      const unitPrice = card?.effectivePrice ?? p.price;
       return {
-        subtotal: acc.subtotal + tieredUnit * item.qty,
-        wholesaleSavings: acc.wholesaleSavings + (baseUnit - tieredUnit) * item.qty,
+        subtotal: acc.subtotal + unitPrice * item.qty,
+        wholesaleSavings: acc.wholesaleSavings + volumeTierSavings(card, item.qty),
       };
     },
     { subtotal: 0, wholesaleSavings: 0 },
@@ -318,11 +324,11 @@ export function CheckoutPage() {
   const deliveryLines = useMemo(() => {
     const lines: { product: PublicProduct; quantity: number }[] = [];
     for (const item of validItems) {
-      const p = productsById[item.productId];
+      const p = sellablesByKey[cartLineKey(item)];
       if (p) lines.push({ product: p, quantity: item.qty });
     }
     return lines;
-  }, [validItems, productsById]);
+  }, [validItems, sellablesByKey]);
 
   const cartPromise = useMemo(
     () =>
@@ -343,7 +349,7 @@ export function CheckoutPage() {
   const lineLabels = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of validItems) {
-      const p = productsById[item.productId];
+      const p = sellablesByKey[cartLineKey(item)];
       if (!p) continue;
       const estimate = estimateDelivery(
         p,
@@ -354,14 +360,14 @@ export function CheckoutPage() {
         settings,
       );
       map.set(
-        `${item.productId}::${item.variantId ?? ''}`,
+        cartLineKey(item),
         formatDeliveryLabel(estimate, deliveryTranslate, lang),
       );
     }
     return map;
   }, [
     validItems,
-    productsById,
+    sellablesByKey,
     selectedMethod,
     selectedRegionId,
     deliveryNow,
@@ -472,7 +478,7 @@ export function CheckoutPage() {
 
   const { coupon, discount } = useCartCouponSync({
     subtotal,
-    productsReady: productsQuery.isSuccess,
+    productsReady: validationQuery.isSuccess && !priceCardsQuery.isLoading,
   });
   const total = Math.max(0, subtotal - discount + shippingCost);
   const vatRate = settings?.vatRate ?? 20;
@@ -513,7 +519,7 @@ export function CheckoutPage() {
   };
 
   const onSubmit = async (values: OrderFormValues) => {
-    if (submissionRef.current || orderCompletedRef.current || productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues) {
+    if (submissionRef.current || orderCompletedRef.current || validationQuery.isFetching || validationQuery.isError || priceCardsQuery.isLoading || priceCardsQuery.isError || validItems.length === 0 || hasBlockingIssues) {
       return;
     }
 
@@ -571,7 +577,7 @@ export function CheckoutPage() {
         const isPickup = values.shipping.method === 'pickup';
         const placed = await placeBackendOrder({
           lines: validItems.map((i) => ({ productId: i.productId, variantId: i.variantId, qty: i.qty })),
-          productsById,
+          sellablesByKey,
           couponCode: coupon?.code,
           contact: values.customer,
           deliveryMethod: values.shipping.method,
@@ -699,20 +705,13 @@ export function CheckoutPage() {
     <>
       <div className="max-h-72 space-y-3 divide-y divide-border-subtle overflow-y-auto overscroll-contain pr-1">
         {validItems.map((item) => {
-          const p = productsById[item.productId];
+          const p = sellablesByKey[cartLineKey(item)];
           if (!p) return null;
           const name = getLocalized(p.name, lang);
-          const variant = item.variantId
-            ? p.variants?.find((v) => v.id === item.variantId)
-            : undefined;
-          const unitPrice = Math.max(
-            10,
-            resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price +
-              (variant?.priceDelta ?? 0),
-          );
+          const unitPrice = priceCards?.get(cartLineKey(item))?.effectivePrice ?? p.price;
           return (
             <div
-              key={`${item.productId}::${item.variantId ?? ''}`}
+              key={cartLineKey(item)}
               className="flex flex-wrap items-start gap-3 pt-3 first:pt-0"
             >
               <div className="size-14 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1">
@@ -728,20 +727,13 @@ export function CheckoutPage() {
                 <p title={name} className="line-clamp-2 break-words text-small font-medium text-ink">
                   {name}
                 </p>
-                {variant && (
-                  <p className="break-words text-caption text-ink-muted">
-                    {getLocalized(variant.label, lang)}
-                  </p>
-                )}
                 <p className="text-caption text-ink-muted tabular-nums">
                   {t('cart.qtyTimes', { count: item.qty })}
                 </p>
-                {lineLabels.get(`${item.productId}::${item.variantId ?? ''}`) && (
+                {lineLabels.get(cartLineKey(item)) && (
                   <p className="text-caption text-ink-muted">
                     {t('delivery.cart.lineEstimate', {
-                      label: lineLabels.get(
-                        `${item.productId}::${item.variantId ?? ''}`,
-                      ),
+                      label: lineLabels.get(cartLineKey(item)),
                     })}
                   </p>
                 )}
@@ -980,7 +972,7 @@ export function CheckoutPage() {
         </div>
       )}
 
-      {productsQuery.isError && <ErrorState onRetry={() => void productsQuery.refetch()} />}
+      {validationQuery.isError && <ErrorState onRetry={() => void validationQuery.refetch()} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8">
         <div className="min-w-0 space-y-4">
@@ -1605,7 +1597,8 @@ export function CheckoutPage() {
                 disabled={
                   submitting ||
                   completedSteps.length < 3 ||
-                  productsQuery.isFetching || productsQuery.isError ||
+                  validationQuery.isFetching || validationQuery.isError ||
+                  priceCardsQuery.isLoading || priceCardsQuery.isError ||
                   validItems.length === 0 ||
                   hasBlockingIssues ||
                   belowWholesaleMin
@@ -1669,7 +1662,8 @@ export function CheckoutPage() {
                 loading={submitting}
                 disabled={
                   submitting ||
-                  productsQuery.isFetching || productsQuery.isError ||
+                  validationQuery.isFetching || validationQuery.isError ||
+                  priceCardsQuery.isLoading || priceCardsQuery.isError ||
                   validItems.length === 0 ||
                   hasBlockingIssues ||
                   belowWholesaleMin

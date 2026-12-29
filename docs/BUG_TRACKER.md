@@ -1517,6 +1517,85 @@ gates. Final manual acceptance stays with the operator.
 
 ---
 
+## BUG-016 — Active product variants are hidden from the storefront catalog
+
+- **Severity:** P1 scope change. Variants were selectable only inside the product
+  detail page, while the storefront requires each active variant to be an
+  independently filterable, priceable and purchasable catalog card. The admin
+  must continue managing one parent product with its existing variants.
+- **Root cause:** the public list/search projection paginated `Product` records
+  only. Variants were nested detail data, so parent-level pagination, facets,
+  price sorting, search, stock and add-to-cart identity could not represent a
+  variant as its own visible catalog item.
+- **Implemented changes:**
+  1. Added an opt-in expanded catalog projection that emits the real base product
+     exactly once plus every eligible active variant of published active parents.
+     Each item carries a stable `product:{id}` / `variant:{id}` identity, parent
+     and sellable IDs, localized resolved name, exact SKU, media, specifications,
+     effective/original/discount pricing and exact sellable availability.
+  2. Expansion now happens before filtering, facet counting, price sorting, search
+     and pagination. Legacy raw variant combinations are projected read-only into
+     specification and color facets; typed attribute definitions remain
+     authoritative. Parent-level APIs remain the default unless `expanded=1` is
+     requested, and exact-sellable lookup is available through
+     `GET /api/v1/catalog/sellables`.
+  3. Storefront grids now use composite identities for React keys, recently
+     viewed items, comparison, wishlist entries, cart lines and authoritative
+     batched price-card lookups. Variant cards link to the existing product route
+     with `?variant={variantId}`; direct links, refresh, navigation and in-page
+     switching preserve the exact selection and variant media.
+  4. Cart, drawer, checkout and order resources preserve parent/variant identity,
+     exact SKU and variant image. Order lines keep the purchased variant label and
+     image snapshot. An additive wishlist migration stores nullable `variant_id`
+     while preserving legacy numeric IDs.
+  5. Variant creation, lifecycle, image, price and inventory changes use the
+     existing catalog/facet/search/availability/pricing invalidation mechanisms.
+- **Verification (live API, live MySQL and browser):**
+  - `php -l` passed on every changed PHP file, including both new PHP files;
+    `npm --prefix client run lint` (`tsc --noEmit`) passed; `git diff --check`
+    passed.
+  - Expanded catalog returned **5** unique cards: `product:1`, `product:2`,
+    `product:3`, `product:4`, `variant:1`. Three pages of size 2 returned the same
+    five identities in order with no duplicate or skipped card.
+  - Price ascending/descending sorting matched the displayed effective prices.
+    The batched price-card response matched catalog `price`, `originalPrice` and
+    `discountPercent` for every card. Real values: base `106,940` from `178,230`;
+    black variant `106,190` from `176,990`; both `-40%`.
+  - Discount and in-stock filters returned all five currently eligible discounted,
+    available cards. Armenian color search `Սև`, SKU search `V343562-C`, typed
+    color filter and `specKeys[]=Գույն::Սև` each returned only `variant:1`.
+    Expanded facets reported `categoryCounts.9 = 5`, brand count `5`, stock count
+    `5`, price range `97,830–131,160 AMD`, and `Գույն → Սև` count `1`.
+  - A real guest cart accepted `product:1` and `variant:1` as separate lines with
+    SKUs `V343562` and `V343562-C`, distinct parent/variant images, unit prices
+    `106,940` and `106,190`, and total `213,130 AMD`. Checkout quotation preserved
+    both line IDs, identities, images, prices and totals. The test cart was
+    cleared; no order was placed.
+  - Browser: catalog rendered five cards; the black card had the exact direct URL,
+    SKU, image and price. Color filtering returned one card. The variant PDP
+    preserved selection, image, SKU and price after refresh and after switching
+    base → variant → base. The cart drawer showed the exact `variant:1` line. No
+    React duplicate-key errors occurred; the only failed request was the expected
+    guest `GET /api/v1/auth/me` 401.
+- **Remaining limitations / operator notes:**
+  - No real order was placed, so placement/invoice identity was checked through the
+    live checkout quote, code paths and order resources rather than a completed
+    purchase.
+  - Actual admin variant mutations were not executed against business data;
+    invalidation wiring was inspected but runtime invalidation after those writes
+    remains for operator acceptance.
+  - Legacy raw combination values without typed translations are shown with the
+    same stored value in Armenian and Russian; axis labels are localized.
+  - The browser reported one pre-existing accessibility warning when opening the
+    cart drawer: `Blocked aria-hidden on an element because its descendant
+    retained focus.` It is unrelated to variant identity and was not changed in
+    this scope.
+- **Status:** IMPLEMENTED, machine-verified plus live API and browser checks.
+  Final manual acceptance stays with the operator, who alone can mark this issue
+  VERIFIED.
+
+---
+
 # FINAL STABILIZATION AUDIT — 2026-12-21
 
 Findings of the end-to-end system-stabilization audit. Every entry below was

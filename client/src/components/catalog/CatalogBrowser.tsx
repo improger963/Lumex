@@ -209,7 +209,7 @@ export function CatalogBrowser({
             .slice(0, 6),
         };
       })
-      .filter((g) => g.options.length >= 2)
+      .filter((g) => g.options.length >= 1)
       .slice(0, 4);
 
     return {

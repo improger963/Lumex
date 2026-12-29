@@ -42,7 +42,7 @@ final class AvailabilityService
      * Batch availability for published products.
      *
      * @param  list<int|string>  $productIds
-     * @return array<string, array{status: string, variants: array<string, string>, variant_qty: array<string, int>, available_qty: int}>
+     * @return array<string, array{status: string, variants: array<string, string>, variant_qty: array<string, int>, product_qty: int, product_status: string, available_qty: int}>
      */
     public function forProducts(array $productIds): array
     {
@@ -74,11 +74,11 @@ final class AvailabilityService
         return $out;
     }
 
-    /** Convenience for single-entity reads. @return array{status: string, variants: array<string, string>, variant_qty: array<string, int>, available_qty: int} */
+    /** Convenience for single-entity reads. @return array{status: string, variants: array<string, string>, variant_qty: array<string, int>, product_qty: int, product_status: string, available_qty: int} */
     public function forProduct(int $productId): array
     {
         return $this->forProducts([$productId])[(string) $productId]
-            ?? ['status' => self::Unknown, 'variants' => [], 'variant_qty' => [], 'available_qty' => 0];
+            ?? ['status' => self::Unknown, 'variants' => [], 'variant_qty' => [], 'product_qty' => 0, 'product_status' => self::Unknown, 'available_qty' => 0];
     }
 
     /**
@@ -107,13 +107,15 @@ final class AvailabilityService
             $group = $byProduct->get($pid, new Collection);
             if ($group->isEmpty()) {
                 // §21: inventory not initialized for this product — say so.
-                $result[$pid] = ['status' => self::Unknown, 'variants' => [], 'variant_qty' => [], 'available_qty' => 0];
+                $result[$pid] = ['status' => self::Unknown, 'variants' => [], 'variant_qty' => [], 'product_qty' => 0, 'product_status' => self::Unknown, 'available_qty' => 0];
 
                 continue;
             }
 
             $variants = [];
             $variantQty = [];
+            $productQty = 0;
+            $productStatus = self::Unknown;
             $availableQty = 0;
             foreach ($group as $balance) {
                 $key = (string) ($balance->variant_id ?? $balance->sellable_id);
@@ -125,6 +127,9 @@ final class AvailabilityService
                     // selected variant by ITS OWN stock, never by the parent's
                     // aggregate or an unrelated variant's balance.
                     $variantQty[(string) $balance->variant_id] = ($variantQty[(string) $balance->variant_id] ?? 0) + $qty;
+                } else {
+                    $productQty += $qty;
+                    $productStatus = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
                 }
                 $availableQty += $qty;
             }
@@ -142,6 +147,8 @@ final class AvailabilityService
                 'status' => in_array(self::Available, $statuses, true) ? self::Available : self::OutOfStock,
                 'variants' => $isVariantLed ? $variants : [],
                 'variant_qty' => $variantQty,
+                'product_qty' => $productQty,
+                'product_status' => $productStatus,
                 'available_qty' => $availableQty,
             ];
         }

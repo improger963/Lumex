@@ -6,6 +6,7 @@ use App\Enums\AttributeType;
 use App\Http\Resources\Concerns\FormatsMoney;
 use App\Models\Product;
 use App\Models\ProductAttributeValue;
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,7 +18,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * answer §07's "never expose confidential cost prices" rule. Stock is absent by
  * design (inventory is V4); nothing is fabricated (§14).
  *
- * `specs` is derived from typed attribute values so the existing storefront
+ * `specs` is derived from typed attribute values, with legacy variant
+ * combination axes as a read-only fallback, so the existing storefront
  * ProductSpec renderer keeps working while the database stays structured (§09).
  *
  * @mixin Product
@@ -26,8 +28,11 @@ class ProductResource extends JsonResource
 {
     use FormatsMoney;
 
-    public function __construct(Product $product, protected readonly bool $admin = false)
-    {
+    public function __construct(
+        Product $product,
+        protected readonly bool $admin = false,
+        protected readonly ?ProductVariant $variant = null,
+    ) {
         parent::__construct($product);
     }
 
@@ -38,6 +43,15 @@ class ProductResource extends JsonResource
     {
         /** @var Product $p */
         $p = $this->resource;
+        $variant = $this->variant;
+
+        // Variant resources reuse the parent's eager-loaded values instead of
+        // triggering per-card relation queries.
+        if ($p->relationLoaded('variants')) {
+            foreach ($p->variants as $item) {
+                $item->setRelation('product', $p);
+            }
+        }
 
         // Rating chips are attached by Product::withReviewStats(). A query that did not
         // ask for them must yield null, not 0: the client hides the chip on null and
@@ -50,15 +64,20 @@ class ProductResource extends JsonResource
 
         $payload = [
             'id' => (string) $p->id,
+            'catalogKey' => $variant === null ? 'product:'.$p->id : 'variant:'.$variant->id,
+            'parentProductId' => (string) $p->id,
+            'variantId' => $variant !== null ? (string) $variant->id : null,
+            'sellableType' => $variant === null ? 'product' : 'variant',
+            'sellableId' => (string) ($variant?->id ?? $p->id),
             'slug' => $p->slug,
-            'sku' => $p->sku,
+            'sku' => $variant?->sku ?? $p->sku,
             'manufacturerModel' => $p->manufacturer_model,
             'barcode' => $p->barcode,
             'gtin' => $p->gtin,
-            'name' => $p->localized('name'),
+            'name' => $this->displayName($variant),
             'description' => $p->localized('description'),
-            'price' => $this->major($p->base_price_minor),
-            'priceMinor' => $p->base_price_minor,
+            'price' => $this->major($p->base_price_minor + (int) ($variant?->price_delta_minor ?? 0)),
+            'priceMinor' => $p->base_price_minor + (int) ($variant?->price_delta_minor ?? 0),
             'currency' => $p->currency,
             'unit' => $p->unit,
             'package' => $p->package,
@@ -94,18 +113,25 @@ class ProductResource extends JsonResource
                 ? ['id' => (string) $p->brand->id, 'slug' => $p->brand->slug, 'name' => $p->brand->name]
                 : null,
             'images' => $p->relationLoaded('images')
-                ? ProductImageResource::collection($p->images)->resolve($request)
+                ? ProductImageResource::collection($this->imagesFor($variant))->resolve($request)
                 : [],
             'specs' => $this->specs($request),
-            'attributes' => $this->attributeInputs(),
-            'variants' => $p->relationLoaded('variants')
-                ? ProductVariantResource::collection($p->variants)->resolve($request)
+            'attributes' => $this->resolvedAttributes($variant),
+            'variants' => $variant === null && $p->relationLoaded('variants')
+                ? $p->variants->map(fn (ProductVariant $item): array => ProductVariantResource::make($item)->resolve($request)
+                    + [
+                        'label' => $this->variantLabel($item),
+                        'images' => ProductImageResource::collection($this->imagesFor($item))->resolve($request),
+                        'specs' => $this->resolvedSpecs($item),
+                        'attributes' => $this->resolvedAttributes($item),
+                    ])
+                    ->all()
                 : [],
             // The main product is itself the default selectable variant option
             // (V3 §11). Storefronts render [defaultVariant, ...variants]; without
             // this projection the base configuration has no identity and can never
             // be re-selected once an alternate exists (§14, BUG-022).
-            'defaultVariant' => $this->defaultVariant($request),
+            'defaultVariant' => $variant === null ? $this->defaultVariant($request) : null,
             'active' => $p->isPublished(),
             'featured' => $p->is_featured,
             'seo' => [
@@ -154,50 +180,235 @@ class ProductResource extends JsonResource
      */
     protected function specs(Request $request): array
     {
+        return $this->resolvedSpecs($this->variant);
+    }
+
+    /**
+     * Parent specifications with this variant's typed values overriding matching
+     * attributes. Shared by catalog cards and the selected PDP variant.
+     *
+     * @return list<array{key: array<string,string>, value: array<string,string>}>
+     */
+    public function resolvedSpecs(?ProductVariant $variant = null): array
+    {
         $product = $this->resource;
-        if (! $product->relationLoaded('attributeValues')) {
-            return [];
+        $out = [];
+        if ($product->relationLoaded('attributeValues')) {
+            $values = $product->attributeValues
+                ->filter(fn (ProductAttributeValue $av): bool => $av->variant_id === null)
+                ->keyBy('attribute_definition_id');
+            if ($variant !== null) {
+                foreach ($product->attributeValues as $av) {
+                    if ((int) $av->variant_id === (int) $variant->id) {
+                        $values->put($av->attribute_definition_id, $av);
+                    }
+                }
+            }
+
+            foreach ($values as $av) {
+                if (! $av->relationLoaded('attribute')) {
+                    continue;
+                }
+                $attr = $av->attribute;
+                $out[] = [
+                    'key' => $attr->localized('label'),
+                    'value' => ['hy' => $this->renderValue($av, 'hy'), 'ru' => $this->renderValue($av, 'ru')],
+                ];
+            }
         }
 
-        $out = [];
-        foreach ($product->attributeValues as $av) {
-            if (! $av->relationLoaded('attribute')) {
-                continue;
+        // Legacy variants predate typed attribute values and may only carry
+        // their distinguishing axes in `combination`. Project those real values
+        // without inventing translations or duplicating a typed specification.
+        if ($variant !== null) {
+            $typedCodes = [];
+            if ($product->relationLoaded('attributeValues')) {
+                foreach ($product->attributeValues as $av) {
+                    if (($av->variant_id === null || (int) $av->variant_id === (int) $variant->id)
+                        && $av->relationLoaded('attribute')) {
+                        $typedCodes[] = $av->attribute->code;
+                    }
+                }
             }
-            $attr = $av->attribute;
-            $out[] = [
-                'key' => $attr->localized('label'),
-                'value' => ['hy' => $this->renderValue($av, 'hy'), 'ru' => $this->renderValue($av, 'ru')],
-            ];
+            foreach ((array) ($variant->combination ?? []) as $axis => $raw) {
+                $code = (string) $axis;
+                if (! is_scalar($raw) || in_array($code, $typedCodes, true)) {
+                    continue;
+                }
+                $value = trim((string) $raw);
+                if ($value === '') {
+                    continue;
+                }
+                $out[] = [
+                    'key' => self::combinationAxisLabel($code),
+                    'value' => ['hy' => $value, 'ru' => $value],
+                ];
+            }
         }
 
         return $out;
     }
 
-    /** Round-trip base attributes by machine code, never by translated display labels. */
-    private function attributeInputs(): array
+    /** @return array<string, mixed> */
+    public function resolvedAttributes(?ProductVariant $variant = null): array
     {
         $out = [];
-        if (! $this->resource->relationLoaded('attributeValues')) {
-            return $out;
-        }
-        foreach ($this->resource->attributeValues as $value) {
-            if ($value->variant_id !== null || ! $value->relationLoaded('attribute')) {
-                continue;
+        if ($this->resource->relationLoaded('attributeValues')) {
+            $values = $this->resource->attributeValues
+                ->filter(fn (ProductAttributeValue $av): bool => $av->variant_id === null)
+                ->keyBy('attribute_definition_id');
+            if ($variant !== null) {
+                foreach ($this->resource->attributeValues as $value) {
+                    if ((int) $value->variant_id === (int) $variant->id) {
+                        $values->put($value->attribute_definition_id, $value);
+                    }
+                }
             }
-            $out[$value->attribute->code] = match ($value->value_type) {
-                AttributeType::Boolean => $value->value_bool,
-                AttributeType::Select => $value->relationLoaded('option') ? $value->option?->value : null,
-                AttributeType::MultiSelect => $value->attribute->relationLoaded('options')
-                    ? $value->attribute->options->whereIn('id', $value->value_multi ?? [])->pluck('value')->all() : [],
-                AttributeType::Integer => $value->value_number !== null ? (int) $value->value_number : null,
-                AttributeType::Decimal => $value->value_number !== null ? (float) $value->value_number : null,
-                AttributeType::Measurement => ['value' => $value->value_number !== null ? (float) $value->value_number : null, 'text' => $value->value_text, 'unit' => $value->value_unit],
-                default => $value->value_text ?? $value->value_number,
-            };
+            foreach ($values as $value) {
+                if (! $value->relationLoaded('attribute')) {
+                    continue;
+                }
+                $out[$value->attribute->code] = match ($value->value_type) {
+                    AttributeType::Boolean => $value->value_bool,
+                    AttributeType::Select => $value->relationLoaded('option') ? $value->option?->value : null,
+                    AttributeType::MultiSelect => $value->attribute->relationLoaded('options')
+                        ? $value->attribute->options->whereIn('id', $value->value_multi ?? [])->pluck('value')->all() : [],
+                    AttributeType::Integer => $value->value_number !== null ? (int) $value->value_number : null,
+                    AttributeType::Decimal => $value->value_number !== null ? (float) $value->value_number : null,
+                    AttributeType::Measurement => ['value' => $value->value_number !== null ? (float) $value->value_number : null, 'text' => $value->value_text, 'unit' => $value->value_unit],
+                    default => $value->value_text ?? $value->value_number,
+                };
+            }
+        }
+
+        if ($variant !== null) {
+            foreach ((array) ($variant->combination ?? []) as $axis => $raw) {
+                $code = (string) $axis;
+                if (! is_scalar($raw) || array_key_exists($code, $out)) {
+                    continue;
+                }
+                $value = trim((string) $raw);
+                if ($value !== '') {
+                    $out[$code] = $value;
+                }
+            }
         }
 
         return $out;
+    }
+
+    /** @return array{hy: string, ru: string} */
+    public static function combinationAxisLabel(string $axis): array
+    {
+        $key = 'catalog.variant_axes.'.strtolower($axis);
+        $fallback = ucfirst(str_replace(['_', '-'], ' ', $axis));
+        $hy = (string) trans($key, [], 'hy');
+        $ru = (string) trans($key, [], 'ru');
+
+        return [
+            'hy' => $hy === $key ? $fallback : $hy,
+            'ru' => $ru === $key ? ($hy === $key ? $fallback : $hy) : $ru,
+        ];
+    }
+
+    /** @return array{hy: string, ru: string} */
+    public function displayName(?ProductVariant $variant = null): array
+    {
+        $name = $this->resource->localized('name');
+        if ($variant === null) {
+            return $name;
+        }
+
+        $label = $this->variantLabel($variant);
+        foreach ($name as $locale => $value) {
+            $distinguishing = trim((string) ($label[$locale] ?? ''));
+            if ($distinguishing !== '' && ! str_contains(mb_strtolower($value), mb_strtolower($distinguishing))) {
+                $name[$locale] = trim($value.' — '.$distinguishing);
+            }
+        }
+
+        return $name;
+    }
+
+    /** @return array{hy: string, ru: string} */
+    private function variantLabel(ProductVariant $variant): array
+    {
+        $labels = ['hy' => [], 'ru' => []];
+        if ($this->resource->relationLoaded('attributeValues')) {
+            foreach ($this->resource->attributeValues as $av) {
+                if ((int) $av->variant_id !== (int) $variant->id || ! $av->relationLoaded('attribute')) {
+                    continue;
+                }
+                foreach (['hy', 'ru'] as $locale) {
+                    $value = $this->renderValue($av, $locale);
+                    if ($value !== '' && ! in_array($value, $labels[$locale], true)) {
+                        $labels[$locale][] = $value;
+                    }
+                }
+            }
+        }
+
+        foreach ($labels as $locale => $values) {
+            if ($values === []) {
+                $combination = array_values(array_filter((array) ($variant->combination ?? [])));
+                $labels[$locale] = $combination === [] ? [] : [implode(' / ', $combination)];
+            }
+        }
+
+        // Legacy variants may only carry the raw combination. Resolve each axis
+        // through the parent's typed select value so Russian does not fall back to
+        // an Armenian stored label (and no relation is lazy-loaded per card).
+        foreach (array_filter((array) ($variant->combination ?? [])) as $axis => $raw) {
+            if (! $this->resource->relationLoaded('attributeValues')) {
+                break;
+            }
+            foreach ($this->resource->attributeValues as $av) {
+                if ((int) $av->variant_id !== 0 || ! $av->relationLoaded('attribute') || ! $av->relationLoaded('option')) {
+                    continue;
+                }
+                if ($av->option === null || $av->attribute->code !== $axis) {
+                    continue;
+                }
+                $optionValues = array_map('mb_strtolower', [
+                    (string) $av->option->value,
+                    (string) $av->option->translationValue('label', 'hy'),
+                    (string) $av->option->translationValue('label', 'ru'),
+                ]);
+                if (! in_array(mb_strtolower((string) $raw), $optionValues, true)) {
+                    continue;
+                }
+                $localized = $av->option->localized('label');
+                $labels['hy'] = array_map(
+                    fn ($value) => $this->replaceCombinationValue($value, (string) $raw, (string) $localized['hy']),
+                    $labels['hy'],
+                );
+                $labels['ru'] = array_map(
+                    fn ($value) => $this->replaceCombinationValue($value, (string) $raw, (string) $localized['ru']),
+                    $labels['ru'],
+                );
+                break;
+            }
+        }
+
+        return ['hy' => implode(' / ', $labels['hy']), 'ru' => implode(' / ', $labels['ru'])];
+    }
+
+    private function replaceCombinationValue(string $label, string $raw, string $localized): string
+    {
+        return $localized !== '' ? str_replace($raw, $localized, $label) : $label;
+    }
+
+    /** @return \Illuminate\Support\Collection<int, \App\Models\ProductImage> */
+    private function imagesFor(?ProductVariant $variant)
+    {
+        if ($variant === null) {
+            return $this->resource->images->whereNull('variant_id');
+        }
+        $variantImages = $this->resource->images->where('variant_id', $variant->id);
+
+        return $variantImages->isNotEmpty()
+            ? $variantImages
+            : $this->resource->images->whereNull('variant_id');
     }
 
     /**

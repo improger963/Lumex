@@ -2,7 +2,9 @@ import { ApiError } from '../types';
 import type { Address, AddressPayload, AdminOrdersParams, Order, OrderStatus, Paginated, Product } from '../types';
 
 /** The catalogue facts a cart line needs to be addressed server-side (public-safe). */
-type SkuSource = Pick<Product, 'sku' | 'variants'>;
+type SkuSource = Pick<Product, 'sku'>
+  & Partial<Pick<Product, 'variants'>>
+  & { variantId?: string | null };
 import * as http from './orders';
 import * as commerce from './commerce';
 
@@ -126,22 +128,33 @@ export const ordersTransport = {
 
   /**
    * Mirror the local storefront cart into the server cart before checkout. The
-   * storefront keys lines by its own catalogue ids, so each line is addressed by
-   * SKU (variant SKU = product SKU + suffix). The server cart is replaced, not
-   * merged, so a retried checkout never doubles quantities. An unknown SKU or a
-   * missing product rejects loudly — nothing is silently dropped or substituted.
+   * storefront keys lines by exact sellable identity, so each line is addressed
+   * by its resolved SKU. Legacy parent projections fall back to the variant SKU
+   * or suffix. The server cart is replaced, not merged, so a retried checkout
+   * never doubles quantities. An unknown SKU or a missing product rejects
+   * loudly — nothing is silently dropped or substituted.
    */
-  async syncCart(lines: CartSyncLine[], productsById: Record<string, SkuSource | undefined>): Promise<http.BackendCart> {
+  async syncCart(
+    lines: CartSyncLine[],
+    sellablesByKey: Record<string, SkuSource | undefined>,
+  ): Promise<http.BackendCart> {
     const payload = lines.map((line) => {
-      const product = productsById[line.productId];
-      if (!product?.sku) {
-        throw new ApiError(422, 'CART_LINE_UNRESOLVED', `Cart line ${line.productId} has no catalogue SKU`);
+      const key = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}`;
+      const sellable = sellablesByKey[key];
+      if (!sellable?.sku) {
+        throw new ApiError(422, 'CART_LINE_UNRESOLVED', `Cart line ${key} has no catalogue SKU`);
       }
-      const variant = line.variantId ? product.variants?.find((v) => v.id === line.variantId) : undefined;
-      if (line.variantId && !variant) {
-        throw new ApiError(422, 'CART_LINE_UNRESOLVED', `Variant ${line.variantId} is not part of ${product.sku}`);
+      const exactVariant = Boolean(line.variantId) && sellable.variantId === line.variantId;
+      const variant = line.variantId
+        ? sellable.variants?.find((v) => v.id === line.variantId)
+        : undefined;
+      if (line.variantId && !exactVariant && !variant) {
+        throw new ApiError(422, 'CART_LINE_UNRESOLVED', `Variant ${line.variantId} is not part of ${sellable.sku}`);
       }
-      return { sku: `${product.sku}${variant?.skuSuffix ?? ''}`, quantity: line.qty };
+      const sku = exactVariant
+        ? sellable.sku
+        : variant?.sku ?? `${sellable.sku}${variant?.skuSuffix ?? ''}`;
+      return { sku, quantity: line.qty };
     });
     let cart = await http.clearCart();
     for (const line of payload) {

@@ -94,7 +94,8 @@ export function OrderDetailPage() {
   const frozenLines = useMemo(() => {
     const map = new Map<string, string | null>();
     for (const item of backendOrder.data?.items ?? []) {
-      map.set(item.sellableId, item.image);
+      const key = item.variantId ? `variant:${item.variantId}` : `product:${item.productId ?? item.sellableId}`;
+      map.set(key, item.image);
     }
     return map;
   }, [backendOrder.data]);
@@ -332,7 +333,8 @@ export function OrderDetailPage() {
                         // Exact variant, frozen SKU (normalizeOrder) and frozen image (§1);
                         // the current catalog is never consulted, so historical lines stay
                         // immutable.
-                        const frozenImage = frozenLines.get(item.variantId ?? item.productId);
+                        const frozenKey = item.variantId ? `variant:${item.variantId}` : `product:${item.productId}`;
+                        const frozenImage = frozenLines.get(frozenKey);
                         return (
                           <tr key={`${item.productId}-${item.variantId ?? 'base'}`} className="transition-colors duration-(--motion-button) hover:bg-surface-muted/40 motion-reduce:transition-none">
                             <td className="px-3 py-3 font-mono text-caption font-medium text-ink tabular-nums whitespace-nowrap">

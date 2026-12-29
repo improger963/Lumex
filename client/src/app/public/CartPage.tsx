@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
-import { useProductsByIds } from '../../hooks/useProducts';
+import { useAuthoritativePriceCards, type AuthoritativePriceCardItem } from '../../hooks/usePricing';
 import {
   useDeliveryContext,
   useDeliveryLanguage,
@@ -43,7 +43,7 @@ import {
   resolveMethodForRegion,
   resolveShippingMethodConfig,
 } from '../../lib/delivery';
-import { cn, formatAmd, getLocalized } from '../../lib/utils';
+import { catalogKeyFor, cn, formatAmd, getLocalized, productHref } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
@@ -59,6 +59,10 @@ import { Money } from '../../components/common/Money';
 import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { RecentlyViewedStrip } from '../../components/product/RecentlyViewedStrip';
+
+function cartLineKey(item: { productId: string; variantId?: string }): string {
+  return item.variantId ? `variant:${item.variantId}` : `product:${item.productId}`;
+}
 
 export function CartPage() {
   const { t } = useTranslation();
@@ -110,26 +114,31 @@ export function CartPage() {
   const [couponOpen, setCouponOpen] = useState(false);
   const keyboardOpen = useVirtualKeyboardOpen();
 
-  const cartProductIds = useMemo(
-    () => items.map((i) => i.productId),
+  const validationQuery = useCartValidation(items);
+  const priceCardItems = useMemo<AuthoritativePriceCardItem[]>(
+    () => items.map((item) => ({
+      type: item.variantId ? 'variant' : 'product',
+      id: item.variantId ?? item.productId,
+      qty: item.qty,
+    })),
     [items],
   );
-  const productsQuery = useProductsByIds(cartProductIds);
-  const validationQuery = useCartValidation(items);
+  const priceCardsQuery = useAuthoritativePriceCards(priceCardItems);
   const brandsQuery = useBrands();
   const { data: settings } = useStoreSettings();
   const { settings: deliveryStore, region, now } = useDeliveryContext();
   const deliveryTranslate = useDeliveryTranslate();
   const deliveryLang = useDeliveryLanguage();
 
-  const allProducts = productsQuery.data ?? [];
+  const allProducts = validationQuery.data?.products ?? [];
   const brands = brandsQuery.data ?? [];
   const brandsById = Object.fromEntries(brands.map((b) => [b.id, b]));
 
-  const productsById: Record<string, PublicProduct> = {};
+  const productsByKey: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
-    productsById[p.id] = p;
+    productsByKey[catalogKeyFor(p)] = p;
   }
+  const priceCards = priceCardsQuery.data;
 
   const issues = validationQuery.data?.issues ?? [];
   const hasBlockingIssues = issues.some(
@@ -140,13 +149,10 @@ export function CartPage() {
   );
 
   const validItems = items.filter((i) => {
-    const p = productsById[i.productId];
+    const p = productsByKey[cartLineKey(i)];
     if (!p || !p.active) return false;
-    const variant = i.variantId
-      ? p.variants?.find((v) => v.id === i.variantId)
-      : undefined;
-    if (variant && typeof variant.stock === 'number') return variant.stock > 0;
-    // Zero stock is still sellable when the store allows pre-orders.
+    // Zero stock is still sellable when the store allows pre-orders; the exact
+    // sellable projection supplies its own balance and availability policy.
     return estimateDelivery(
       p,
       i.qty,
@@ -169,7 +175,7 @@ export function CartPage() {
       { label: string; available: boolean; signature: string }
     >();
     for (const item of items) {
-      const p = productsById[item.productId];
+      const p = productsByKey[cartLineKey(item)];
       if (!p) continue;
       const estimate = estimateDelivery(
         p,
@@ -179,19 +185,19 @@ export function CartPage() {
         now,
         deliveryStore,
       );
-      map.set(`${item.productId}::${item.variantId ?? ''}`, {
+      map.set(cartLineKey(item), {
         label: formatDeliveryLabel(estimate, deliveryTranslate, deliveryLang),
         available: estimate.available,
         signature: deliveryEstimateSignature(estimate),
       });
     }
     return map;
-  }, [items, productsById, region, now, deliveryStore, deliveryTranslate, deliveryLang]);
+  }, [items, productsByKey, region, now, deliveryStore, deliveryTranslate, deliveryLang]);
 
   const cartPromise = useMemo(() => {
     const lines = validItems
       .map((item) => {
-        const p = productsById[item.productId];
+        const p = productsByKey[cartLineKey(item)];
         return p ? { product: p, quantity: item.qty } : null;
       })
       .filter((line): line is { product: PublicProduct; quantity: number } =>
@@ -204,7 +210,7 @@ export function CartPage() {
       now,
       deliveryStore,
     );
-  }, [validItems, productsById, region, now, deliveryStore]);
+  }, [validItems, productsByKey, region, now, deliveryStore]);
 
   const cartPromiseLabel = cartPromise
     ? formatDeliveryLabel(cartPromise, deliveryTranslate, deliveryLang)
@@ -222,12 +228,10 @@ export function CartPage() {
   );
 
   const subtotal = validItems.reduce((sum, item) => {
-    const p = productsById[item.productId];
+    const key = cartLineKey(item);
+    const p = productsByKey[key];
     if (!p) return sum;
-    const variant = item.variantId
-      ? p.variants?.find((v) => v.id === item.variantId)
-      : undefined;
-    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+    const unitPrice = priceCards?.get(key)?.effectivePrice ?? p.price;
     return sum + unitPrice * item.qty;
   }, 0);
 
@@ -258,7 +262,7 @@ export function CartPage() {
 
   const { coupon, discount } = useCartCouponSync({
     subtotal,
-    productsReady: productsQuery.isSuccess,
+    productsReady: validationQuery.isSuccess && !priceCardsQuery.isLoading,
     onAutoRemoved: handleCouponAutoRemoved,
   });
 
@@ -404,18 +408,18 @@ export function CartPage() {
               </div>
             )}
 
-            {productsQuery.isError ? <ErrorState onRetry={() => void productsQuery.refetch()} /> : productsQuery.isLoading && allProducts.length === 0
+            {validationQuery.isError ? <ErrorState onRetry={() => void validationQuery.refetch()} /> : validationQuery.isLoading && allProducts.length === 0
               ? items.map((item) => (
                   <Skeleton
-                    key={`${item.productId}::${item.variantId ?? ''}`}
+                    key={cartLineKey(item)}
                     className="h-28 rounded-card border border-border-subtle"
                   />
                 ))
               : (
                 <AnimatePresence initial={false}>
                   {items.map((item) => {
-                  const lineKey = `${item.productId}::${item.variantId ?? ''}`;
-                  const product = productsById[item.productId];
+                  const lineKey = cartLineKey(item);
+                  const product = productsByKey[lineKey];
                   const rowIssues = issues.filter(
                     (issue) =>
                       issue.productId === item.productId &&
@@ -460,14 +464,8 @@ export function CartPage() {
 
                   const name = getLocalized(product.name, lang);
                   const brand = brandsById[product.brandId]?.name;
-                  const variant = item.variantId
-                    ? product.variants?.find((v) => v.id === item.variantId)
-                    : undefined;
-                  const unitPrice = Math.max(
-                    10,
-                    product.price + (variant?.priceDelta ?? 0),
-                  );
-                  const availableStock = variant?.stock ?? product.stock;
+                  const unitPrice = priceCards?.get(lineKey)?.effectivePrice ?? product.price;
+                  const availableStock = product.stock;
                   const lineDelivery = lineDeliveries.get(lineKey);
                   const maxStock =
                     availableStock > 0
@@ -507,17 +505,12 @@ export function CartPage() {
                               </span>
                             )}
                             <Link
-                              to={`/product/${product.slug}`}
+                              to={productHref(product)}
                               title={name}
                               className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-lime-500"
                             >
                               {name}
                             </Link>
-                            {variant && (
-                              <p className="break-words text-caption text-ink-muted">
-                                {getLocalized(variant.label, lang)}
-                              </p>
-                            )}
                             {/* The line total is already loud on the right; repeating
                                 the same number as a muted unit price reads as a duplicate
                                 whenever qty is 1. Show the multiplier only when it matters. */}
@@ -813,7 +806,7 @@ export function CartPage() {
             <Button
               type="button"
               size="lg"
-              disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
+              disabled={validationQuery.isFetching || validationQuery.isError || priceCardsQuery.isLoading || priceCardsQuery.isError || validItems.length === 0 || hasBlockingIssues}
               onClick={() => navigate('/checkout')}
               className="h-auto min-h-12 w-full whitespace-normal py-3 [&_svg]:size-6"
             >
@@ -850,7 +843,7 @@ export function CartPage() {
             <Button
               type="button"
               size="md"
-              disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
+              disabled={validationQuery.isFetching || validationQuery.isError || priceCardsQuery.isLoading || priceCardsQuery.isError || validItems.length === 0 || hasBlockingIssues}
               onClick={() => navigate('/checkout')}
               className="h-auto min-h-12 min-w-0 whitespace-normal px-3 py-2 [&_svg]:size-6"
             >

@@ -27,6 +27,7 @@ export const queryKeys = {
     list: (params: GetProductsParams = {}) => ['products', params] as const,
     byIds: (ids: string[], activeOnly = false) =>
       ['products', 'byIds', ids, activeOnly] as const,
+    sellables: (items: string[]) => ['products', 'sellables', items] as const,
   },
 
   product: (slug?: string, preview = false) =>

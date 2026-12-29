@@ -13,7 +13,7 @@ import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/mo
 import { queryKeys } from '../../lib/queryKeys';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
-import { cn, getLocalized } from '../../lib/utils';
+import { catalogKeyFor, cn, getLocalized, productHref } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type { Brand, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
@@ -42,7 +42,14 @@ function ProductCardInner({
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const addToCart = useCartStore((s) => s.add);
-  const inCart = useCartStore((s) => s.items.some((item) => item.productId === product.id));
+  const catalogKey = catalogKeyFor(product);
+  const variantId = product.variantId ?? undefined;
+  const inCart = useCartStore((s) =>
+    s.items.some((item) =>
+      item.productId === product.id &&
+      (item.variantId ?? undefined) === variantId,
+    ),
+  );
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const compareIds = useCompareStore((s) => s.ids);
   const toggleCompare = useCompareStore((s) => s.toggle);
@@ -83,7 +90,10 @@ function ProductCardInner({
   // figure so the storefront never shows a locally-computed price once the
   // commercial engine is live. In demo mode the card is null and everything
   // below is byte-for-byte the previous `resolved` behavior.
-  const { data: priceCard } = useAuthoritativePriceCard('product', product.id);
+  const { data: priceCard } = useAuthoritativePriceCard(
+    product.sellableType ?? 'product',
+    product.sellableId ?? product.id,
+  );
   const display = overlayAuthoritativePrice(
     {
       price: resolved.price,
@@ -105,8 +115,8 @@ function ProductCardInner({
         ? t('product.wholesalePriceLabel')
         : '';
 
-  const wishlisted = isWishlisted(product.id);
-  const compared = compareIds.includes(product.id);
+  const wishlisted = isWishlisted(catalogKey);
+  const compared = compareIds.includes(catalogKey);
   const reviewCount = product.reviewCount ?? 0;
   const ratingAvg = product.ratingAvg ?? 0;
 
@@ -144,7 +154,7 @@ function ProductCardInner({
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
-    addToCart(product.id, 1, { expectedPrice: display.price });
+    addToCart(product.id, 1, { expectedPrice: display.price, variantId });
     setJustAdded(true);
     if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
     addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
@@ -156,7 +166,7 @@ function ProductCardInner({
     e.stopPropagation();
     if (wishlistPending) return;
     setWishlistPending(true);
-    void toggleWishlist(product.id)
+    void toggleWishlist(catalogKey)
       .then((added) => {
         toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
       })
@@ -167,13 +177,13 @@ function ProductCardInner({
   const handleToggleCompare = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const res = toggleCompare(product.id);
+    const res = toggleCompare(catalogKey);
     if (res.limitReached) {
       toast.error(t('compare.limitReached'));
     }
   };
 
-  const productUrl = `/product/${product.slug}`;
+  const productUrl = productHref(product);
 
   const actionIconButtons = (
     <div className={cn('flex gap-1.5', variant === 'grid' ? 'flex-col' : 'flex-row')}>
@@ -237,7 +247,7 @@ function ProductCardInner({
   if (variant === 'list') {
     return (
       <article
-        data-scroll-anchor={`product-${product.id}`}
+        data-scroll-anchor={catalogKey}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className="group/card grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-card bg-surface p-3 shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-(--motion-image) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4 sm:p-4 xl:grid-cols-[9rem_minmax(0,1fr)_11rem] xl:items-center"
@@ -344,7 +354,7 @@ function ProductCardInner({
 
   return (
     <article
-      data-scroll-anchor={`product-${product.id}`}
+      data-scroll-anchor={catalogKey}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-1 ring-1 ring-border-subtle/70 transition-[transform,box-shadow] duration-(--motion-hover) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0"

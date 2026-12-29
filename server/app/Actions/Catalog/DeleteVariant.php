@@ -46,6 +46,9 @@ final class DeleteVariant
         });
 
         $this->cache->forgetFamily('product');
+        $this->cache->forgetFamily('search');
+        $this->cache->forgetFamily('filters');
+        $this->cache->forgetFamily('availability');
         $this->cache->forgetEntity('product', (string) $product->id);
     }
 }

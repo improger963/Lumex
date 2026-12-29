@@ -379,6 +379,8 @@ export function OrderDetailPage() {
           {order.items.map((item) => {
             const product = productsById[item.productId];
             const itemName = getLocalized(item.name, lang);
+            const itemImage = item.image ?? product?.images[0];
+            const itemSku = item.sku ?? product?.sku;
             return (
               <div
                 key={`${item.productId}::${item.variantId ?? ''}`}
@@ -386,9 +388,9 @@ export function OrderDetailPage() {
               >
                 <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                   <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
-                    {product?.images[0] ? (
+                    {itemImage ? (
                       <LumexImage
-                        src={product.images[0]}
+                        src={itemImage}
                         alt={itemName}
                         fit="contain"
                         sizes="56px"
@@ -401,7 +403,7 @@ export function OrderDetailPage() {
                   <div className="min-w-0 space-y-1">
                     {product ? (
                       <Link
-                        to={`/product/${product.slug}`}
+                        to={`/product/${product.slug}${item.variantId ? `?variant=${encodeURIComponent(item.variantId)}` : ''}`}
                         className="line-clamp-2 break-words text-small font-semibold text-ink decoration-lime-700 underline-offset-4 transition-colors duration-(--motion-button) hover:text-lime-700 hover:underline motion-reduce:transition-none"
                       >
                         {itemName}
@@ -417,8 +419,8 @@ export function OrderDetailPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted tabular-nums">
-                      {product?.sku && (
-                        <span className="font-mono">{product.sku}</span>
+                      {itemSku && (
+                        <span className="font-mono">{itemSku}</span>
                       )}
                       <span>
                         ×{item.qty} · <Money amount={item.price} />

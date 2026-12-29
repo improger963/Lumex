@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
@@ -53,6 +54,69 @@ export function useAuthoritativePriceCard(
     isLoading: batch.isLoading,
     isError: batch.isError,
   };
+}
+
+/**
+ * Batched authoritative cards for quantity-aware surfaces such as cart and
+ * checkout. Lines are grouped by quantity, so volume tiers stay exact without
+ * opening one request per cart row.
+ */
+export type AuthoritativePriceCardItem = {
+  type: 'product' | 'variant';
+  id: string | number;
+  qty?: number | string;
+};
+
+export function useAuthoritativePriceCards(
+  items: readonly AuthoritativePriceCardItem[],
+  enabled = true,
+) {
+  const normalized = useMemo(() => {
+    const unique = new Map<string, AuthoritativePriceCardItem & { token: string }>();
+    for (const item of items) {
+      if (item.id == null || item.id === '') continue;
+      const token = `${item.type}:${item.id}`;
+      unique.set(`${token}:${item.qty ?? 1}`, { ...item, token });
+    }
+    return [...unique.values()].sort((a, b) =>
+      `${a.token}:${a.qty ?? 1}`.localeCompare(`${b.token}:${b.qty ?? 1}`),
+    );
+  }, [items]);
+
+  const requestKey = normalized
+    .map((item) => `${item.token}:${item.qty ?? 1}`)
+    .join('|');
+
+  return useQuery<Map<string, BackendPriceCard | null>>({
+    queryKey: queryKeys.priceCardBundle(`qty:${requestKey}`),
+    queryFn: async () => {
+      const groups = new Map<string, typeof normalized>();
+      for (const item of normalized) {
+        const qtyKey = String(item.qty ?? 1);
+        const group = groups.get(qtyKey) ?? [];
+        group.push(item);
+        groups.set(qtyKey, group);
+      }
+
+      const cards = new Map<string, BackendPriceCard | null>();
+      await Promise.all([...groups.entries()].map(async ([qty, group]) => {
+        for (let i = 0; i < group.length; i += 40) {
+          const chunk = group.slice(i, i + 40);
+          const prices = await api.pricingApi.getPriceCards(
+            chunk.map((item) => item.token),
+            qty,
+          );
+          for (const item of chunk) {
+            cards.set(item.token, prices[item.token] ?? null);
+          }
+        }
+      }));
+      return cards;
+    },
+    enabled: enabled && normalized.length > 0,
+    staleTime: 30_000,
+    retry: 0,
+  });
 }
 
 /** The single live storefront daily offer, or `null` (none configured). */

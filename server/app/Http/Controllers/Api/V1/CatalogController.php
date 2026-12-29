@@ -15,10 +15,15 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductRelation;
+use App\Models\PricingRevision;
+use App\Models\User;
+use App\Services\Catalog\ExpandedCatalogService;
 use App\Services\Catalog\CatalogFilterService;
 use App\Services\Catalog\CatalogQueryService;
 use App\Services\Inventory\AvailabilityService;
+use App\Services\Pricing\PricingContext;
 use App\Support\CatalogCache;
+use App\Support\PricingCache;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +48,8 @@ final class CatalogController extends Controller
         private readonly CatalogFilterService $filters,
         private readonly CatalogCache $cache,
         private readonly AvailabilityService $availability,
+        private readonly ExpandedCatalogService $expanded,
+        private readonly PricingCache $pricingCache,
     ) {}
 
     /** Public-safe availability row for one product (§21 tri-state + sellable total). */
@@ -52,6 +59,8 @@ final class CatalogController extends Controller
             'status' => AvailabilityService::Unknown,
             'variants' => [],
             'variant_qty' => [],
+            'product_qty' => 0,
+            'product_status' => AvailabilityService::Unknown,
             'available_qty' => 0,
         ];
     }
@@ -62,9 +71,16 @@ final class CatalogController extends Controller
         $filters = $request->filters();
         $page = (int) $request->input('page', 1);
         $pageSize = (int) $request->input('pageSize', (int) config('lumex.catalog.per_page', 24));
-        $key = $this->listKey('products', $filters, $page, $pageSize);
+        $context = $this->pricingContext($request);
+        $key = $this->listKey('products', $filters, $page, $pageSize, $context);
 
-        $envelope = $this->cache->remember('product', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $pageSize, $request): array {
+        $envelope = $this->cache->remember('product', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $page, $pageSize, $request, $context): array {
+            if (filter_var($filters['expanded'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $paginator = $this->expanded->paginate($filters, $context, $pageSize, $page);
+
+                return PaginatedResource::encode($paginator, fn (array $item): array => $item['payload']);
+            }
+
             $paginator = $this->query->paginate($filters, true, $pageSize);
             $map = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
@@ -219,9 +235,16 @@ final class CatalogController extends Controller
         $filters['q'] = (string) $request->input('q', '');
         $page = (int) $request->input('page', 1);
         $pageSize = (int) $request->input('pageSize', (int) config('lumex.catalog.per_page', 24));
-        $key = $this->listKey('search', $filters, $page, $pageSize);
+        $context = $this->pricingContext($request);
+        $key = $this->listKey('search', $filters, $page, $pageSize, $context);
 
-        $envelope = $this->cache->remember('search', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $pageSize, $request): array {
+        $envelope = $this->cache->remember('search', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $page, $pageSize, $request, $context): array {
+            if (filter_var($filters['expanded'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $paginator = $this->expanded->paginate($filters, $context, $pageSize, $page);
+
+                return PaginatedResource::encode($paginator, fn (array $item): array => $item['payload']);
+            }
+
             $paginator = $this->query->paginate($filters, true, $pageSize);
             $map = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
@@ -236,11 +259,29 @@ final class CatalogController extends Controller
     public function filters(CatalogQueryRequest $request): JsonResponse
     {
         $filters = $request->filters();
-        $key = 'facets:'.md5(json_encode($filters, JSON_UNESCAPED_UNICODE) ?: '');
+        $context = $this->pricingContext($request);
+        $key = 'facets:'.md5(json_encode([$filters, $this->cacheSalt($context)], JSON_UNESCAPED_UNICODE) ?: '');
 
-        $facets = $this->cache->remember('filters', $key, (int) config('lumex.catalog.cache.filters_ttl', 120), fn (): array => $this->filters->facets($filters));
+        $facets = $this->cache->remember('filters', $key, (int) config('lumex.catalog.cache.filters_ttl', 120), fn (): array => filter_var($filters['expanded'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            ? $this->expanded->facets($filters, $context)
+            : $this->filters->facets($filters));
 
         return response()->json($facets);
+    }
+
+    /** GET /catalog/sellables?items[]=product:1&items[]=variant:2 — exact identities. */
+    public function sellables(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*' => ['required', 'string', 'regex:/^(product|variant):[1-9]\d*$/'],
+        ]);
+        $context = $this->pricingContext($request);
+        $key = 'sellables:'.md5(json_encode([$data['items'], $this->cacheSalt($context)], JSON_UNESCAPED_UNICODE) ?: '');
+        $items = $this->cache->remember('product', $key, (int) config('lumex.catalog.cache.product_ttl', 600),
+            fn (): array => array_map(fn (array $item): array => $item['payload'], $this->expanded->sellables($data['items'], $context)));
+
+        return response()->json(['items' => $items]);
     }
 
     /** GET /catalog/products/{identifier}/related — verified related products (§13). */
@@ -416,8 +457,32 @@ final class CatalogController extends Controller
      *
      * @param  array<string, mixed>  $filters
      */
-    private function listKey(string $prefix, array $filters, int $page, int $pageSize): string
+    private function listKey(string $prefix, array $filters, int $page, int $pageSize, ?PricingContext $context = null): string
     {
-        return $prefix.':'.md5(json_encode([$filters, $page, $pageSize], JSON_UNESCAPED_UNICODE) ?: '');
+        return $prefix.':'.md5(json_encode([$filters, $page, $pageSize, $this->cacheSalt($context)], JSON_UNESCAPED_UNICODE) ?: '');
+    }
+
+    private function pricingContext(Request $request): PricingContext
+    {
+        try {
+            $user = $request->user('sanctum');
+        } catch (\Throwable) {
+            $user = null;
+        }
+
+        return $user instanceof User ? PricingContext::forUser($user) : PricingContext::guest();
+    }
+
+    /** @return array<string, int|string|null> */
+    private function cacheSalt(?PricingContext $context): array
+    {
+        return [
+            'buyer' => $context === null ? null : $this->pricingCache->segment($context),
+            'pricing_revision' => PricingRevision::current('global'),
+            'product_version' => $this->cache->version('product'),
+            'availability_version' => $this->cache->version('availability'),
+            'filters_version' => $this->cache->version('filters'),
+            'search_version' => $this->cache->version('search'),
+        ];
     }
 }

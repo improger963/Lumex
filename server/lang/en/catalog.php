@@ -53,6 +53,13 @@ return [
         'option' => 'The attribute :code does not accept the value ":value".',
     ],
 
+    'variant_axes' => [
+        'color' => 'Color',
+        'colour' => 'Color',
+        'finish' => 'Finish',
+        'size' => 'Size',
+    ],
+
     'import' => [
         'queued' => 'The import has been accepted and is processing in batches.',
         'preview' => 'Preview only — no records were written.',

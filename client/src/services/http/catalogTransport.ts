@@ -67,6 +67,10 @@ export const catalogTransport = {
     return catalog.fetchProductsByIds(ids, activeOnly);
   },
 
+  getSellables(items: string[]): Promise<PublicProduct[]> {
+    return catalog.fetchSellables(items);
+  },
+
   getSearchSuggestions(query: string): Promise<SearchSuggestions> {
     return catalog.fetchSearchSuggestions(query);
   },

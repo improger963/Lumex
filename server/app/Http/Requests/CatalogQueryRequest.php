@@ -49,6 +49,9 @@ final class CatalogQueryRequest extends FormRequest
             'sort' => ['nullable', 'string', 'in:relevance,price_asc,price_desc,newest,featured,name,delivery_asc'],
             'page' => ['nullable', 'integer', 'min:1'],
             'pageSize' => ['nullable', 'integer', 'min:1', 'max:'.config('lumex.pagination.max_per_page', 100)],
+            // Storefront lists expand active variants into independent sellables.
+            // Existing consumers retain the parent-level projection by default.
+            'expanded' => ['nullable', 'boolean'],
         ];
     }
 
@@ -57,7 +60,7 @@ final class CatalogQueryRequest extends FormRequest
     {
         return $this->only([
             'q', 'categoryId', 'categoryIds', 'brandId', 'minPrice', 'maxPrice',
-            'featured', 'inStock', 'discounted', 'attributes', 'specKeys', 'locale', 'sort',
+            'featured', 'inStock', 'discounted', 'attributes', 'specKeys', 'locale', 'sort', 'expanded',
         ]);
     }
 }

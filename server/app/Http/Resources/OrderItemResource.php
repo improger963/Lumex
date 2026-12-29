@@ -42,6 +42,7 @@ final class OrderItemResource extends JsonResource
             'productId' => $i->product_id !== null ? (string) $i->product_id : null,
             'variantId' => $i->variant_id !== null ? (string) $i->variant_id : null,
             'sku' => $i->sku,
+            'variantLabel' => $this->variantLabel($i),
             'manufacturerModel' => $i->manufacturer_model,
             'name' => $i->{in_array($locale, ['hy', 'ru'], true) ? "name_{$locale}" : 'name_hy'},
             'image' => $i->image_path,
@@ -65,5 +66,20 @@ final class OrderItemResource extends JsonResource
         }
 
         return $out;
+    }
+
+    /** @return array{hy: string, ru: string}|null */
+    private function variantLabel(OrderItem $item): ?array
+    {
+        $values = array_values(array_filter(
+            (array) ($item->variant_config_snapshot ?? []),
+            fn ($value): bool => is_scalar($value) && trim((string) $value) !== '',
+        ));
+        if ($values === []) {
+            return null;
+        }
+        $label = implode(' / ', array_map('strval', $values));
+
+        return ['hy' => $label, 'ru' => $label];
     }
 }

@@ -19,7 +19,7 @@ import type { Product } from '../services/types';
  */
 export interface BackendCheckoutInput {
   lines: CartSyncLine[];
-  productsById: Record<string, Pick<Product, 'sku' | 'variants'> | undefined>;
+  sellablesByKey: Record<string, Pick<Product, 'sku'> | undefined>;
   couponCode?: string;
   contact: { name: string; phone: string; email?: string };
   deliveryMethod: string;
@@ -40,7 +40,7 @@ export interface BackendCheckoutInput {
 export async function placeBackendOrder(input: BackendCheckoutInput): Promise<PlacedOrder> {
   const commerce = api.commerceApi;
 
-  await commerce.syncCart(input.lines, input.productsById);
+  await commerce.syncCart(input.lines, input.sellablesByKey);
   if (input.couponCode) {
     await commerce.setCartCoupon(input.couponCode);
   }

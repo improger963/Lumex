@@ -13,4 +13,5 @@ export const AUTO_OFFER_PARAMS: GetProductsParams = {
   discounted: true,
   inStock: true,
   sort: 'featured',
+  expanded: false,
 };

@@ -30,6 +30,21 @@ export function useProductsByIds(ids: string[], activeOnly = false) {
   });
 }
 
+export function useSellables(items: string[]) {
+  const normalizedItems = useMemo(
+    () => Array.from(new Set(items.filter(Boolean))).sort(),
+    [items],
+  );
+
+  return useQuery({
+    queryKey: queryKeys.products.sellables(normalizedItems),
+    queryFn: () => api.getSellables(normalizedItems),
+    enabled: normalizedItems.length > 0,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Shared storefront/editor selection; unpublished products never enter the offer. */
 export function useDailyOfferProduct(offer: DailyOfferContent | null) {
   const enabled = Boolean(offer?.enabled && offer.mode !== 'hidden');

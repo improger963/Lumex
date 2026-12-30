@@ -157,8 +157,8 @@ final class ApproveTabAmImport
 
         $fields = [
             'sku' => $sku,
-            'name_hy' => (string) ($d['name_hy'] ?? $this->meta($row, 'description_hy') ?? $row->payload['fields']['name_hy'] ?? $sku),
-            'name_ru' => (string) ($d['name_ru'] ?? $row->payload['fields']['name_ru'] ?? $sku),
+            'name_hy' => $this->clampName($d['name_hy'] ?? $row->payload['fields']['name_hy'] ?? $this->meta($row, 'description_hy') ?? $sku),
+            'name_ru' => $this->clampName($d['name_ru'] ?? $row->payload['fields']['name_ru'] ?? $this->meta($row, 'description_ru') ?? $sku),
             'manufacturerModel' => $sku,
             'category_id' => (string) $category->id,
             'brand_id' => $brandId !== null ? (string) $brandId : '',
@@ -176,7 +176,7 @@ final class ApproveTabAmImport
         }
 
         try {
-            $product = DB::transaction(function () use ($row, $actor, $fields) {
+            $product = DB::transaction(function () use ($row, $actor, $fields, $sku) {
                 $product = $this->importer->createDraftProduct($row, $actor, ['fields' => $fields, 'attributes' => []]);
                 $row->forceFill(['product_id' => $product->id, 'sku' => $sku, 'status' => 'created', 'review_state' => 'eligible'])->save();
 
@@ -358,6 +358,15 @@ final class ApproveTabAmImport
     private function major(int $minor): string
     {
         return number_format($minor / 100, 2, '.', '');
+    }
+
+    /**
+     * Product names are bounded by the translation column width; an overlong
+     * source title is clamped, never rejected silently.
+     */
+    private function clampName(mixed $value): string
+    {
+        return mb_substr(trim((string) $value), 0, 220);
     }
 
     /**

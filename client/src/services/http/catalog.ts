@@ -1707,6 +1707,8 @@ export interface BackendImportRow {
   brand?: string | null;
   images?: string[];
   tabListAmd?: number | string | null;
+  csvPriceAmd?: number | string | null;
+  batchNo?: number | null;
   markupPercent?: number | null;
   note?: Record<string, unknown> | null;
   sourcePosition?: number | null;
@@ -1731,6 +1733,42 @@ export interface BackendImport {
   failedRows: number;
   summary?: Record<string, unknown> | null;
   rows?: BackendImportRow[];
+  /** Only present for tabam runs — durable staging-group progress. */
+  progress?: {
+    mode?: string;
+    cursor?: number;
+    groupsDone?: number;
+    eligibleTotal?: number;
+    skippedTotal?: number;
+    heldTotal?: number;
+    paused?: boolean;
+    cancelled?: boolean;
+    exhausted?: boolean;
+    lastError?: string | null;
+  } | null;
+}
+
+/** Private staging dataset counters (loaded locally via lumex:tabam:stage). */
+export interface TabAmStagingStatus {
+  stagedAt?: string | null;
+  rowsRetained: number;
+  candidates: number;
+  held: number;
+  existing: number;
+  distinctTabCodes: number;
+  collidingTabCodes: Record<string, number>;
+  dbMatches: number;
+  noDetailUrl: number;
+  listingPages: number;
+  declaredCards: number;
+  coverage: Array<{
+    section: string;
+    pages: number;
+    declaredCards: number;
+    stagedRows: number;
+    gap: number;
+  }>;
+  batchSize: number;
 }
 
 /** POST /admin/catalog/imports — upload a CSV/JSON file and get a poll handle. */
@@ -1776,6 +1814,37 @@ export async function adminPollImport(
 /** POST /admin/catalog/imports/tabam — open a bounded category scan. */
 export function adminStartTabAm(body: { categoryUrl: string; categoryId?: number; brandMap?: Record<string, string> }): Promise<BackendImport> {
   return request<BackendImport>('/admin/catalog/imports/tabam', { method: 'POST', body });
+}
+
+/** GET /admin/catalog/imports/tabam/staging — private staging dataset counters. */
+export function adminTabAmStagingStatus(): Promise<TabAmStagingStatus> {
+  return request<TabAmStagingStatus>('/admin/catalog/imports/tabam/staging');
+}
+
+/** POST /admin/catalog/imports/tabam/staging/run — start/continue the resumable staging run. */
+export function adminStartTabAmStaging(body?: { section?: string }): Promise<BackendImport> {
+  return request<BackendImport>('/admin/catalog/imports/tabam/staging/run', { method: 'POST', body: body ?? {} });
+}
+
+/** POST /admin/catalog/imports/tabam/single — queued single-product preview. */
+export function adminStartTabAmSingle(body: { productUrl: string; categoryId?: number }): Promise<BackendImport> {
+  return request<BackendImport>('/admin/catalog/imports/tabam/single', { method: 'POST', body });
+}
+
+/** POST /admin/catalog/imports/tabam/discover — guarded section/pagination discovery. */
+export function adminStartTabAmDiscover(body: { categoryUrl: string }): Promise<BackendImport> {
+  return request<BackendImport>('/admin/catalog/imports/tabam/discover', { method: 'POST', body });
+}
+
+/** POST /admin/catalog/imports/{id}/tabam-control — cooperative pause/resume/cancel/retry/next. */
+export function adminTabAmControl(
+  id: string,
+  action: 'pause' | 'resume' | 'cancel' | 'retry' | 'next',
+): Promise<{ ok: boolean; status: string; reason?: string }> {
+  return request<{ ok: boolean; status: string; reason?: string }>(`/admin/catalog/imports/${encodeURIComponent(id)}/tabam-control`, {
+    method: 'POST',
+    body: { action },
+  });
 }
 
 /** POST /admin/catalog/imports/{id}/approve — create-only approval of selected rows. */

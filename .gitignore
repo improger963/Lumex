@@ -46,6 +46,9 @@ __pycache__/
 .run/
 *.pid
 
+# Supplier-provided TAB.am review evidence (private; staged into DB locally, never in Git/web assets)
+LUMEX-TAB/
+
 # Backups and database dumps (never commit data)
 backups/
 *.dump

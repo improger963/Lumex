@@ -247,6 +247,91 @@ final class TabAmExtractor
         return null;
     }
 
+    /**
+     * The product page's own title (h1 → og:title → <title>), used by the
+     * single-product mode to resolve the manufacturer article from the real
+     * heading rather than a listing tile.
+     */
+    public function parseProductTitle(string $html): ?string
+    {
+        $doc = $this->load($html);
+        $xpath = new DOMXPath($doc);
+
+        $h1 = $this->firstText($xpath, ['//h1']);
+        if ($h1 !== null) {
+            return Str::squish($h1);
+        }
+        foreach ($this->query($xpath, ['//meta[@property="og:title"]/@content', '//meta[@name="title"]/@content', '//title']) as $node) {
+            $value = method_exists($node, 'nodeValue') ? $node->nodeValue : null;
+            if (is_string($value) && trim($value) !== '') {
+                return Str::squish($value);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Nested section (subcategory) links discoverable from a listing page.
+     *
+     * Scoped to navigation containers and same-host HTTPS paths so product tiles,
+     * external links and pagination parameters are never mistaken for sections.
+     * Returns displayed-order candidates; the caller bounds the walk.
+     *
+     * @return list<array{url: string, label: string}>
+     */
+    public function parseSectionLinks(string $html, string $pageUrl): array
+    {
+        $doc = $this->load($html);
+        $xpath = new DOMXPath($doc);
+        $host = (string) parse_url($pageUrl, PHP_URL_HOST);
+        $prefix = $this->categoryPath($pageUrl);
+
+        $found = [];
+        $seen = [];
+        foreach ($this->query($xpath, [
+            '//nav//a[@href]',
+            '//aside//a[@href]',
+            '//a[contains(@class,"category") or contains(@class,"menu") or contains(@class,"section") or contains(@class,"catalog")]',
+        ]) as $a) {
+            if (! $a instanceof DOMElement) {
+                continue;
+            }
+            $href = $a->getAttribute('href');
+            if ($href === '') {
+                continue;
+            }
+            $abs = $this->absolute($href, $pageUrl);
+            $parts = parse_url($abs);
+            if (($parts['host'] ?? '') !== $host || ($parts['scheme'] ?? 'https') !== 'https') {
+                continue;
+            }
+            $path = rtrim((string) ($parts['path'] ?? '/'), '/');
+            if ($path === '' || $path === '/' || isset($seen[$path]) || str_contains($path, '.')) {
+                continue;
+            }
+            // Only genuine (nested) sections: paths deeper than or beside the
+            // current category, never the current page itself or its product tiles.
+            if ($path === $prefix) {
+                continue;
+            }
+            $isNested = Str::startsWith($path, $prefix.'/');
+            $isSibling = ! Str::startsWith($prefix.'/', $path.'/');
+            $depth = count(array_filter(explode('/', $path)));
+            if (! $isNested && ! $isSibling || $depth < 2) {
+                continue;
+            }
+            if ($this->looksLikeProductUrl($abs, $prefix) && ! $isNested) {
+                continue; // one segment below the current category is a product tile
+            }
+            $label = Str::squish(trim($a->textContent) ?: $path);
+            $seen[$path] = true;
+            $found[] = ['url' => ($parts['scheme'] ?? 'https').'://'.$host.$path, 'label' => $label];
+        }
+
+        return $found;
+    }
+
     private function normalizeArticle(string $raw): ?string
     {
         $token = trim($raw);

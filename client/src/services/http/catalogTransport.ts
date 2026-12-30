@@ -343,6 +343,34 @@ export const catalogTransport = {
     return catalog.adminGetImport(id);
   },
 
+  /** Private staging dataset counters loaded by lumex:tabam:stage. */
+  adminTabAmStagingStatus(): Promise<catalog.TabAmStagingStatus> {
+    return catalog.adminTabAmStagingStatus();
+  },
+
+  /** Start/continue the resumable staging run (groups of ten). */
+  adminStartTabAmStaging(body?: { section?: string }): Promise<catalog.BackendImport> {
+    return catalog.adminStartTabAmStaging(body);
+  },
+
+  /** Queued single-product preview of one verified detail URL. */
+  adminStartTabAmSingle(body: { productUrl: string; categoryId?: number }): Promise<catalog.BackendImport> {
+    return catalog.adminStartTabAmSingle(body);
+  },
+
+  /** Guarded section/pagination discovery over public TAB.am HTML. */
+  adminStartTabAmDiscover(body: { categoryUrl: string }): Promise<catalog.BackendImport> {
+    return catalog.adminStartTabAmDiscover(body);
+  },
+
+  /** Cooperative run control; refuses with the authoritative status on conflict. */
+  adminTabAmControl(
+    id: string,
+    action: 'pause' | 'resume' | 'cancel' | 'retry' | 'next',
+  ): Promise<{ ok: boolean; status: string; reason?: string }> {
+    return catalog.adminTabAmControl(id, action);
+  },
+
   /** Create-only approval of the selected, frozen preview rows. */
   adminApproveTabAm(
     id: string,

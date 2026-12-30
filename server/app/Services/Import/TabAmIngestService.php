@@ -6,6 +6,7 @@ use App\Domain\Money;
 use App\Models\Category;
 use App\Models\ProductImport;
 use App\Models\ProductImportRow;
+use App\Models\TabamStagingPage as TabamStagingPageRecord;
 use App\Models\TabamSeen;
 use App\Services\Catalog\ProductImporter;
 use App\Support\MoneyParser;
@@ -170,6 +171,153 @@ final class TabAmIngestService
             'exhausted' => $exhausted,
             'stop_reason' => $stopReason,
         ];
+    }
+
+    /**
+     * Single-product mode: preview exactly one verified TAB.am detail URL.
+     *
+     * The article comes from the page's own title (never the TAB ԿՈԴ or the
+     * slug), duplicates are re-checked against the live catalog and the row is
+     * held for review whenever anything is ambiguous. No catalog write happens.
+     *
+     * @return array{eligible: int, skipped: int, held: int, pages: int, exhausted: bool, stop_reason: string|null}
+     */
+    public function runSingle(ProductImport $import): array
+    {
+        $cfg = (array) config('lumex.catalog.tabam');
+        $markup = (int) ($cfg['markup_percent'] ?? 40);
+        $state = (array) ($import->source_state ?? []);
+        $url = (string) ($state['target_url'] ?? $import->source_url);
+        $categoryHint = isset($state['category_id']) ? (int) $state['category_id'] : null;
+
+        $html = $this->guard->fetchHtml($url); // refusals surface loudly, never silently
+        $detail = $this->extractor->parseDetail($html, $url);
+        $title = $this->extractor->parseProductTitle($html) ?? $url;
+        $article = $this->extractor->extractArticle($title);
+        $card = [
+            'url' => $url,
+            'title' => $title,
+            'tab_code' => $this->extractor->extractTabCode($title) ?? ($detail['attributes']['code'] ?? null),
+            'price_major' => $this->extractor->extractDiscountedPrice($title),
+        ];
+
+        $rowNumber = (int) $import->rows()->max('row_number');
+        $eligible = $skipped = $held = 0;
+
+        if ($article === null) {
+            $this->persist($import, ++$rowNumber, $card, null, 'needs_review', $detail['brand'] ?? null, $detail, $markup, $categoryHint, ['reason' => 'missing_article', 'mode' => 'single']);
+            $this->markSeen($url, null, $card['tab_code'], 'unresolved', $import->id);
+            $held++;
+        } elseif (($dup = $this->importer->duplicateTarget($article)) !== null) {
+            $this->persist($import, ++$rowNumber, $card, $article, 'skipped_match', $detail['brand'] ?? null, $detail, $markup, $categoryHint, ['matched_kind' => $dup['kind'], 'matched_id' => $dup['id'], 'archived' => $dup['archived'], 'mode' => 'single']);
+            $this->markSeen($url, $article, $card['tab_code'], 'match', $import->id);
+            $skipped++;
+        } else {
+            $this->persist($import, ++$rowNumber, $card, $article, 'eligible', $detail['brand'] ?? null, $detail, $markup, $categoryHint, ['mode' => 'single']);
+            $this->markSeen($url, $article, $card['tab_code'], 'unresolved', $import->id);
+            $eligible++;
+        }
+
+        $import->forceFill([
+            'total_rows' => (int) $import->rows()->count(),
+            'source_state' => array_merge($state, ['cursor' => 1, 'processed' => [$url], 'exhausted' => true]),
+        ])->save();
+
+        return ['eligible' => $eligible, 'skipped' => $skipped, 'held' => $held, 'pages' => 1, 'exhausted' => true, 'stop_reason' => null];
+    }
+
+    /**
+     * Discover current sections, nested subsections and pagination from an
+     * allowed public listing root, entirely through the guarded reader (HTTPS
+     * allowlist, pinned DNS, robots, rate/byte caps). Every visited listing page
+     * is recorded in the private staging pages table with the card count actually
+     * seen, so coverage can be compared against the sections' own counters (the
+     * accessory gap surfaces as a non-zero difference). Bounded and resumable:
+     * the queue cursor survives a failed or cancelled pass.
+     *
+     * @return array{sections: list<string>, pages: int, cards: int, stop_reason: string|null}
+     */
+    public function discover(ProductImport $import): array
+    {
+        $cfg = (array) config('lumex.catalog.tabam');
+        $maxSections = max(1, (int) ($cfg['discover_max_sections'] ?? 40));
+        $maxPages = max(1, (int) ($cfg['max_pages_per_run'] ?? 12));
+        $maxDepth = max(1, (int) ($cfg['discover_max_depth'] ?? 3));
+
+        $state = (array) ($import->source_state ?? []);
+        $queue = $state['queue'] ?? [['url' => (string) $import->source_url, 'label' => 'root', 'depth' => 0]];
+        $visitedSections = array_fill_keys($state['sections_done'] ?? [], true);
+        $pages = (int) ($state['pages_seen'] ?? 0);
+        $cardsTotal = (int) ($state['cards_seen'] ?? 0);
+        $sections = array_keys($visitedSections);
+        $stopReason = null;
+
+        while ($queue !== []) {
+            if (count($visitedSections) >= $maxSections || $pages >= $maxSections * $maxPages) {
+                $stopReason = 'discovery ceiling reached';
+                break;
+            }
+            $section = array_shift($queue);
+            if (isset($visitedSections[$section['url']])) {
+                continue;
+            }
+
+            try {
+                $pageUrl = $section['url'];
+                $seenCards = [];
+                for ($page = 1; $page <= $maxPages; $page++) {
+                    $html = $this->guard->fetchHtml($pageUrl);
+                    try {
+                        $pageCards = $this->extractor->parseListing($html, $pageUrl);
+                    } catch (\App\Exceptions\TabAmFetchException) {
+                        $pageCards = [];
+                    }
+                    foreach ($pageCards as $c) {
+                        $seenCards[$c['url']] = true;
+                    }
+                    $pages++;
+
+                    // nested sections reachable from this listing
+                    if (($section['depth'] ?? 0) < $maxDepth) {
+                        foreach ($this->extractor->parseSectionLinks($html, $pageUrl) as $link) {
+                            if (! isset($visitedSections[$link['url']])) {
+                                $queue[] = ['url' => $link['url'], 'label' => $link['label'], 'depth' => (int) ($section['depth'] ?? 0) + 1];
+                            }
+                        }
+                    }
+
+                    $next = $this->nextPageUrl($pageUrl, $page);
+                    if ($next === null || $pageCards === []) {
+                        break;
+                    }
+                    $pageUrl = $next;
+                }
+
+                $cardsTotal += count($seenCards);
+                $visitedSections[$section['url']] = true;
+                $sections[] = $section['url'];
+                TabamStagingPageRecord::query()->updateOrCreate(
+                    ['url' => $section['url']],
+                    ['section' => mb_substr((string) $section['label'], 0, 190) ?: $section['url'], 'cards' => count($seenCards)],
+                );
+            } catch (\App\Exceptions\TabAmFetchException $e) {
+                // authoritative refusal — stop loudly, keep everything discovered so far
+                $stopReason = $e->getMessage();
+                break;
+            }
+
+            $import->forceFill([
+                'source_state' => array_merge($state, [
+                    'queue' => $queue,
+                    'sections_done' => $sections,
+                    'pages_seen' => $pages,
+                    'cards_seen' => $cardsTotal,
+                ]),
+            ])->save();
+            $state = (array) $import->fresh()->source_state;
+        }
+
+        return ['sections' => $sections, 'pages' => $pages, 'cards' => $cardsTotal, 'stop_reason' => $stopReason];
     }
 
     /**

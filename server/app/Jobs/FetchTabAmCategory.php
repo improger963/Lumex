@@ -44,8 +44,29 @@ final class FetchTabAmCategory extends DomainJob
 
         $import->forceFill(['status' => 'processing', 'started_at' => $import->started_at ?? now()])->save();
 
+        $mode = (string) (((array) $import->source_state)['mode'] ?? 'category');
+        if ($mode === 'all' || (((array) $import->source_state)['pipeline'] ?? '') === 'staging') {
+            return; // staging runs are walked exclusively by ProcessTabAmStagingBatch
+        }
+
         try {
-            $result = $ingest->run($import);
+            if ($mode === 'discover') {
+                $discovery = $ingest->discover($import);
+                $import->forceFill([
+                    'status' => 'completed',
+                    'finished_at' => now(),
+                    'summary' => [
+                        'discovered_sections' => count($discovery['sections']),
+                        'listing_pages' => $discovery['pages'],
+                        'cards_seen' => $discovery['cards'],
+                        'stop_reason' => $discovery['stop_reason'],
+                    ],
+                ])->save();
+
+                return;
+            }
+
+            $result = $mode === 'single' ? $ingest->runSingle($import) : $ingest->run($import);
         } catch (TabAmFetchException $e) {
             // unsafe / robots are authoritative refusals — do not retry into a bypass.
             $import->forceFill([

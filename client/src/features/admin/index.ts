@@ -19,6 +19,11 @@ export {
   useAdminImportProductsCsv,
   useStartTabAmImport,
   useApproveTabAmImport,
+  useTabAmStagingStatus,
+  useStartTabAmStaging,
+  useStartTabAmSingle,
+  useStartTabAmDiscover,
+  useTabAmRunControl,
 } from '../../hooks/admin/useAdminProducts';
 export {
   useAdminCategories,

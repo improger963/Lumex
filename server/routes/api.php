@@ -565,6 +565,13 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::post('imports', [AdminCatalogImportController::class, 'store']);
             // TAB.am source ingestion: bounded, resumable category scan + create-only approval.
             Route::post('imports/tabam', [AdminCatalogImportController::class, 'startTabAm']);
+            // Private staging dataset (loaded via lumex:tabam:stage): counters, resumable
+            // groups of ten with pause/retry/cancel, single-product and discovery modes.
+            Route::get('imports/tabam/staging', [AdminCatalogImportController::class, 'tabamStagingStatus']);
+            Route::post('imports/tabam/staging/run', [AdminCatalogImportController::class, 'startTabAmStaging']);
+            Route::post('imports/tabam/single', [AdminCatalogImportController::class, 'startTabAmSingle']);
+            Route::post('imports/tabam/discover', [AdminCatalogImportController::class, 'startTabAmDiscover']);
+            Route::post('imports/{import}/tabam-control', [AdminCatalogImportController::class, 'tabamControl'])->whereNumber('import');
             Route::post('imports/{import}/approve', [AdminCatalogImportController::class, 'approveTabAm'])->whereNumber('import');
             Route::get('imports', [AdminCatalogImportController::class, 'index']);
             Route::get('imports/{import}', [AdminCatalogImportController::class, 'show'])->whereNumber('import');

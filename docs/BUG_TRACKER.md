@@ -3545,3 +3545,50 @@ Shared verification gates for this section (all re-run after the last fix):
   — execution still needs one interactive `sudo bash /home/lumex/catalog-migration/run.sh
   apply`. LIVE confirmation against `https://lumex.am` and VERIFIED stay with the operator.
 
+---
+
+## BUG-029 — TAB.am private-staging run: approval crash, retry duplicates and a latent import-status truncation
+
+- **Severity:** P1 for the staging/import flow (a TAB.am run could not be approved without
+  erroring, a retried walk duplicated preview rows, and a source run could never enter
+  `awaiting_approval`).
+- **Proven root causes (all reproduced against live MySQL + the running queue worker):**
+  1. `ApproveTabAmImport::applyProduct()` built the create transaction as
+     `DB::transaction(function () use ($row, $actor, $fields) { … 'sku' => $sku … })` but did
+     **not** import `$sku` into the closure, so every approved product row failed with
+     `Undefined variable $sku` (caught per-row → `status:error`).
+  2. `TabAmStagingService::runNextGroup()` deduped against `product_import_rows.source_ref`
+     (which `persist()` stores as `source_url ?: identity`) while the in-run guard tested
+     `$row->identity`. For a row that carries a real detail URL the two keys differ, so a
+     crash/queue retry re-persisted already-reviewed rows — 9 duplicate identities observed.
+  3. Latent (also breaks the earlier category flow): `product_imports.status` was
+     `varchar(16)`, too narrow for the `awaiting_approval` (17) source state; the durable
+     TAB.am run could never park for approval.
+- **Fixes applied (smallest, additive, no schema data rewritten):**
+  1. Closure now `use ($row, $actor, $fields, $sku)`.
+  2. A single `keyFor(TabamStagingRow)` (`source_url ?: identity`) is used for the persisted
+     map check, the classify identity and the stored `source_ref`, so a resumed walk recognises
+     its own rows. Re-run: **duplicate identities after retry = 0**.
+  3. Migration `2026_12_31_000200_widen_product_imports_status` widens `status` to `varchar(24)`
+     (default preserved, no rewrite); `down()` refuses while any >16-char value exists.
+- **Evidence:** `.run/tabam-stage-test.php` (local harness, always rolled back) reconciles the
+  supplied review evidence against the real DB — 3042 retained = 1930 candidates + 1107 held +
+  5 existing, declaredCards 3065 − 23 exact repeats, collisions 12156/18562/31126/31366
+  preserved, dbMatches 5. Group 1 yields 10 eligible (cost = TAB displayed discounted AMD,
+  price = cost ×1.4 via the server Money authority), overlap guard returns the same open run,
+  `next` advances to eligible_total 20, cancel retains all rows, retry-after-cancel refused, and
+  the dry-run approval now returns `created`/LX codes with `products before = after = 4` (no
+  catalog creation). Routes registered (5 tabam + `{import}/tabam-control`), files `php -l` clean,
+  `npx tsc --noEmit` clean. Unauthenticated API probes return the correct `401 UNAUTHENTICATED`
+  contract, confirming routing + `auth:sanctum`/`active` wiring.
+- **Remaining (honest):**
+  - A **credentialed** end-to-end HTTP pass is pending the operator's admin login (Sanctum is
+    cookie-session based; credentials were not reset). Logic was verified at the service/job/DB layer.
+  - No live TAB.am network access in this environment, so single-product preview and section
+    discovery are implemented + offline-guarded but only structurally verified.
+  - New admin-only Armenian (`hy`) UI labels were machine-composed (Armenian-script valid, no
+    corruption tokens) and should be proofed by a native reviewer before public copy review.
+- **Status:** FIX IMPLEMENTED and machine-verified (live MySQL + queue worker + rollback dry run).
+  Catalog approval stays manual; **VERIFIED** and any commit remain with the operator.
+
+

@@ -52,6 +52,8 @@ return [
         'TABAM_PARENT_ACTIVE_STAGED' => 'The parent is an active product; the variant was staged so nothing is exposed until you approve attaching it.',
         'TABAM_COST_FORBIDDEN' => 'You are not permitted to write the purchase cost for this row.',
         'TABAM_PRICE_UNREPRESENTABLE' => 'The price or cost for this row cannot be represented exactly; fix the figures before approving.',
+        'TABAM_HOST_NOT_ALLOWED' => 'Only public TAB.am HTTPS links are allowed for source ingestion.',
+        'TABAM_STAGING_EMPTY' => 'The private TAB.am staging dataset is empty; load it locally first (lumex:tabam:stage).',
     ],
 
     'attribute' => [

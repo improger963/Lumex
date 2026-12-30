@@ -293,3 +293,48 @@ export function useApproveTabAmImport() {
     },
   });
 }
+
+// ---- TAB.am private staging dataset ----------------------------------------
+// Counters come from the locally loaded review evidence (lumex:tabam:stage);
+// the run itself is the same queued import contract, walked in resumable
+// groups of ten with cooperative pause/resume/cancel/retry/next control.
+
+export function useTabAmStagingStatus(enabled = true) {
+  return useQuery({
+    queryKey: ['tabam', 'staging-status'],
+    queryFn: () => api.adminTabAmStagingStatus(),
+    enabled,
+    staleTime: 20_000,
+  });
+}
+
+export function useStartTabAmStaging() {
+  return useMutation({
+    mutationFn: (body?: { section?: string }) => api.adminStartTabAmStaging(body),
+  });
+}
+
+export function useStartTabAmSingle() {
+  return useMutation({
+    mutationFn: (body: { productUrl: string; categoryId?: number }) =>
+      api.adminStartTabAmSingle(body),
+  });
+}
+
+export function useStartTabAmDiscover() {
+  return useMutation({
+    mutationFn: (body: { categoryUrl: string }) => api.adminStartTabAmDiscover(body),
+  });
+}
+
+export function useTabAmRunControl() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      action,
+    }: {
+      id: string;
+      action: 'pause' | 'resume' | 'cancel' | 'retry' | 'next';
+    }) => api.adminTabAmControl(id, action),
+  });
+}

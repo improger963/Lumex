@@ -174,6 +174,8 @@ return [
             'user_agent' => env('LUMEX_TABAM_USER_AGENT', 'LumexCatalogBot/1.0 (+https://lumex.am)'),
             'markup_percent' => (int) env('LUMEX_TABAM_MARKUP_PERCENT', 40),
             'media_max_kb' => (int) env('LUMEX_TABAM_MEDIA_MAX_KB', 8192),
+            'discover_max_sections' => (int) env('LUMEX_TABAM_DISCOVER_SECTIONS', 40),
+            'discover_max_depth' => (int) env('LUMEX_TABAM_DISCOVER_DEPTH', 3),
         ],
     ],
 

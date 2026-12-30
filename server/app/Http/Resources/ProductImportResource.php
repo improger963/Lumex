@@ -41,6 +41,9 @@ final class ProductImportResource extends JsonResource
             'updatedRows' => $i->updated_rows,
             'failedRows' => $i->failed_rows,
             'summary' => $i->summary,
+            // Compact, non-confidential control state for a TAB.am run: resumable
+            // group progress + cooperative flags only (never the processed URL set).
+            'progress' => ($i->source_kind ?? '') === 'tabam' ? $this->progress($i) : null,
             'startedAt' => $i->started_at?->toIso8601String(),
             'finishedAt' => $i->finished_at?->toIso8601String(),
             'createdAt' => $i->created_at?->toIso8601String(),
@@ -49,6 +52,34 @@ final class ProductImportResource extends JsonResource
                 ? $i->rows->map(fn ($r) => $this->row($r, $request))->all()
                 : null,
         ], fn ($v) => $v !== null);
+    }
+
+    /**
+     * Persisted walk progress for a TAB.am run (category, single or staging).
+     * Only opaque counters and cooperative flags are exposed — never source URLs
+     * and never cost-bearing figures (§6 applies to progress too).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function progress(ProductImport $i): ?array
+    {
+        $s = (array) ($i->source_state ?? []);
+        if ($s === []) {
+            return null;
+        }
+
+        return array_filter([
+            'mode' => $s['mode'] ?? 'category',
+            'cursor' => isset($s['cursor']) ? (int) $s['cursor'] : null,
+            'groupsDone' => isset($s['groups_done']) ? (int) $s['groups_done'] : null,
+            'eligibleTotal' => isset($s['eligible_total']) ? (int) $s['eligible_total'] : null,
+            'skippedTotal' => isset($s['skipped_total']) ? (int) $s['skipped_total'] : null,
+            'heldTotal' => isset($s['held_total']) ? (int) $s['held_total'] : null,
+            'paused' => ! empty($s['paused']),
+            'cancelled' => ! empty($s['cancelled']),
+            'exhausted' => ! empty($s['exhausted']),
+            'lastError' => $s['last_error'] ?? null,
+        ], static fn ($v) => $v !== null && $v !== false);
     }
 
     /**
@@ -105,10 +136,13 @@ final class ProductImportResource extends JsonResource
         $base['colorRu'] = $meta['color_ru'] ?? null;
         $base['brand'] = $fields['brand'] ?? null;
         $base['images'] = $meta['images'] ?? [];
-        $base['tabListAmd'] = $meta['tab_list_amd'] ?? null;
+        // The TAB displayed price is the cost basis — treated as cost data (§6).
+        $base['tabListAmd'] = $canCost ? ($meta['tab_list_amd'] ?? null) : null;
         $base['markupPercent'] = $meta['markup_percent'] ?? null;
         $base['note'] = $meta['note'] ?? null;
         $base['sourcePosition'] = $meta['source_position'] ?? $r->row_number;
+        $base['batchNo'] = $meta['batch_no'] ?? null;
+        $base['csvPriceAmd'] = $canCost ? ($meta['csv_price_amd'] ?? null) : null;
         if ($canCost) {
             $base['cost'] = $fields['costPrice'] ?? null;
             $base['rawPrice'] = $meta['raw_price'] ?? $fields['price'] ?? null;

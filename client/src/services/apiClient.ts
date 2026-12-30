@@ -514,6 +514,26 @@ export const api = {
     return catalogTransport.adminGetTabAmImport(...args);
   },
 
+  adminTabAmStagingStatus(...args: Parameters<typeof catalogTransport.adminTabAmStagingStatus>) {
+    return catalogTransport.adminTabAmStagingStatus(...args);
+  },
+
+  adminStartTabAmStaging(...args: Parameters<typeof catalogTransport.adminStartTabAmStaging>) {
+    return catalogTransport.adminStartTabAmStaging(...args);
+  },
+
+  adminStartTabAmSingle(...args: Parameters<typeof catalogTransport.adminStartTabAmSingle>) {
+    return catalogTransport.adminStartTabAmSingle(...args);
+  },
+
+  adminStartTabAmDiscover(...args: Parameters<typeof catalogTransport.adminStartTabAmDiscover>) {
+    return catalogTransport.adminStartTabAmDiscover(...args);
+  },
+
+  adminTabAmControl(...args: Parameters<typeof catalogTransport.adminTabAmControl>) {
+    return catalogTransport.adminTabAmControl(...args);
+  },
+
   adminApproveTabAm(...args: Parameters<typeof catalogTransport.adminApproveTabAm>) {
     return catalogTransport.adminApproveTabAm(...args);
   },

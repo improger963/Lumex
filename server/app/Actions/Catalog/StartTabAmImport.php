@@ -22,7 +22,7 @@ final class StartTabAmImport
      */
     public function handle(User $actor, array $input): ProductImport
     {
-        $state = [];
+        $state = ['mode' => 'category', 'cursor' => 0, 'processed' => []];
         if (! empty($input['category_id'])) {
             $state['category_id'] = (int) $input['category_id'];
         }
@@ -38,7 +38,7 @@ final class StartTabAmImport
             'status' => 'scraping',
             'source_kind' => 'tabam',
             'source_url' => (string) $input['category_url'],
-            'source_state' => $state + ['cursor' => 0, 'processed' => []],
+            'source_state' => $state,
             'disk' => 'private',
             'initiated_by' => $actor->id,
         ]);
@@ -46,5 +46,71 @@ final class StartTabAmImport
         FetchTabAmCategory::dispatch((int) $import->id);
 
         return $import;
+    }
+
+    /**
+     * Single-product mode: one verified TAB.am detail URL, queued preview only.
+     */
+    public function handleSingle(User $actor, string $url, ?int $categoryId = null): ProductImport
+    {
+        $this->assertAllowedUrl($url);
+
+        $import = ProductImport::query()->create([
+            'filename' => 'tabam:single:'.mb_substr((string) parse_url($url, PHP_URL_PATH) ?: $url, -100),
+            'format' => 'tabam',
+            'mode' => 'create',
+            'kind' => 'products',
+            'status' => 'scraping',
+            'source_kind' => 'tabam',
+            'source_url' => $url,
+            'source_state' => ['mode' => 'single', 'target_url' => $url, 'cursor' => 0, 'processed' => []] + ($categoryId ? ['category_id' => $categoryId] : []),
+            'disk' => 'private',
+            'initiated_by' => $actor->id,
+        ]);
+
+        FetchTabAmCategory::dispatch((int) $import->id);
+
+        return $import;
+    }
+
+    /**
+     * Section/pagination discovery over the public listing HTML (guarded, bounded,
+     * resumable). Results land in the private staging pages table for coverage
+     * comparison — never in the catalog.
+     */
+    public function handleDiscovery(User $actor, string $rootUrl): ProductImport
+    {
+        $this->assertAllowedUrl($rootUrl);
+
+        $import = ProductImport::query()->create([
+            'filename' => 'tabam:discover:'.mb_substr((string) parse_url($rootUrl, PHP_URL_PATH) ?: $rootUrl, -100),
+            'format' => 'tabam',
+            'mode' => 'create',
+            'kind' => 'products',
+            'status' => 'scraping',
+            'source_kind' => 'tabam',
+            'source_url' => $rootUrl,
+            'source_state' => ['mode' => 'discover', 'queue' => [], 'sections_done' => [], 'pages_seen' => 0, 'cards_seen' => 0],
+            'disk' => 'private',
+            'initiated_by' => $actor->id,
+        ]);
+
+        FetchTabAmCategory::dispatch((int) $import->id);
+
+        return $import;
+    }
+
+    /**
+     * Early HTTPS + allowlist sanity; the fetch guard re-validates everything
+     * (DNS pinning, private IPs, robots, redirects) at request time regardless.
+     */
+    private function assertAllowedUrl(string $url): void
+    {
+        $hosts = (array) config('lumex.catalog.tabam.hosts', ['tab.am', 'www.tab.am']);
+        $scheme = (string) parse_url($url, PHP_URL_SCHEME);
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        if ($scheme !== 'https' || ! in_array(mb_strtolower($host), array_map('mb_strtolower', $hosts), true)) {
+            throw new \App\Exceptions\ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.TABAM_HOST_NOT_ALLOWED'));
+        }
     }
 }

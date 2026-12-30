@@ -1,0 +1,57 @@
+
+### discovery
+app container  : lumex-app-app-1
+mysql container: lumex-production-mysql-1
+stack.env      : read (origin + gateway port only, no MySQL values)
+site origin    : https://lumex.am
+gateway port   : 8082
+schema         : lumex
+db identity    : GRANT USAGE ON *.* TO `lumex`@`%`
+GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%` on MySQL 8.4.13
+  grants       : GRANT USAGE ON *.* TO `lumex`@`%`
+  grants       : GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%`
+base tables    : 68
+laravel root   : /var/www/html (inside lumex-app-app-1, uid 0 writable)
+
+### current production catalog counts (pre-backup)
+t	n
+categories	0
+category_translations	0
+brands	0
+products	0
+product_translations	0
+product_variants	0
+product_images	0
+promotions	0
+promotion_targets	0
+promotion_benefits	0
+promotion_translations	0
+media_assets	0
+inventory_balances	0
+inventory_movements	0
+warehouses	0
+price_lists	0
+users	0
+content_records	0
+inventory_adjustments	0
+inventory_reservations	0
+
+### backup: /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100717
+-- attempting dump as app user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+-- attempting dump as app user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+-- attempting dump as root user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+-- attempting dump as root user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+ABORT: no usable mysqldump credential set — refusing to migrate without a verified database backup
+
+=== harness: run.sh exit code = 1 (scenario=deny-app) ===
+=== harness: backups produced ===
+332	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100717/lumex-pre-catalog-20261230-100717.sql.err

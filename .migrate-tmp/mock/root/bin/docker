@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Mock `docker` for the run.sh dry run. Emulates:
+#   docker ps / inspect / port / cp / exec  against a fake container filesystem,
+#   injecting the MySQL container's own environment variables the same way
+#   /opt/lumex/infra/compose.yaml does.
+set -u
+
+MOCK_ROOT="${MOCK_ROOT:?}"
+CTR_FS="$MOCK_ROOT/container"
+mkdir -p "$CTR_FS"
+
+# ---- the data-tier container's own environment (names matter, values are fake) ----
+export MYSQL_DATABASE=lumex
+export MYSQL_USER=lumex
+export MYSQL_PASSWORD='mock-app-password'
+export MYSQL_ROOT_PASSWORD='mock-root-password'
+
+export PATH="$MOCK_ROOT/bin:$PATH"
+
+cmd="${1:-}"; shift || true
+printf '%s\n' "docker $cmd $*" >> "${MOCK_ROOT}/calls.log"
+
+case "$cmd" in
+  ps)
+    # docker ps --format '{{.Names}}'
+    echo "lumex-app-app-1"
+    echo "lumex-app-web-1"
+    echo "lumex-production-mysql-1"
+    ;;
+  inspect)
+    fmt=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -f|--format) fmt="$2"; shift 2 ;;
+        *) name="$1"; shift ;;
+      esac
+    done
+    case "$fmt" in
+      *State.Status*) echo running ;;
+      *Config.WorkingDir*) echo /var/www/html ;;
+      *) echo '{}' ;;
+    esac
+    ;;
+  port)
+    echo "127.0.0.1:8082->80/tcp"
+    ;;
+  cp)
+    src="$1"; dst="$2"
+    target="${dst#*:}"
+    target="$CTR_FS$target"
+    case "$target" in
+      "$CTR_FS"/*) mkdir -p "$(dirname "$target")"; rm -rf "$target"; cp -r "$src" "$target" ;;
+      *) echo "mock cp refused: $target" >&2; exit 1 ;;
+    esac
+    ;;
+  exec)
+    uid=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -i|-t|-T) shift ;;
+        -u) uid="$2"; shift 2 ;;
+        -u=*) uid="${1#-u=}"; shift ;;
+        -e) export "${2%%=*}=${2#*=}"; shift 2 ;;   # honour docker exec -e NAME=value
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    shift                                  # container name
+    # translate container absolute paths onto the mock container filesystem
+    out=()
+    for a in "$@"; do
+      a="${a//\/var\/www\/html/$CTR_FS/var/www/html}"
+      a="${a//\/tmp\/lumex-migration/$CTR_FS/tmp/lumex-migration}"
+      out+=("$a")
+    done
+    set -- "${out[@]}"
+    if [ "${1:-}" = "php" ]; then
+      if [ "${2:-}" = "-l" ]; then shift; exec php "$@"; fi
+      if [ "${MOCK_DRIVER:-}" = "stub" ]; then
+        echo "== LUMEX catalog migration (stubbed) ${4:-} =="
+        echo "  INFO  [stub] rows inserted, stock opened, caches flushed"
+        echo '{"stage":"apply","ok":true,"fail":[],"warn":[]}'
+        exit "${MOCK_DRIVER_RC:-0}"
+      fi
+      if [ "${MOCK_RUN_DRIVER:-0}" = "1" ]; then
+        shift
+        # the container path has no vendor/; point the driver at the real Laravel checkout
+        # and never emit --laravel-root twice (getopt would collapse it into an array)
+        out2=()
+        seen=0
+        for a in "$@"; do
+          case "$a" in
+            --laravel-root=*) out2+=("--laravel-root=$MOCK_LARAVEL_ROOT"); seen=1 ;;
+            *) out2+=("$a") ;;
+          esac
+        done
+        if [ "$seen" = "0" ]; then out2+=("--laravel-root=$MOCK_LARAVEL_ROOT"); fi
+        exec php "${out2[@]}"
+      fi
+    fi
+    exec "$@"
+    ;;
+  *)
+    echo "mock docker: unsupported command '$cmd'" >&2
+    exit 1
+    ;;
+esac

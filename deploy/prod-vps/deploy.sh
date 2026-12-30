@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# LUMEX — Phase 02 application deployment (runs as the `lumex` operator account).
+# LUMEX — Phase 02 application deployment (run as root, interactively).
 # ---------------------------------------------------------------------------
 # Usage:
-#   bash /opt/lumex/bin/deploy.sh <git-revision>          # deploy a release
-#   bash /opt/lumex/bin/deploy.sh <git-revision> --no-init # build/switch only
+#   sudo bash /opt/lumex/bin/deploy.sh <git-revision>            # deploy + gated public cutover
+#   sudo bash /opt/lumex/bin/deploy.sh <git-revision> --no-init  # build/switch, no migrate
 #
 # What it does, in order, idempotently:
 #   1. preflight: bootstrap artifacts present, Docker reachable, external network
@@ -20,9 +20,13 @@
 #   7. atomically switch /opt/lumex/current, `up -d` the app tier, validate;
 #   8. on any failure: restore the previous symlink + images and report.
 #
-# Privilege model: no root. Docker runs as the dedicated `lumexapp` service
-# account through the command-specific sudoers entry installed by bootstrap.sh.
+# Privilege model: root, invoked explicitly with `sudo` over an interactive ssh -t
+# session. There is NO standing passwordless Docker grant anywhere: bootstrap.sh
+# installs no sudoers rule, so arbitrary privileged Docker is impossible. The
+# `lumexapp` account exists only as the numeric owner of the bind-mounted storage.
 # Nothing prints a secret: the environment files are consumed by Docker itself.
+# This script also performs the GATED public cutover (Coming Soon -> storefront)
+# only after the loopback gateway is healthy and Laravel readiness returns ok.
 set -euo pipefail
 
 LUMEX_ROOT=/opt/lumex
@@ -58,12 +62,14 @@ flock -n 9 || { printf '[lumex-deploy] FATAL: another deployment is already runn
 
 log() { printf '[lumex-deploy] %s\n' "$*"; }
 die() { printf '[lumex-deploy] FATAL: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" = "0" ] || die "run as root: sudo bash $BIN/deploy.sh <release-sha> (no standing Docker grant exists)"
 
-# Docker must run as the service account that owns the persistent paths, so
-# bind-mounted writes land with the right numeric owner. No environment
-# assignments may sit between `sudo` and the command: the sudoers rule matches the
-# exact binary path, so HOME handling lives in sudoers (`always_set_home`).
-dk() { sudo -n -u lumexapp docker "$@"; }
+# Docker runs as root (this whole script is invoked via `sudo`). The bind-mounted
+# storage paths are owned by uid/gid 10001 (lumexapp), which is also the user the
+# application image runs as, so container writes land with the right numeric owner
+# regardless of who starts the daemon. There is no sudoers rule and no service
+# account docker membership.
+dk() { docker "$@"; }
 compose() { dk compose --env-file "$STACK_ENV" -f "$COMPOSE_FILE" -p "$PROJECT" --project-directory "$RELEASE" "$@"; }
 
 TARGET_REV="${1:-}"
@@ -81,9 +87,9 @@ esac
 [ -r "$STACK_ENV" ]    || die "missing $STACK_ENV — run bootstrap.sh first"
 [ -r "$LARAVEL_ENV" ]  || die "missing $LARAVEL_ENV — run bootstrap.sh first"
 [ -r "$SRC/release-init.sh" ] || die "missing $SRC/release-init.sh"
-# Only /usr/bin/docker is sudoers-granted as lumexapp, so the capability probe has
-# to go through that exact binary (`sudo -u lumexapp true` would be refused).
-dk info >/dev/null 2>&1 || die "docker is not reachable as lumexapp — check /etc/sudoers.d/lumex-deploy"
+# The daemon must be reachable by the root running this script; no sudoers grant
+# is used anywhere in this stack.
+dk info >/dev/null 2>&1 || die "docker is not reachable as root — is the daemon running?"
 dk network inspect "$NETWORK" >/dev/null 2>&1 || die "external network $NETWORK not present — the existing data tier must be up"
 for c in lumex-production-mysql-1 lumex-production-redis-1; do
   state="$(dk inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
@@ -179,6 +185,85 @@ restore_previous_state() {
   RELEASE="$NEW_RELEASE"
 }
 
+# --- gated public cutover (Coming Soon -> storefront) -----------------------
+# Reached ONLY after the loopback gateway is healthy and Laravel readiness is ok,
+# so the public site is never pointed at a broken backend. The edit is atomic and
+# reversible: install the edge fragments, rewrite the vhost, validate with
+# `nginx -t`; on ANY failure restore the original vhost, remove the fragments this
+# step added and reload — leaving the exact previous (Coming Soon) serving state.
+# bootstrap.sh deliberately never touches /etc/nginx; this is the only switch.
+NGINX_VHOST=/etc/nginx/sites-available/lumex.am
+NGINX_SNIPPET=/etc/nginx/snippets/lumex-app-proxy.conf
+NGINX_MAPS=/etc/nginx/conf.d/90-lumex-app-maps.conf
+NGINX_ZONE=/etc/nginx/conf.d/90-lumex-ratelimit.conf
+EDGE_TAG='# LUMEX-MANAGED-EDGE'
+
+cutover_revert() {
+  if [ -f "$NGINX_VHOST.pre-lumex.bak" ]; then cp -a "$NGINX_VHOST.pre-lumex.bak" "$NGINX_VHOST"; fi
+  if [ "${MAPS_ADDED:-0}" = "1" ]; then rm -f "$NGINX_MAPS"; fi
+  if [ "${ZONE_ADDED:-0}" = "1" ]; then rm -f "$NGINX_ZONE"; fi
+  if [ "${SNIPPET_ADDED:-0}" = "1" ]; then rm -f "$NGINX_SNIPPET"; fi
+  nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+}
+
+perform_cutover() {
+  [ "$(id -u)" = "0" ] || die "cutover must run as root"
+  [ -r "$NGINX_VHOST" ] || die "nginx vhost $NGINX_VHOST not found — cannot cut over"
+  if grep -qF "$EDGE_TAG" "$NGINX_VHOST" 2>/dev/null; then
+    log "public cutover already applied — vhost left unchanged"
+    return 0
+  fi
+  install -d /etc/nginx/snippets
+  [ -f "$NGINX_VHOST.pre-lumex.bak" ] || cp -a "$NGINX_VHOST" "$NGINX_VHOST.pre-lumex.bak"
+
+  if [ ! -e "$NGINX_SNIPPET" ]; then install -m 644 "$SRC/host-lumex-edge.conf" "$NGINX_SNIPPET"; SNIPPET_ADDED=1; else SNIPPET_ADDED=0; fi
+  if [ ! -e "$NGINX_MAPS" ]; then install -m 644 "$SRC/host-lumex-maps.conf" "$NGINX_MAPS"; MAPS_ADDED=1; else MAPS_ADDED=0; fi
+  if [ ! -e "$NGINX_ZONE" ]; then install -m 644 "$SRC/host-lumex-ratelimit.conf" "$NGINX_ZONE"; ZONE_ADDED=1; else ZONE_ADDED=0; fi
+
+  # Rewrite the Coming Soon catch-all (location / { try_files $uri $uri/ =404; })
+  # into a gateway proxy, and include the server-context edge fragment right after
+  # `index index.html;`. Both anchors are unique to the HTTPS block of this vhost.
+  if ! GATEWAY_PORT="$GATEWAY_PORT" awk '
+    {
+      if (!didInclude && $0 ~ /^[ \t]*index[ \t]+index\.html[ \t]*;/) {
+        print
+        print "    " TAG
+        print "    include snippets/lumex-app-proxy.conf;"
+        didInclude = 1
+        next
+      }
+      if (!didProxy && $0 ~ /try_files[ \t]+\$uri[ \t]+\$uri\/[ \t]+=404;/) {
+        print "        set $lumex_gateway 127.0.0.1:" ENVIRON["GATEWAY_PORT"] ";"
+        print "        proxy_http_version 1.1;"
+        print "        proxy_set_header Host              $host;"
+        print "        proxy_set_header X-Real-IP         $remote_addr;"
+        print "        proxy_set_header X-Forwarded-For   $remote_addr;"
+        print "        proxy_set_header X-Forwarded-Proto $scheme;"
+        print "        proxy_set_header X-Forwarded-Host  $host;"
+        print "        proxy_read_timeout 60s;"
+        print "        proxy_pass http://$lumex_gateway;"
+        didProxy = 1
+        next
+      }
+      print
+    }
+    END { if (!didInclude || !didProxy) exit 3 }
+  ' TAG="$EDGE_TAG" "$NGINX_VHOST" > "$NGINX_VHOST.lumex.tmp"; then
+    rm -f "$NGINX_VHOST.lumex.tmp"
+    cutover_revert
+    die "could not rewrite the vhost storefront block — the previous (Coming Soon) state is intact"
+  fi
+  mv "$NGINX_VHOST.lumex.tmp" "$NGINX_VHOST"
+
+  if ! nginx -t >/dev/null 2>&1; then
+    nginx -t 2>&1 | tail -5 | sed 's/^/[lumex-deploy][nginx] /' >&2 || true
+    cutover_revert
+    die "nginx configuration test failed after cutover — reverted to the previous (Coming Soon) serving state"
+  fi
+  systemctl reload nginx
+  log "public cutover complete — lumex.am now serves the storefront (Coming Soon preserved at $NGINX_VHOST.pre-lumex.bak)"
+}
+
 # --- 4. pre-deploy backup --------------------------------------------------
 log "taking a pre-deploy backup"
 bash "$BIN/backup.sh" --label pre-deploy || die "pre-deploy backup failed — refusing to continue"
@@ -225,14 +310,18 @@ for i in $(seq 1 30); do
   if curl -fsS --max-time 5 "http://127.0.0.1:$GATEWAY_PORT/gateway-health" >/dev/null 2>&1; then ready=1; break; fi
   sleep 2
 done
-[ "$ready" = "1" ] || { restore_previous_state; die "gateway did not become healthy — the previous release is live again (or the stack was stopped on a first deploy); inspect: sudo -n -u lumexapp docker logs --tail=80 lumex-app-web-1"; }
+[ "$ready" = "1" ] || { restore_previous_state; die "gateway did not become healthy — the previous release is live again (or the stack was stopped on a first deploy); inspect: sudo docker logs --tail=80 lumex-app-web-1"; }
 
 health="$(curl -fsS --max-time 15 "http://127.0.0.1:$GATEWAY_PORT/api/v1/health/ready" 2>&1 || true)"
 printf '%s\n' "$health" | head -c 400; echo
 if ! printf '%s\n' "$health" | grep -q '"status":"ok"'; then
   restore_previous_state
-  die "readiness is not ok — the previous release was restored; inspect: sudo -n -u lumexapp docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT logs --tail=80 app"
+  die "readiness is not ok — the previous release was restored (Coming Soon still live); inspect: sudo docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT logs --tail=80 app"
 fi
+
+# --- 7b. gated public cutover ---------------------------------------------
+# Reached only here, after the gateway is healthy and Laravel readiness is ok.
+perform_cutover
 
 # --- 8. housekeeping -------------------------------------------------------
 # The guards use `continue` rather than `&&`: under `set -e` a short-circuited
@@ -248,6 +337,6 @@ dk image prune -f --filter label=maintainer=lumex >/dev/null 2>&1 || dk builder 
 compose images 2>/dev/null | head -8 || true
 
 log "deployed ${SHA} to $RELEASE"
-log "status:  sudo -n -u lumexapp docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT --project-directory $CURRENT ps"
-log "rollback: bash $BIN/rollback.sh"
-log "admin:    bash $BIN/admin-create.sh admin@lumex.am"
+log "status:  sudo docker compose --env-file $STACK_ENV -f $COMPOSE_FILE -p $PROJECT --project-directory $CURRENT ps"
+log "rollback: sudo bash $BIN/rollback.sh"
+log "admin:    sudo bash $BIN/admin-create.sh admin@lumex.am"

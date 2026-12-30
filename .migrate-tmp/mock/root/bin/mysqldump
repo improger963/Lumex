@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Mock `mysqldump` — emits a structurally valid --databases dump so verify_dump() can be
+# exercised, and fails in the same shapes the real server fails (missing privileges,
+# missing PROCESS for tablespaces, truncated output).
+set -u
+[ -n "${MYSQL_PWD:-}" ] || { echo "mysqldump: Got error: 1045: Access denied (using password: NO)" >&2; exit 2; }
+
+user=""
+flags=""
+prev=""
+for a in "$@"; do
+  case "$prev" in
+    -u) user="$a"; prev=""; continue ;;
+  esac
+  case "$a" in
+    --databases) continue ;;
+    -u) prev="-u"; continue ;;
+    -u*) user="${a#-u}"; continue ;;
+  esac
+  prev=""
+  flags="$flags $a"
+done
+who="${user:-lumex}"
+if [ "$who" = "root" ]; then
+  case "${MOCK_DUMP_DENY:-}" in root|both) echo "mysqldump: Got error: 1045: Access denied for user 'root'@'localhost'" >&2; exit 2 ;; esac
+else
+  case "${MOCK_DUMP_DENY:-}" in app|both) echo "mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'" >&2; exit 2 ;; esac
+fi
+[ "${MOCK_DUMP_NO_TABLESPACES:-0}" = "1" ] && case "$flags" in
+  *--no-tablespaces*) ;;
+  *) echo "mysqldump: Got error: 1227: Access denied; you need (at least one of) the PROCESS privilege(s)" >&2; exit 2 ;;
+esac
+[ "${MOCK_DUMP_TRIM:-0}" = "1" ] && { echo "-- partial"; exit 0; }
+
+echo "-- MySQL dump 10.13  Distrib 8.4.13, for Linux (x86_64)"
+echo "-- Host: localhost    Database: ${MYSQL_DATABASE:-lumex}"
+echo "-- ------------------------------------------------------"
+echo '/*!40101 SET @saved_cs_client     = @@character_set_client */;'
+echo "CREATE DATABASE /*!32312 IF NOT EXISTS*/ \`${MYSQL_DATABASE:-lumex}\` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */;"
+echo "USE \`${MYSQL_DATABASE:-lumex}\`;"
+
+anchors="migrations users products categories brands inventory_balances promotions media_assets"
+generic=$(( ${MOCK_DUMP_TABLE_OFFSET:-60} ))
+for i in $(seq 1 "$generic"); do
+  echo "DROP TABLE IF EXISTS \`gen_table_$i\`;"
+  echo "CREATE TABLE \`gen_table_$i\` ("
+  echo "  \`id\` bigint NOT NULL,"
+  echo ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
+done
+for t in $anchors; do
+  echo "DROP TABLE IF EXISTS \`$t\`;"
+  echo "CREATE TABLE \`$t\` ("
+  echo "  \`id\` bigint NOT NULL,"
+  echo ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
+done
+if [ "${MOCK_DUMP_ROUTINES:-1}" = "1" ]; then
+  case "$flags" in
+    *--routines*) echo "DROP PROCEDURE IF EXISTS \`p_dummy\`;" ;;
+  esac
+fi
+echo '/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;'
+echo "-- Dump completed on $(date -u '+%Y-%m-%d %H:%M:%S')"

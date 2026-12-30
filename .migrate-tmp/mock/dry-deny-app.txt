@@ -1,0 +1,355 @@
+
+### discovery
+app container  : lumex-app-app-1
+mysql container: lumex-production-mysql-1
+stack.env      : read (origin + gateway port only, no MySQL values)
+site origin    : https://lumex.am
+gateway port   : 8082
+schema         : lumex
+db identity    : GRANT USAGE ON *.* TO `lumex`@`%`
+GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%` on MySQL 8.4.13
+  grants       : GRANT USAGE ON *.* TO `lumex`@`%`
+  grants       : GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%`
+base tables    : 68
+laravel root   : /var/www/html (inside lumex-app-app-1, uid 0 writable)
+
+### current production catalog counts (pre-backup)
+t	n
+categories	0
+category_translations	0
+brands	0
+products	0
+product_translations	0
+product_variants	0
+product_images	0
+promotions	0
+promotion_targets	0
+promotion_benefits	0
+promotion_translations	0
+media_assets	0
+inventory_balances	0
+inventory_movements	0
+warehouses	0
+price_lists	0
+users	0
+content_records	0
+inventory_adjustments	0
+inventory_reservations	0
+
+### backup: /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809
+-- attempting dump as app user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+-- attempting dump as app user
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+  mysqldump: mysqldump: Got error: 1044: Access denied for user 'lumex'@'%' to database 'lumex'
+-- attempting dump as root user
+  verified: 68/68 tables, completion marker present
+  database backup taken with the root credential set
+media backup entries: 5
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/lumex-pre-catalog-20261230-100809.sql.gz
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/storage-pre-catalog-20261230-100809.tar.gz
+  sha256 062a2a31709a21f26f185bc5c678bb31cdff3c85afba6c4f9c419b132803c69d  ./lumex-pre-catalog-20261230-100809.sql.gz
+  sha256 5eda4276b3ac9f86c73b64372087667228833a865eb0dc8caa081146f256fcc7  ./storage-pre-catalog-20261230-100809.tar.gz
+
+### restore point (reference only — do not paste blindly; the operator reviews first)
+  # database: the verified dump was produced with --databases, restoring replaces schema 'lumex' wholesale
+  gunzip -c /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/lumex-pre-catalog-20261230-100809.sql.gz | docker exec -i lumex-production-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD"; export MYSQL_PWD; exec mysql -u "$MYSQL_USER"'
+  # media: this tarball holds the exact pre-migration app/ tree (public, private, tmp)
+  tar -tzf /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/storage-pre-catalog-20261230-100809.tar.gz | head
+  # added files land under app/public/media/categories and app/public/products/<id>
+
+### bundle staging
+  staged 5766e68339c3115fab84c654c2605d590e7b200dbf69b6a04777ad94852a521e  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/migrate_catalog.php
+  staged 2ffa97f6d211010b4e99745426cb9b334f7c2bd5efec4d907a6315f75aafa92f  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/export.php
+  staged 15058a5c51230e5eee83bfc29e9b781a492ab2aaf12af9086bd18fd0e49ead74  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/media_manifest.json
+  staged media files: 13
+total 80
+-rw-rw-r-- 1 lumex lumex 44164 Dec 30 14:08 export.php
+-rw-rw-r-- 1 lumex lumex  3783 Dec 30 14:08 local_migrations.json
+drwxrwxr-x 4 lumex lumex  4096 Dec 30 14:08 media
+-rw-rw-r-- 1 lumex lumex  2742 Dec 30 14:08 media_manifest.json
+-rw-rw-r-- 1 lumex lumex 21560 Dec 30 14:08 migrate_catalog.php
+No syntax errors detected in /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/container/tmp/lumex-migration/migrate_catalog.php
+
+### driver preflight
+== LUMEX catalog migration — stage: preflight ==
+  db: {"d":"lumex","v":"8.4.13"}
+  app.url: http://localhost:8000  env: local
+
+-- target origin --
+  FAIL  this container serves app.url='http://localhost:8000' but the migration targets 'https://lumex.am' — wrong host, refusing to write
+  INFO  bundled values contain no development URL origin
+  INFO  media root writable: /home/lumex/Develop/Lumex/server/storage/app/public (uid 1000 disk local)
+
+-- schema parity --
+  INFO  migrations applied — production: 68, local source: 68
+  INFO  all 12 target tables and their columns exist on production
+
+-- production anchors --
+  INFO  administrator anchor: user id 1 (candidates: 1) — created_by/uploaded_by mapped to this account
+  INFO  logical stock warehouse present: id 1 code LUMEX-STOCK
+  INFO  price lists on production: RETAIL,VIP,WHOLESALE
+
+-- conflict gate --
+  FAIL  brands already holds 4 row(s) on production — refusing to overwrite; aborting
+  FAIL  categories already holds 10 row(s) on production — refusing to overwrite; aborting
+  FAIL  category_translations already holds 20 row(s) on production — refusing to overwrite; aborting
+  FAIL  products already holds 4 row(s) on production — refusing to overwrite; aborting
+  FAIL  product_translations already holds 8 row(s) on production — refusing to overwrite; aborting
+  FAIL  product_variants already holds 1 row(s) on production — refusing to overwrite; aborting
+  FAIL  product_images already holds 5 row(s) on production — refusing to overwrite; aborting
+  FAIL  promotions already holds 3 row(s) on production — refusing to overwrite; aborting
+  FAIL  promotion_targets already holds 9 row(s) on production — refusing to overwrite; aborting
+  FAIL  promotion_benefits already holds 3 row(s) on production — refusing to overwrite; aborting
+  FAIL  promotion_translations already holds 6 row(s) on production — refusing to overwrite; aborting
+  FAIL  media_assets already holds 52 row(s) on production — refusing to overwrite; aborting
+  FAIL  unique conflict: brands.slug = vieir
+  FAIL  unique conflict: brands.slug = hansen
+  FAIL  unique conflict: brands.slug = ganzer
+  FAIL  unique conflict: brands.slug = gerhans
+  FAIL  unique conflict: categories.slug = tsntsughi-havakatsuner
+  FAIL  unique conflict: categories.slug = tsorakner
+  FAIL  unique conflict: categories.slug = higienayi-paraganer
+  FAIL  unique conflict: categories.slug = logasenyaki-aksesuarner
+  FAIL  unique conflict: categories.slug = choranotsner
+  FAIL  unique conflict: categories.slug = lvatsaranner
+  FAIL  unique conflict: categories.slug = khohanotsi-lvatsaran
+  FAIL  unique conflict: categories.slug = lvatsaran-paharanov
+  FAIL  unique conflict: categories.slug = tsntsughi-havakatsu
+  FAIL  unique conflict: categories.slug = nerkarutsvogh-tsntsugh
+  FAIL  unique conflict: category_translations.category_id/locale = 1/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 1/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 2/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 2/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 3/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 3/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 4/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 4/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 5/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 5/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 6/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 6/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 7/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 7/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 8/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 8/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 9/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 9/ru
+  FAIL  unique conflict: category_translations.category_id/locale = 10/hy
+  FAIL  unique conflict: category_translations.category_id/locale = 10/ru
+  FAIL  unique conflict: products.sku = V343562
+  FAIL  unique conflict: products.slug = tsntsughi-havakatsu-vieir
+  FAIL  unique conflict: products.sku = V283562
+  FAIL  unique conflict: products.slug = tsntsughi-havakatsu-vieir-copy-179839059…
+  FAIL  unique conflict: products.sku = V113562
+  FAIL  unique conflict: products.slug = tsntsughi-havakatsu-vieir-copy-179839059…
+  FAIL  unique conflict: products.sku = V393562
+  FAIL  unique conflict: products.slug = arevadardzayin-tsntsughov-tsntsughayin-h…
+  FAIL  unique conflict: product_translations.product_id/locale = 1/hy
+  FAIL  unique conflict: product_translations.product_id/locale = 1/ru
+  FAIL  unique conflict: product_translations.product_id/locale = 2/hy
+  FAIL  unique conflict: product_translations.product_id/locale = 2/ru
+  FAIL  unique conflict: product_translations.product_id/locale = 3/hy
+  FAIL  unique conflict: product_translations.product_id/locale = 3/ru
+  FAIL  unique conflict: product_translations.product_id/locale = 4/hy
+  FAIL  unique conflict: product_translations.product_id/locale = 4/ru
+  FAIL  unique conflict: product_variants.product_id/combo_key = 1/color=սև
+  FAIL  unique conflict: product_variants.sku = V343562-C
+  FAIL  unique conflict: promotions.reference = PROM-20261227-0001
+  FAIL  unique conflict: promotions.reference = PROM-20261229-0001
+  FAIL  unique conflict: promotions.reference = PROM-20261229-0002
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 1/category/1/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/4/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/2/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/3/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/1/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/4/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/3/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/2/0
+  FAIL  unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/1/0
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 1/hy
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 1/ru
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 2/hy
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 2/ru
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 3/hy
+  FAIL  unique conflict: promotion_translations.promotion_id/locale = 3/ru
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/53ae426c-0bfb-4852-8302…
+  FAIL  unique conflict: media_assets.uuid = b753d563-1882-4312-ac13-d0e3db86f1a7
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/138318b7-0707-4a2c-9e4d…
+  FAIL  unique conflict: media_assets.uuid = 0875d63b-5eb7-4a2b-9369-981704208a16
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/a4cd6fbc-44e4-40fa-8e5e…
+  FAIL  unique conflict: media_assets.uuid = 88403882-ee32-4565-863b-3df6be20ff2d
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/d984ae19-786a-4b17-a919…
+  FAIL  unique conflict: media_assets.uuid = c59977c5-bfd7-4245-92d8-25e971caf77f
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/1fe5ebec-abd7-46e3-9bb8…
+  FAIL  unique conflict: media_assets.uuid = 99a4d5bc-ba28-4138-a0f6-d76ff3df2470
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/519cbd24-614e-4c37-9643…
+  FAIL  unique conflict: media_assets.uuid = 4ae8875c-504d-4331-811d-27d27db9971a
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/ade2c7c6-9f37-4b5c-9db6…
+  FAIL  unique conflict: media_assets.uuid = 6075dc7b-25b6-4130-8104-b812cd03541d
+  FAIL  unique conflict: media_assets.disk/path = public/media/categories/051b2d2a-c9e1-4079-9c8d…
+  FAIL  unique conflict: media_assets.uuid = 8ae7d162-4f89-4927-9913-4bdacbe5cc2b
+
+-- media --
+  WARN  media already present on production (left untouched unless identical): media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png
+  WARN  media already present on production (left untouched unless identical): media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png
+  WARN  media already present on production (left untouched unless identical): media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png
+  WARN  media already present on production (left untouched unless identical): media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png
+  WARN  media already present on production (left untouched unless identical): media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png
+  WARN  media already present on production (left untouched unless identical): media/categories/519cbd24-614e-4c37-9643-d27790b84128.png
+  WARN  media already present on production (left untouched unless identical): media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png
+  WARN  media already present on production (left untouched unless identical): media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png
+  WARN  media already present on production (left untouched unless identical): products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg
+  WARN  media already present on production (left untouched unless identical): products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg
+  WARN  media already present on production (left untouched unless identical): products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg
+  WARN  media already present on production (left untouched unless identical): products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg
+  WARN  media already present on production (left untouched unless identical): products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg
+  INFO  bundle media verified: 13 ok, 0 bad; public root: /home/lumex/Develop/Lumex/server/storage/app/public
+
+== PREFLIGHT FAILED — apply refused ==
+{
+    "stage": "preflight",
+    "ok": true,
+    "fail": [
+        "this container serves app.url='http://localhost:8000' but the migration targets 'https://lumex.am' — wrong host, refusing to write",
+        "brands already holds 4 row(s) on production — refusing to overwrite; aborting",
+        "categories already holds 10 row(s) on production — refusing to overwrite; aborting",
+        "category_translations already holds 20 row(s) on production — refusing to overwrite; aborting",
+        "products already holds 4 row(s) on production — refusing to overwrite; aborting",
+        "product_translations already holds 8 row(s) on production — refusing to overwrite; aborting",
+        "product_variants already holds 1 row(s) on production — refusing to overwrite; aborting",
+        "product_images already holds 5 row(s) on production — refusing to overwrite; aborting",
+        "promotions already holds 3 row(s) on production — refusing to overwrite; aborting",
+        "promotion_targets already holds 9 row(s) on production — refusing to overwrite; aborting",
+        "promotion_benefits already holds 3 row(s) on production — refusing to overwrite; aborting",
+        "promotion_translations already holds 6 row(s) on production — refusing to overwrite; aborting",
+        "media_assets already holds 52 row(s) on production — refusing to overwrite; aborting",
+        "unique conflict: brands.slug = vieir",
+        "unique conflict: brands.slug = hansen",
+        "unique conflict: brands.slug = ganzer",
+        "unique conflict: brands.slug = gerhans",
+        "unique conflict: categories.slug = tsntsughi-havakatsuner",
+        "unique conflict: categories.slug = tsorakner",
+        "unique conflict: categories.slug = higienayi-paraganer",
+        "unique conflict: categories.slug = logasenyaki-aksesuarner",
+        "unique conflict: categories.slug = choranotsner",
+        "unique conflict: categories.slug = lvatsaranner",
+        "unique conflict: categories.slug = khohanotsi-lvatsaran",
+        "unique conflict: categories.slug = lvatsaran-paharanov",
+        "unique conflict: categories.slug = tsntsughi-havakatsu",
+        "unique conflict: categories.slug = nerkarutsvogh-tsntsugh",
+        "unique conflict: category_translations.category_id/locale = 1/hy",
+        "unique conflict: category_translations.category_id/locale = 1/ru",
+        "unique conflict: category_translations.category_id/locale = 2/hy",
+        "unique conflict: category_translations.category_id/locale = 2/ru",
+        "unique conflict: category_translations.category_id/locale = 3/hy",
+        "unique conflict: category_translations.category_id/locale = 3/ru",
+        "unique conflict: category_translations.category_id/locale = 4/hy",
+        "unique conflict: category_translations.category_id/locale = 4/ru",
+        "unique conflict: category_translations.category_id/locale = 5/hy",
+        "unique conflict: category_translations.category_id/locale = 5/ru",
+        "unique conflict: category_translations.category_id/locale = 6/hy",
+        "unique conflict: category_translations.category_id/locale = 6/ru",
+        "unique conflict: category_translations.category_id/locale = 7/hy",
+        "unique conflict: category_translations.category_id/locale = 7/ru",
+        "unique conflict: category_translations.category_id/locale = 8/hy",
+        "unique conflict: category_translations.category_id/locale = 8/ru",
+        "unique conflict: category_translations.category_id/locale = 9/hy",
+        "unique conflict: category_translations.category_id/locale = 9/ru",
+        "unique conflict: category_translations.category_id/locale = 10/hy",
+        "unique conflict: category_translations.category_id/locale = 10/ru",
+        "unique conflict: products.sku = V343562",
+        "unique conflict: products.slug = tsntsughi-havakatsu-vieir",
+        "unique conflict: products.sku = V283562",
+        "unique conflict: products.slug = tsntsughi-havakatsu-vieir-copy-179839059…",
+        "unique conflict: products.sku = V113562",
+        "unique conflict: products.slug = tsntsughi-havakatsu-vieir-copy-179839059…",
+        "unique conflict: products.sku = V393562",
+        "unique conflict: products.slug = arevadardzayin-tsntsughov-tsntsughayin-h…",
+        "unique conflict: product_translations.product_id/locale = 1/hy",
+        "unique conflict: product_translations.product_id/locale = 1/ru",
+        "unique conflict: product_translations.product_id/locale = 2/hy",
+        "unique conflict: product_translations.product_id/locale = 2/ru",
+        "unique conflict: product_translations.product_id/locale = 3/hy",
+        "unique conflict: product_translations.product_id/locale = 3/ru",
+        "unique conflict: product_translations.product_id/locale = 4/hy",
+        "unique conflict: product_translations.product_id/locale = 4/ru",
+        "unique conflict: product_variants.product_id/combo_key = 1/color=սև",
+        "unique conflict: product_variants.sku = V343562-C",
+        "unique conflict: promotions.reference = PROM-20261227-0001",
+        "unique conflict: promotions.reference = PROM-20261229-0001",
+        "unique conflict: promotions.reference = PROM-20261229-0002",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 1/category/1/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/4/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/2/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/3/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 2/product/1/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/4/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/3/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/2/0",
+        "unique conflict: promotion_targets.promotion_id/target_type/target_id/is_exclusion = 3/product/1/0",
+        "unique conflict: promotion_translations.promotion_id/locale = 1/hy",
+        "unique conflict: promotion_translations.promotion_id/locale = 1/ru",
+        "unique conflict: promotion_translations.promotion_id/locale = 2/hy",
+        "unique conflict: promotion_translations.promotion_id/locale = 2/ru",
+        "unique conflict: promotion_translations.promotion_id/locale = 3/hy",
+        "unique conflict: promotion_translations.promotion_id/locale = 3/ru",
+        "unique conflict: media_assets.disk/path = public/media/categories/53ae426c-0bfb-4852-8302…",
+        "unique conflict: media_assets.uuid = b753d563-1882-4312-ac13-d0e3db86f1a7",
+        "unique conflict: media_assets.disk/path = public/media/categories/138318b7-0707-4a2c-9e4d…",
+        "unique conflict: media_assets.uuid = 0875d63b-5eb7-4a2b-9369-981704208a16",
+        "unique conflict: media_assets.disk/path = public/media/categories/a4cd6fbc-44e4-40fa-8e5e…",
+        "unique conflict: media_assets.uuid = 88403882-ee32-4565-863b-3df6be20ff2d",
+        "unique conflict: media_assets.disk/path = public/media/categories/d984ae19-786a-4b17-a919…",
+        "unique conflict: media_assets.uuid = c59977c5-bfd7-4245-92d8-25e971caf77f",
+        "unique conflict: media_assets.disk/path = public/media/categories/1fe5ebec-abd7-46e3-9bb8…",
+        "unique conflict: media_assets.uuid = 99a4d5bc-ba28-4138-a0f6-d76ff3df2470",
+        "unique conflict: media_assets.disk/path = public/media/categories/519cbd24-614e-4c37-9643…",
+        "unique conflict: media_assets.uuid = 4ae8875c-504d-4331-811d-27d27db9971a",
+        "unique conflict: media_assets.disk/path = public/media/categories/ade2c7c6-9f37-4b5c-9db6…",
+        "unique conflict: media_assets.uuid = 6075dc7b-25b6-4130-8104-b812cd03541d",
+        "unique conflict: media_assets.disk/path = public/media/categories/051b2d2a-c9e1-4079-9c8d…",
+        "unique conflict: media_assets.uuid = 8ae7d162-4f89-4927-9913-4bdacbe5cc2b"
+    ],
+    "warn": [
+        "media already present on production (left untouched unless identical): media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png",
+        "media already present on production (left untouched unless identical): media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png",
+        "media already present on production (left untouched unless identical): media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png",
+        "media already present on production (left untouched unless identical): media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png",
+        "media already present on production (left untouched unless identical): media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png",
+        "media already present on production (left untouched unless identical): media/categories/519cbd24-614e-4c37-9643-d27790b84128.png",
+        "media already present on production (left untouched unless identical): media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png",
+        "media already present on production (left untouched unless identical): media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png",
+        "media already present on production (left untouched unless identical): products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg",
+        "media already present on production (left untouched unless identical): products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg",
+        "media already present on production (left untouched unless identical): products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg",
+        "media already present on production (left untouched unless identical): products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg",
+        "media already present on production (left untouched unless identical): products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg"
+    ],
+    "counts": {
+        "prod_pre_brands": 4,
+        "prod_pre_categories": 10,
+        "prod_pre_category_translations": 20,
+        "prod_pre_products": 4,
+        "prod_pre_product_translations": 8,
+        "prod_pre_product_variants": 1,
+        "prod_pre_product_images": 5,
+        "prod_pre_promotions": 3,
+        "prod_pre_promotion_targets": 9,
+        "prod_pre_promotion_benefits": 3,
+        "prod_pre_promotion_translations": 6,
+        "prod_pre_media_assets": 52
+    },
+    "media": [],
+    "stock": [],
+    "products": []
+}
+preflight exit code: 1
+
+### preflight finished (no catalog data written)
+RESULT: VALIDATION FAILED
+
+=== harness: run.sh exit code = 1 (scenario=deny-app) ===
+=== harness: backups produced ===
+230	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/storage-pre-catalog-20261230-100809.tar.gz
+888	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100809/lumex-pre-catalog-20261230-100809.sql.gz

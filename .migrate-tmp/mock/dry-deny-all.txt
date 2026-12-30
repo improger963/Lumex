@@ -1,0 +1,13 @@
+
+### discovery
+app container  : lumex-app-app-1
+mysql container: lumex-production-mysql-1
+stack.env      : read (origin + gateway port only, no MySQL values)
+site origin    : https://lumex.am
+gateway port   : 8082
+ERROR 1045 (28000): Access denied for user 'lumex'@'localhost'
+ERROR 1045 (28000): Access denied for user 'root'@'localhost'
+ABORT: cannot resolve the schema name from lumex-production-mysql-1
+
+=== harness: run.sh exit code = 1 (scenario=deny-all) ===
+=== harness: backups produced ===

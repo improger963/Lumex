@@ -1,0 +1,80 @@
+
+### discovery
+app container  : lumex-app-app-1
+mysql container: lumex-production-mysql-1
+stack.env      : read (origin + gateway port only, no MySQL values)
+site origin    : https://lumex.am
+gateway port   : 8082
+schema         : lumex
+db identity    : GRANT USAGE ON *.* TO `lumex`@`%`
+GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%` on MySQL 8.4.13
+  grants       : GRANT USAGE ON *.* TO `lumex`@`%`
+  grants       : GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%`
+base tables    : 68
+laravel root   : /var/www/html (inside lumex-app-app-1, uid 0 writable)
+
+### current production catalog counts (pre-backup)
+t	n
+categories	0
+category_translations	0
+brands	0
+products	0
+product_translations	0
+product_variants	0
+product_images	0
+promotions	0
+promotion_targets	0
+promotion_benefits	0
+promotion_translations	0
+media_assets	0
+inventory_balances	0
+inventory_movements	0
+warehouses	0
+price_lists	0
+users	0
+content_records	0
+inventory_adjustments	0
+inventory_reservations	0
+
+### backup: /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852
+-- attempting dump as app user
+  verified: 68/68 tables, completion marker present
+  database backup taken with the app credential set
+media backup entries: 5
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/lumex-pre-catalog-20261230-100852.sql.gz
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/storage-pre-catalog-20261230-100852.tar.gz
+  sha256 da08b855f0d28fcf41ad5e934d19bd5f7c87a69d807c334c0f1188345fd0a5a4  ./lumex-pre-catalog-20261230-100852.sql.gz
+  sha256 b938e43d8451f3a3e633c43f5da26528f446b6160c0af2ba01c09aa62c91298e  ./storage-pre-catalog-20261230-100852.tar.gz
+
+### restore point (reference only — do not paste blindly; the operator reviews first)
+  # database: the verified dump was produced with --databases, restoring replaces schema 'lumex' wholesale
+  gunzip -c /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/lumex-pre-catalog-20261230-100852.sql.gz | docker exec -i lumex-production-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD"; export MYSQL_PWD; exec mysql -u "$MYSQL_USER"'
+  # media: this tarball holds the exact pre-migration app/ tree (public, private, tmp)
+  tar -tzf /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/storage-pre-catalog-20261230-100852.tar.gz | head
+  # added files land under app/public/media/categories and app/public/products/<id>
+
+### bundle staging
+  staged 5766e68339c3115fab84c654c2605d590e7b200dbf69b6a04777ad94852a521e  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/migrate_catalog.php
+  staged 2ffa97f6d211010b4e99745426cb9b334f7c2bd5efec4d907a6315f75aafa92f  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/export.php
+  staged 15058a5c51230e5eee83bfc29e9b781a492ab2aaf12af9086bd18fd0e49ead74  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/media_manifest.json
+  staged media files: 13
+total 80
+-rw-rw-r-- 1 lumex lumex 44164 Dec 30 14:08 export.php
+-rw-rw-r-- 1 lumex lumex  3783 Dec 30 14:08 local_migrations.json
+drwxrwxr-x 4 lumex lumex  4096 Dec 30 14:08 media
+-rw-rw-r-- 1 lumex lumex  2742 Dec 30 14:08 media_manifest.json
+-rw-rw-r-- 1 lumex lumex 21560 Dec 30 14:08 migrate_catalog.php
+No syntax errors detected in /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/container/tmp/lumex-migration/migrate_catalog.php
+
+### driver preflight
+== LUMEX catalog migration (stubbed) --stage=preflight ==
+  INFO  [stub] rows inserted, stock opened, caches flushed
+{"stage":"apply","ok":true,"fail":[],"warn":[]}
+preflight exit code: 1
+
+### apply skipped because validation failed
+
+=== harness: run.sh exit code = 1 (scenario=stub-fail) ===
+=== harness: backups produced ===
+230	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/storage-pre-catalog-20261230-100852.tar.gz
+887	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100852/lumex-pre-catalog-20261230-100852.sql.gz

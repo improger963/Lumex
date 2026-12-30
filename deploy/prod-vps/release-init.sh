@@ -123,6 +123,10 @@ seed_if_absent TelegramTemplatesSeeder     telegram_templates
 seed_if_absent ContentDefaultsSeeder       content_records
 
 # --- 5. caches, warmed once after the schema is final ----------------------
+# config/route/event/view :cache OVERWRITE bootstrap/cache/* rather than append, so
+# the frozen cache always reflects THIS release. This runs in the one-shot container
+# BEFORE the symlink switch; rollback re-warms the target release's caches so the
+# live cache never lags the live code (release-specific cache isolation).
 log "warming production caches"
 php artisan cache:clear --no-interaction >/dev/null 2>&1 || true
 php artisan config:cache  >/dev/null

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# emulate: df -Pk <path> -> plenty of free space
+cat <<'EOF'
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/mock         41943040   1048576  39845888       3% /opt/lumex
+EOF
+exit 0

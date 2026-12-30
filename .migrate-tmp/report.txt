@@ -1,0 +1,15 @@
+brands: 4 rows (logo column NULL in 4 of them)
+categories: 10 rows (hierarchy via parent_id/depth)
+category_translations: 20 rows
+products: 4 rows, ids kept as-is => LX-10000, LX-10001, LX-10002, LX-10003
+product_translations: 8 rows
+product_variants: 1 rows
+product_images: 5 rows (gallery ordering preserved)
+promotions: 3 rows (#1 archived, #2 paused, #3 active)
+promotion_targets: 9 rows
+promotion_benefits: 3 rows
+promotion_translations: 6 rows
+media_assets: 8 rows (only assets referenced by categories.image)
+verified-empty catalog dependency tables (nothing to migrate): attribute_definitions, attribute_translations, attribute_options, attribute_option_translations, category_attribute, product_attribute_values, product_relations, brand_translations, price_list_items, volume_price_tiers, coupons, coupon_targets, product_reviews, back_in_stock_subscriptions, product_imports, price_history, inventory_reservations
+media files staged: 13 (4867527 bytes)
+inventory_expectation: 5 sellables; reserved_qty non-zero: 0

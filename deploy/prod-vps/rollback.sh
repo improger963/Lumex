@@ -2,7 +2,7 @@
 # LUMEX — Phase 02 rollback (previous release + previous images).
 # ---------------------------------------------------------------------------
 # Usage:
-#   bash /opt/lumex/bin/rollback.sh [<rollback-tag-utc>]
+#   sudo bash /opt/lumex/bin/rollback.sh [<rollback-tag-utc>]
 #
 # Restores, in this order:
 #   * /opt/lumex/current -> the release that was live before the last deploy
@@ -32,7 +32,8 @@ fi
 
 log() { printf '[lumex-rollback] %s\n' "$*"; }
 die() { printf '[lumex-rollback] FATAL: %s\n' "$*" >&2; exit 1; }
-dk() { sudo -n -u lumexapp docker "$@"; }
+[ "$(id -u)" = "0" ] || die "run as root: sudo bash $0 [<rollback-tag-utc>]"
+dk() { docker "$@"; }
 
 WANTED_TAG="${1:-}"
 if [ -z "$WANTED_TAG" ]; then
@@ -85,18 +86,33 @@ log "current -> $(basename "$RELEASE")"
 compose up -d --remove-orphans
 compose ps 2>/dev/null | head -10 || true
 
+# Release-specific cache isolation: re-freeze the shared bootstrap caches from the
+# rolled-back release so the frozen config/route/event cache matches the code that
+# is now live (a plain symlink switch would otherwise leave the newer release's
+# config.php in place). php-fpm re-requires these files per request, so no restart
+# is needed once they are rewritten.
+log "re-warming the production caches from the rollback release"
+compose run --rm --no-deps --entrypoint /bin/bash app -c '
+  set -euo pipefail
+  cd /var/www/html
+  php artisan config:cache >/dev/null
+  php artisan route:cache  >/dev/null
+  php artisan event:cache  >/dev/null
+  php artisan view:cache   >/dev/null 2>&1 || true
+' || die "cache re-warm failed after the rollback — inspect the target release"
+
 ready=0
 for i in $(seq 1 20); do
   if curl -fsS --max-time 5 "http://127.0.0.1:$GATEWAY_PORT/gateway-health" >/dev/null 2>&1; then ready=1; break; fi
   sleep 2
 done
-[ "$ready" = "1" ] || die "gateway still unhealthy after the rollback — inspect: sudo -u lumexapp docker compose -f $COMPOSE_FILE -p $PROJECT logs --tail=80"
+[ "$ready" = "1" ] || die "gateway still unhealthy after the rollback — inspect: sudo docker compose -f $COMPOSE_FILE -p $PROJECT logs --tail=80"
 
 HEALTH="$(curl -fsS --max-time 15 "http://127.0.0.1:$GATEWAY_PORT/api/v1/health/ready" 2>&1 || true)"
 printf '%s\n' "$HEALTH" | head -c 300; echo
 printf '%s\n' "$HEALTH" | grep -q '"status":"ok"' || die "readiness is not ok after rollback"
 
-# The host Nginx edge is release-independent (it lives in /etc/nginx and is
-# installed by bootstrap.sh), so a rollback never needs to touch it. Nothing here
-# revalidates or reloads the public web server.
+# The host Nginx edge is release-independent (its fragments are installed by the
+# deploy.sh public cutover and proxy to the fixed loopback gateway port), so a
+# rollback never needs to touch it. Nothing here revalidates or reloads nginx.
 log "rollback complete -> $(basename "$RELEASE")"

@@ -1,0 +1,67 @@
+{
+    "media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png": {
+        "sha256": "584b7f7762955ee0e604d526e26c27548eab8b02ebab5d900c78ba7a15acbb22",
+        "bytes": 392967,
+        "mime": "image/png"
+    },
+    "media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png": {
+        "sha256": "31d71aeb4a4a773be6ca06e31d850cfd34f825af320df636a05f651bce728849",
+        "bytes": 390857,
+        "mime": "image/png"
+    },
+    "media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png": {
+        "sha256": "0ef9745cf0e317d71f0ef27f30a3c26837b1d6ce1492b28291dc05b58e9ade72",
+        "bytes": 473752,
+        "mime": "image/png"
+    },
+    "media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png": {
+        "sha256": "bb9c79bbb93ea7bfb8ff2d42d79a629224aa02b0065eb8a4cc3bb6285bfc43d9",
+        "bytes": 458051,
+        "mime": "image/png"
+    },
+    "media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png": {
+        "sha256": "e0c530127ee16b045b037867f6f08b3091bba038732f3f2073e6df817b79ab82",
+        "bytes": 415326,
+        "mime": "image/png"
+    },
+    "media/categories/519cbd24-614e-4c37-9643-d27790b84128.png": {
+        "sha256": "3ab0e346c70df760526ed5ed580e7eb8582c6bf77e70901c4c206ada8855ca2e",
+        "bytes": 386054,
+        "mime": "image/png"
+    },
+    "media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png": {
+        "sha256": "5557ccc4666fbdc3b52b3b384a0bf768d5c174e5263d6f6bc0fcedb2f455317b",
+        "bytes": 459050,
+        "mime": "image/png"
+    },
+    "media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png": {
+        "sha256": "bc5496eb833f1693c42477ef58bf3e265b63121a326a3318cfbec96814175323",
+        "bytes": 409056,
+        "mime": "image/png"
+    },
+    "products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg": {
+        "sha256": "78ceb399188954e5b2fad3867c611d0d0be3f82200506703ff21d5710b049aa6",
+        "bytes": 589552,
+        "mime": "image/png"
+    },
+    "products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg": {
+        "sha256": "0aeead6a1cb8bbbf8961178c1e2ab41e87d2e0d383be572b4e33dacec78ef69d",
+        "bytes": 606056,
+        "mime": "image/png"
+    },
+    "products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg": {
+        "sha256": "f207db37157f877c0c4452de70e7b0f6162bc5c5b72ed1032e7b58275ebaaab1",
+        "bytes": 54968,
+        "mime": "image/jpeg"
+    },
+    "products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg": {
+        "sha256": "b7c645d75d983ca83b75cc985a9a27aee0a377127d3041602e74297c6979c98d",
+        "bytes": 107362,
+        "mime": "image/png"
+    },
+    "products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg": {
+        "sha256": "8689abdefed3d647725c4919b9ccb8b7330ca629a1240ae8a35dee7a47ad535b",
+        "bytes": 124476,
+        "mime": "image/png"
+    }
+}

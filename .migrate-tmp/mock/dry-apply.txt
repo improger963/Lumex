@@ -1,0 +1,122 @@
+
+### discovery
+app container  : lumex-app-app-1
+mysql container: lumex-production-mysql-1
+stack.env      : read (origin + gateway port only, no MySQL values)
+site origin    : https://lumex.am
+gateway port   : 8082
+schema         : lumex
+db identity    : GRANT USAGE ON *.* TO `lumex`@`%`
+GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%` on MySQL 8.4.13
+  grants       : GRANT USAGE ON *.* TO `lumex`@`%`
+  grants       : GRANT ALL PRIVILEGES ON `lumex`.* TO `lumex`@`%`
+base tables    : 68
+laravel root   : /var/www/html (inside lumex-app-app-1, uid 0 writable)
+
+### current production catalog counts (pre-backup)
+t	n
+categories	0
+category_translations	0
+brands	0
+products	0
+product_translations	0
+product_variants	0
+product_images	0
+promotions	0
+promotion_targets	0
+promotion_benefits	0
+promotion_translations	0
+media_assets	0
+inventory_balances	0
+inventory_movements	0
+warehouses	0
+price_lists	0
+users	0
+content_records	0
+inventory_adjustments	0
+inventory_reservations	0
+
+### backup: /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835
+-- attempting dump as app user
+  verified: 68/68 tables, completion marker present
+  database backup taken with the app credential set
+media backup entries: 5
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/lumex-pre-catalog-20261230-100835.sql.gz
+  4,0K	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/storage-pre-catalog-20261230-100835.tar.gz
+  sha256 e68a85202a3083302e0007c72f4f6b43db37291921bb91e7d47bd8b0df301864  ./lumex-pre-catalog-20261230-100835.sql.gz
+  sha256 b72bfcee73e553431d6072c0b3f74583bc9733456c1d2a315ae8f392b7a69de2  ./storage-pre-catalog-20261230-100835.tar.gz
+
+### restore point (reference only — do not paste blindly; the operator reviews first)
+  # database: the verified dump was produced with --databases, restoring replaces schema 'lumex' wholesale
+  gunzip -c /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/lumex-pre-catalog-20261230-100835.sql.gz | docker exec -i lumex-production-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_PASSWORD"; export MYSQL_PWD; exec mysql -u "$MYSQL_USER"'
+  # media: this tarball holds the exact pre-migration app/ tree (public, private, tmp)
+  tar -tzf /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/storage-pre-catalog-20261230-100835.tar.gz | head
+  # added files land under app/public/media/categories and app/public/products/<id>
+
+### bundle staging
+  staged 5766e68339c3115fab84c654c2605d590e7b200dbf69b6a04777ad94852a521e  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/migrate_catalog.php
+  staged 2ffa97f6d211010b4e99745426cb9b334f7c2bd5efec4d907a6315f75aafa92f  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/export.php
+  staged 15058a5c51230e5eee83bfc29e9b781a492ab2aaf12af9086bd18fd0e49ead74  /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/bundle/media_manifest.json
+  staged media files: 13
+total 80
+-rw-rw-r-- 1 lumex lumex 44164 Dec 30 14:08 export.php
+-rw-rw-r-- 1 lumex lumex  3783 Dec 30 14:08 local_migrations.json
+drwxrwxr-x 4 lumex lumex  4096 Dec 30 14:08 media
+-rw-rw-r-- 1 lumex lumex  2742 Dec 30 14:08 media_manifest.json
+-rw-rw-r-- 1 lumex lumex 21560 Dec 30 14:08 migrate_catalog.php
+No syntax errors detected in /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/container/tmp/lumex-migration/migrate_catalog.php
+
+### driver preflight
+== LUMEX catalog migration (stubbed) --stage=preflight ==
+  INFO  [stub] rows inserted, stock opened, caches flushed
+{"stage":"apply","ok":true,"fail":[],"warn":[]}
+preflight exit code: 0
+
+### driver apply
+== LUMEX catalog migration (stubbed) --stage=apply ==
+  INFO  [stub] rows inserted, stock opened, caches flushed
+{"stage":"apply","ok":true,"fail":[],"warn":[]}
+apply exit code: 0
+
+### post-apply production counts
+t	n
+categories	0
+category_translations	0
+brands	0
+products	0
+product_translations	0
+product_variants	0
+product_images	0
+promotions	0
+promotion_targets	0
+promotion_benefits	0
+promotion_translations	0
+media_assets	0
+inventory_balances	0
+inventory_movements	0
+warehouses	0
+price_lists	0
+users	0
+content_records	0
+inventory_adjustments	0
+inventory_reservations	0
+
+### media on disk
+28	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/storage/app/public/media/categories/old.png
+total files under app/public: 1
+
+### health
+/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/bin/docker: строка 80: $4: не заданы границы переменной
+gateway /api/v1/health/ready -> 000000
+
+
+public https://lumex.am catalog -> 200
+
+### cleanup of staged bundle inside container
+
+RESULT: apply completed with apply rc=0; verified backup (app dump) at /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835; log /home/lumex/Develop/Lumex/.migrate-tmp/mock/root/inbox/logs/apply-20261230-100835.log
+
+=== harness: run.sh exit code = 0 (scenario=stub) ===
+=== harness: backups produced ===
+229	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/storage-pre-catalog-20261230-100835.tar.gz
+888	/home/lumex/Develop/Lumex/.migrate-tmp/mock/root/backups/catalog-20261230-100835/lumex-pre-catalog-20261230-100835.sql.gz

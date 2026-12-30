@@ -2,12 +2,12 @@
 # LUMEX — Phase 02 backup (database + persistent media + configuration).
 # ---------------------------------------------------------------------------
 # Usage:
-#   bash /opt/lumex/bin/backup.sh [--label daily|pre-deploy]
+#   sudo bash /opt/lumex/bin/backup.sh [--label daily|pre-deploy]
 #
-# Runs as the operator account (`lumex`); the systemd timer installed by
-# bootstrap.sh uses the same account so the single sudoers grant applies.
-# MySQL credentials never appear on a command line: the dump runs INSIDE the
-# existing MySQL container, which already holds them in its own environment.
+# Runs as root (the daily systemd timer installed by bootstrap.sh also runs as
+# root; there is no standing sudoers/Docker grant). MySQL credentials never appear
+# on a command line: the dump runs INSIDE the existing MySQL container, which
+# already holds them in its own environment.
 #
 # Integrity: every artifact is gzip-tested and sha256-recorded in a manifest, and
 # the dump must contain at least one CREATE TABLE before it is accepted. Retention:
@@ -39,12 +39,13 @@ done
 
 log() { printf '[lumex-backup] %s\n' "$*"; }
 die() { printf '[lumex-backup] FATAL: %s\n' "$*" >&2; exit 1; }
-# No environment assignment may sit between `sudo` and the binary (the sudoers
-# rule matches the exact path); HOME is corrected by `always_set_home` in sudoers.
-dk() { sudo -n -u lumexapp docker "$@"; }
+# Docker runs as root (invoked directly, or via the root-owned systemd timer).
+dk() { docker "$@"; }
+
+[ "$(id -u)" = "0" ] || die "run as root (or via the systemd timer): sudo bash $0"
 
 [ -d "$BACKUPS" ] || die "$BACKUPS missing — run bootstrap.sh"
-dk ps >/dev/null 2>&1 || die "docker is not reachable as lumexapp"
+dk ps >/dev/null 2>&1 || die "docker is not reachable as root"
 [ "$(dk inspect -f '{{.State.Status}}' "$MYSQL_CONTAINER" 2>/dev/null)" = "running" ] \
   || die "database container $MYSQL_CONTAINER is not running — refusing to write an empty backup"
 

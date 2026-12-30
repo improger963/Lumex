@@ -3234,9 +3234,8 @@ Shared verification gates for this section (all re-run after the last fix):
   - `gateway.conf` — `/` now serves the storefront SPA (history fallback to
     `index.html`) instead of `return 404`; added the `/sanctum/` FastCGI route so
     Sanctum CSRF/login reaches Laravel instead of the static fallback.
-  - `bootstrap.sh` — the edge injection now repoints the vhost Coming Soon
-    `location /` at the gateway (public cutover) instead of leaving Coming Soon as
-    the default; `.pre-lumex.bak` preserved for rollback.
+  - `bootstrap.sh` — infra-only (see DEP-001B): it no longer touches `/etc/nginx`
+    and no longer installs the public route; the vhost cutover moved into `deploy.sh`.
   - `deploy.sh` — `--profile batch` moved to a **global** Compose flag (was placed
     after `run`, an invalid option); gateway-port preflight now ignores the stack's
     own `lumex-app-web` container so redeploys are not blocked; added a `flock`
@@ -3256,3 +3255,134 @@ Shared verification gates for this section (all re-run after the last fix):
   actual public cutover requires the one-time privileged `bootstrap.sh` run
   (interactive root) followed by `deploy.sh`; final LIVE confirmation and marking
   this VERIFIED stay with the operator.
+
+## DEP-001B — Deployment hardening before the privileged run (revision d57838a)
+
+- **Severity:** P1 (security + correctness of the cutover itself).
+- **Context:** the operator committed the DEP-001 fixes as `d57838a6356f806eb1de21cb552cf2f7eba82735` and
+  asked for six remaining issues to be resolved before any privileged execution.
+- **Corrections (all in `deploy/prod-vps/`, sha256-verified on `/opt/lumex/app`):**
+  1. **Gated cutover.** `bootstrap.sh` is now INFRASTRUCTURE ONLY — it never edits
+     `/etc/nginx`, so Coming Soon stays live after bootstrap. The public switch moved
+     into `deploy.sh::perform_cutover`, reached ONLY after the loopback gateway
+     `/gateway-health` and Laravel `/api/v1/health/ready` both pass. It installs the
+     edge snippet + maps + rate-limit zone, rewrites the vhost `location /` to the
+     gateway via a tested `awk`, runs `nginx -t`, and reloads; on ANY failure it
+     restores `.pre-lumex.bak`, removes the fragments it added and reloads — the
+     previous serving state is never lost. Idempotent via a `# LUMEX-MANAGED-EDGE` tag.
+  2. **No standing Docker grant.** Removed `/etc/sudoers.d/lumex-deploy` creation, the
+     `lumexapp`→docker group and the `lumex`→`lumexapp` group entirely. `deploy.sh`,
+     `backup.sh`, `rollback.sh` and `admin-create.sh` now assert `id -u == 0` and run
+     `docker` directly as root; the backup systemd unit runs as `User=root`. Every
+     privileged action is an explicit interactive `sudo` over `ssh -t` — arbitrary
+     passwordless privileged Docker is no longer possible.
+  3. **Admin fail-closed.** `admin-create.sh` creates an administrator ONLY when the
+     existence probe returns the exact token `absent`. `exists`, empty, error or any
+     other value now aborts instead of risking a credential reset; still refuses to
+     touch an existing account.
+  4. **Storage tree + isolation.** `bootstrap.sh` now creates the COMPLETE Laravel
+     storage tree (app/{public,private,tmp}, framework/{cache/data,sessions,views,
+     testing}, logs, bootstrap-cache) BEFORE any mount, owned uid/gid 10001. Modes make
+     `app/public` world-READABLE (gateway serves `/storage/`) while `app/private`,
+     `framework`, `logs`, `bootstrap-cache` stay group-only. Release-specific cache
+     isolation: `deploy.sh` warms caches in the one-shot before the switch, and
+     `rollback.sh` re-freezes config/route/event/view caches from the target release.
+  5. **PHP 8.5 verified.** Confirmed `php:8.5-fpm-bookworm`, `node:22-bookworm` and
+     `nginx:1.27-alpine` exist on Docker Hub (HTTP 200); `composer.lock` platform is
+     `php ^8.2` with no upper bound excluding 8.5 and no dependency conflict detected.
+  6. **Parity.** All 16 tracked fragments re-synced to `/opt/lumex/app` and sha256-verified
+     against the corrected local release; the edge/maps/ratelimit headers now state the
+     cutover (not bootstrap) installs them.
+- **Status:** FIX IMPLEMENTED, `bash -n` clean, awk cutover validated against the real
+  vhost text, synced to the VPS. Actual execution needs one interactive `sudo` from the
+  operator; LIVE confirmation and VERIFIED stay with the operator.
+
+---
+
+## BUG-026 — Production catalog migration could not take its backup (blocked at discovery)
+
+- **Severity:** P1 (the real catalog could not reach production; `https://lumex.am` still
+  serves 0 products, 0 categories, 0 brands).
+- **Reported:** `run.sh: line 49: MYSQL_ROOT_PASSWORD not in stack.env`.
+- **Root cause:** the orchestrator expected MySQL credentials in
+  `/opt/lumex/shared/stack.env`. `deploy/prod-vps/bootstrap.sh` never writes them there —
+  that file holds `REDIS_PASSWORD`, `LUMEX_GATEWAY_PORT`, `REDIS_CACHE_MAXMEMORY`,
+  `LUMEX_SITE_URL`, `VITE_API_BASE_URL`, `LUMEX_REVERB_*`. `MYSQL_*` lives in
+  `/opt/lumex/infra/.env` and in the container environment of
+  `lumex-production-mysql-1`.
+- **Fix (`.migrate-tmp/run.sh`, now `c098b3e1…`):**
+  1. **No host-side credential read at all.** Every `mysql`/`mysqldump` call runs *inside*
+     `lumex-production-mysql-1` against that container's own `MYSQL_USER` /
+     `MYSQL_PASSWORD` / `MYSQL_DATABASE` (`MYSQL_PWD`, exported in-container), the same
+     idiom as the image healthcheck. Nothing secret crosses a host command line, argv,
+     process list or log; no root password is copied into application configuration; no
+     credential is created, rotated or printed.
+  2. **Verified backup before any write.** Four attempts, least privilege first
+     (app+`--routines --triggers --events` → app → root+ → root), each with
+     `--single-transaction --no-tablespaces --set-gtid-purged=OFF --databases`, then
+     structurally validated: completion marker, `CREATE DATABASE`, `CREATE TABLE` count
+     equal to the live `information_schema` base-table count, eight anchor tables present —
+     then `gzip -9`, `gzip -t`, `sha256sum`. If none validate the run aborts with
+     “refusing to migrate without a verified database backup”.
+  3. **Assumptions replaced by discovery:** schema name (`SELECT DATABASE()`), MySQL
+     version, container Laravel root (image `WORKDIR` + `artisan` probe), site origin
+     (`LUMEX_SITE_URL` → `laravel.env APP_URL` → fallback, https-validated), gateway port
+     (`LUMEX_GATEWAY_PORT` → published port), uid-10001 media writability, ≥2 GB free on
+     `/opt/lumex`.
+  4. **Dash-safe.** The app/mysql images resolve `/bin/sh` to dash; the in-container bodies
+     use `{ …; }` correctly and all three pass `/bin/sh -n`.
+- **Additional defects found while rehearsing (same fix set):**
+  - `insertRow()` declared `: int` but returned `DB::insert()`, which is `bool`. Under
+    `declare(strict_types=1)` this threw `TypeError` and rolled the whole transaction back —
+    the real apply would have aborted **after** the media copy. Now returns `? 1 : 0`.
+  - Post-apply failures were appended to `$RESULT['fail']` and then silently overwritten by
+    `$RESULT['fail'] = $FAIL`, so a stock/count/media failure could exit 0. All reporting now
+    goes through `fail()`; the driver additionally checks per-sellable **stock parity** and
+    names any unresolved discrepancy.
+  - Pre/post catalog counts used one `UNION ALL` over 18 tables; a single missing table or
+    privilege error failed the statement and, under `set -Eeuo pipefail`, aborted the run
+    **before** the backup existed. Counts are now per-table and tolerant.
+  - `tar` of the live storage tree exits 1 when a file changes while being read (normal for
+    an online storefront) — that used to kill the run. rc ≤ 1 is now accepted, rc > 1 aborts,
+    and the archive is `gzip -t`-tested.
+- **Evidence:** full apply rehearsed end-to-end against a throwaway production-equivalent
+  empty schema (159 tables replicated with `CREATE TABLE … LIKE`, 68 migrations, anchors
+  seeded): 12 tables inserted (4/10/20/4/8/1/5/3/9/3/6/8), `categories.parent_id` restored,
+  product ids and therefore `LX-10000…LX-10003` preserved, prices never recalculated
+  (`17823000 / 16626000 / 16305000 / 21860000` minor), stock opened only through
+  `AdjustStock` + `MovementType::Opening` with deterministic idempotency keys (5 movements,
+  5 adjustments, all key-bearing, balance parity 5/5/6/5/5), `CatalogCache::flush()` +
+  `PricingRevision::bump('global')`, 13/13 media checksum-identical, 0 localhost hits, exit 0.
+  A second apply **refused** (emptiness + unique-index gate) and changed nothing — no
+  duplicated rows or movements. `price-cards`/`price` resolve −40 % identically to the source
+  API on all four products and the variant. Mock harness re-validated: app dump verified
+  68/68; app-denied → root fallback; both denied → abort before any write.
+- **Status:** FIX IMPLEMENTED and rehearsed against real MySQL + the real application
+  runtime; `bash -n`, dash `sh -n` and `php -l` clean; `run.sh c098b3e1…` and
+  `migrate_catalog.php bee6aaaf…` synced to the VPS and sha256-matched. `bundle/export.php`
+  unchanged (`2ffa97f6…`) so no re-export was needed. **Production has not been written to:
+  the operator's two 09:47/09:48 UTC runs used the superseded script, and execution needs one
+  interactive `sudo`.** LIVE confirmation and VERIFIED stay with the operator.
+
+---
+
+## BUG-027 — Variant-led product reports `out_of_stock` when a variant id equals the product id
+
+- **Severity:** P2 (a sellable product with stock can be presented as unavailable on the
+  storefront card, while its variant is correctly `available`).
+- **Observed during the migration rehearsal**, on the LOCAL source data as well as on the
+  migrated copy — it is pre-existing application behaviour, **not** introduced by the
+  migration. Product 1 (`V343562`, one active variant id 1, `on_hand` 5) returns
+  `availability.status = out_of_stock` together with `variants {"1":"available"}`,
+  `variant_qty {"1":5}`, `available_qty 10`. Products 2–4 (no variants) report `available`.
+- **Root cause:** `App\Services\Inventory\AvailabilityService::compute()` keys its per-sellable
+  map with `$balance->variant_id ?? $balance->sellable_id`. For product 1 the product-level row
+  keys `1` and the variant row also keys `1`, so they collide; the variant-led guard then filters
+  out `key === (string) $pid` and removes the only remaining entry, leaving `$statuses` empty,
+  which defaults to `OutOfStock`.
+- **Suggested smallest fix (NOT applied):** namespace the key, e.g. use
+  `'v'.$balance->variant_id` for variant rows and `'p'.$balance->product_id` for product rows,
+  and filter the product-level key rather than the colliding numeric value. Affects
+  `variants`/`variant_qty` output shape, so the client consumers must be checked first.
+- **Status:** OPEN — reported for the operator's decision. Application functionality was
+  deliberately not changed during the migration task; `AvailabilityService.php` untouched.

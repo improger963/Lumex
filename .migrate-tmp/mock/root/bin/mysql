@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Mock `mysql` — stands in for the client inside the data-tier container.
+# Fails exactly like the real server when a credential set is unusable, so the
+# fallback chain in run.sh can be exercised.
+set -u
+
+user=""
+query=""
+prev=""
+for a in "$@"; do
+  case "$prev" in
+    -u) user="$a" ;;
+    -e) query="$a" ;;
+  esac
+  case "$a" in
+    -u) prev="-u"; continue ;;
+    -e) prev="-e"; continue ;;
+  esac
+  prev=""
+done
+[ -n "${MYSQL_PWD:-}" ] || { echo "ERROR 1045 (28000): Access denied for user '(null)'@'localhost' (using password: NO)" >&2; exit 1; }
+who="${user:-unknown}"
+if [ "$who" = "root" ]; then
+  case "${MOCK_DB_DENY:-}" in root|both) echo "ERROR 1045 (28000): Access denied for user 'root'@'localhost'" >&2; exit 1 ;; esac
+else
+  case "${MOCK_DB_DENY:-}" in app|both) echo "ERROR 1045 (28000): Access denied for user 'lumex'@'localhost'" >&2; exit 1 ;; esac
+fi
+
+if [ -z "$query" ]; then
+  if [ -t 0 ]; then echo "mock mysql: empty query and interactive stdin (harness bug)" >&2; exit 1; fi
+  query="$(cat)"
+fi
+
+case "$query" in
+  *"SELECT DATABASE()"*)   echo "${MYSQL_DATABASE:-lumex}" ;;
+  *"CURRENT_USER()"* | *"SHOW GRANTS"*)
+    if [ "$who" = "root" ]; then
+      echo "GRANT ALL PRIVILEGES ON *.* TO \`root\`@\`localhost\` WITH GRANT OPTION"
+    else
+      echo "GRANT USAGE ON *.* TO \`lumex\`@\`%\`"
+      echo "GRANT ALL PRIVILEGES ON \`lumex\`.* TO \`lumex\`@\`%\`"
+    fi ;;
+  *"@@version"*)           echo "8.4.13" ;;
+  *"BASE TABLE"*)          echo "${MOCK_TABLE_COUNT:-68}" ;;
+  *"COUNT(*) FROM \`"*)
+    # single scalar count, exactly like the real server answers `SELECT COUNT(*) FROM \`t\``
+    echo "${MOCK_SCALAR_COUNT:-0}" ;;
+  *"COUNT(*)"*)            printf 't\tn\n'
+    for t in categories category_translations brands products product_translations product_variants \
+             product_images promotions promotion_targets promotion_benefits promotion_translations \
+             media_assets inventory_balances inventory_movements warehouses price_lists users \
+             content_records inventory_adjustments inventory_reservations; do
+      printf '%s\t0\n' "$t"
+    done ;;
+  *)                       echo "mock mysql: unhandled query" >&2; exit 1 ;;
+esac

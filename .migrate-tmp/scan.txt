@@ -1,0 +1,255 @@
+== ABSOLUTE LOCAL URLs ==
+  audit_logs.ip_address #1 : 127.0.0.1
+  audit_logs.ip_address #2 : 127.0.0.1
+  audit_logs.ip_address #3 : 127.0.0.1
+  audit_logs.ip_address #4 : 127.0.0.1
+  audit_logs.ip_address #5 : 127.0.0.1
+  audit_logs.ip_address #6 : 127.0.0.1
+  audit_logs.ip_address #7 : 127.0.0.1
+  audit_logs.ip_address #8 : 127.0.0.1
+  audit_logs.ip_address #9 : 127.0.0.1
+  audit_logs.ip_address #10 : 127.0.0.1
+  audit_logs.ip_address #11 : 127.0.0.1
+  audit_logs.ip_address #12 : 127.0.0.1
+  audit_logs.ip_address #13 : 127.0.0.1
+  audit_logs.ip_address #14 : 127.0.0.1
+  audit_logs.ip_address #15 : 127.0.0.1
+  audit_logs.ip_address #16 : 127.0.0.1
+  audit_logs.ip_address #17 : 127.0.0.1
+  audit_logs.ip_address #18 : 127.0.0.1
+  audit_logs.ip_address #19 : 127.0.0.1
+  audit_logs.ip_address #20 : 127.0.0.1
+  audit_logs.ip_address #21 : 127.0.0.1
+  audit_logs.ip_address #22 : 127.0.0.1
+  audit_logs.ip_address #23 : 127.0.0.1
+  audit_logs.ip_address #24 : 127.0.0.1
+  audit_logs.ip_address #25 : 127.0.0.1
+  audit_logs.ip_address #26 : 127.0.0.1
+  audit_logs.ip_address #27 : 127.0.0.1
+  audit_logs.ip_address #28 : 127.0.0.1
+  audit_logs.ip_address #29 : 127.0.0.1
+  audit_logs.ip_address #30 : 127.0.0.1
+  audit_logs.ip_address #31 : 127.0.0.1
+  audit_logs.ip_address #32 : 127.0.0.1
+  audit_logs.ip_address #33 : 127.0.0.1
+  audit_logs.ip_address #34 : 127.0.0.1
+  audit_logs.ip_address #35 : 127.0.0.1
+  audit_logs.ip_address #36 : 127.0.0.1
+  audit_logs.ip_address #37 : 127.0.0.1
+  audit_logs.ip_address #38 : 127.0.0.1
+  audit_logs.ip_address #39 : 127.0.0.1
+  audit_logs.ip_address #40 : 127.0.0.1
+  audit_logs.ip_address #41 : 127.0.0.1
+  audit_logs.ip_address #42 : 127.0.0.1
+  audit_logs.ip_address #43 : 127.0.0.1
+  audit_logs.ip_address #44 : 127.0.0.1
+  audit_logs.ip_address #45 : 127.0.0.1
+  audit_logs.ip_address #46 : 127.0.0.1
+  audit_logs.ip_address #47 : 127.0.0.1
+  audit_logs.ip_address #48 : 127.0.0.1
+  audit_logs.ip_address #49 : 127.0.0.1
+  audit_logs.ip_address #50 : 127.0.0.1
+  audit_logs.ip_address #51 : 127.0.0.1
+  audit_logs.ip_address #52 : 127.0.0.1
+  audit_logs.ip_address #53 : 127.0.0.1
+  audit_logs.ip_address #54 : 127.0.0.1
+  audit_logs.ip_address #55 : 127.0.0.1
+  audit_logs.ip_address #56 : 127.0.0.1
+  audit_logs.ip_address #57 : 127.0.0.1
+  audit_logs.ip_address #58 : 127.0.0.1
+  audit_logs.ip_address #59 : 127.0.0.1
+  audit_logs.ip_address #60 : 127.0.0.1
+  audit_logs.ip_address #61 : 127.0.0.1
+  audit_logs.ip_address #62 : 127.0.0.1
+  audit_logs.ip_address #63 : 127.0.0.1
+  audit_logs.ip_address #64 : 127.0.0.1
+  audit_logs.ip_address #65 : 127.0.0.1
+  audit_logs.ip_address #66 : 127.0.0.1
+  audit_logs.ip_address #67 : 127.0.0.1
+  audit_logs.ip_address #68 : 127.0.0.1
+  audit_logs.ip_address #69 : 127.0.0.1
+  audit_logs.ip_address #70 : 127.0.0.1
+  audit_logs.ip_address #71 : 127.0.0.1
+  audit_logs.ip_address #72 : 127.0.0.1
+  audit_logs.ip_address #73 : 127.0.0.1
+  audit_logs.ip_address #74 : 127.0.0.1
+  audit_logs.ip_address #75 : 127.0.0.1
+  audit_logs.ip_address #76 : 127.0.0.1
+  audit_logs.ip_address #77 : 127.0.0.1
+  audit_logs.ip_address #78 : 127.0.0.1
+  audit_logs.ip_address #79 : 127.0.0.1
+  audit_logs.ip_address #80 : 127.0.0.1
+  audit_logs.ip_address #81 : 127.0.0.1
+  audit_logs.ip_address #82 : 127.0.0.1
+  audit_logs.ip_address #83 : 127.0.0.1
+  audit_logs.ip_address #84 : 127.0.0.1
+  audit_logs.ip_address #85 : 127.0.0.1
+  audit_logs.ip_address #86 : 127.0.0.1
+  audit_logs.ip_address #87 : 127.0.0.1
+  audit_logs.ip_address #88 : 127.0.0.1
+  audit_logs.ip_address #89 : 127.0.0.1
+  audit_logs.ip_address #90 : 127.0.0.1
+  audit_logs.ip_address #91 : 127.0.0.1
+  audit_logs.ip_address #92 : 127.0.0.1
+  audit_logs.ip_address #93 : 127.0.0.1
+  audit_logs.ip_address #94 : 127.0.0.1
+  audit_logs.ip_address #95 : 127.0.0.1
+  audit_logs.ip_address #96 : 127.0.0.1
+  audit_logs.ip_address #97 : 127.0.0.1
+  audit_logs.ip_address #98 : 127.0.0.1
+  audit_logs.ip_address #99 : 127.0.0.1
+  audit_logs.ip_address #100 : 127.0.0.1
+  audit_logs.ip_address #101 : 127.0.0.1
+  audit_logs.ip_address #102 : 127.0.0.1
+  audit_logs.ip_address #103 : 127.0.0.1
+  audit_logs.ip_address #104 : 127.0.0.1
+  audit_logs.ip_address #105 : 127.0.0.1
+  audit_logs.ip_address #106 : 127.0.0.1
+  audit_logs.ip_address #107 : 127.0.0.1
+  audit_logs.ip_address #108 : 127.0.0.1
+  audit_logs.ip_address #109 : 127.0.0.1
+  audit_logs.ip_address #110 : 127.0.0.1
+  audit_logs.ip_address #111 : 127.0.0.1
+  audit_logs.ip_address #112 : 127.0.0.1
+  audit_logs.ip_address #113 : 127.0.0.1
+  audit_logs.ip_address #114 : 127.0.0.1
+  audit_logs.ip_address #115 : 127.0.0.1
+  audit_logs.ip_address #116 : 127.0.0.1
+  audit_logs.ip_address #117 : 127.0.0.1
+  audit_logs.ip_address #118 : 127.0.0.1
+  audit_logs.ip_address #119 : 127.0.0.1
+  audit_logs.ip_address #120 : 127.0.0.1
+  audit_logs.ip_address #121 : 127.0.0.1
+  audit_logs.ip_address #122 : 127.0.0.1
+  audit_logs.ip_address #123 : 127.0.0.1
+  audit_logs.ip_address #124 : 127.0.0.1
+  audit_logs.ip_address #125 : 127.0.0.1
+  audit_logs.ip_address #126 : 127.0.0.1
+  audit_logs.ip_address #127 : 127.0.0.1
+  audit_logs.ip_address #128 : 127.0.0.1
+  audit_logs.ip_address #129 : 127.0.0.1
+  audit_logs.ip_address #130 : 127.0.0.1
+  audit_logs.ip_address #131 : 127.0.0.1
+  audit_logs.ip_address #132 : 127.0.0.1
+  audit_logs.ip_address #133 : 127.0.0.1
+  audit_logs.ip_address #134 : 127.0.0.1
+  audit_logs.ip_address #135 : 127.0.0.1
+  audit_logs.ip_address #136 : 127.0.0.1
+  audit_logs.ip_address #137 : 127.0.0.1
+  audit_logs.ip_address #138 : 127.0.0.1
+  audit_logs.ip_address #139 : 127.0.0.1
+  audit_logs.ip_address #140 : 127.0.0.1
+  audit_logs.ip_address #141 : 127.0.0.1
+  audit_logs.ip_address #142 : 127.0.0.1
+  audit_logs.ip_address #143 : 127.0.0.1
+  audit_logs.ip_address #144 : 127.0.0.1
+  audit_logs.ip_address #145 : 127.0.0.1
+  audit_logs.ip_address #146 : 127.0.0.1
+  audit_logs.ip_address #147 : 127.0.0.1
+  audit_logs.ip_address #148 : 127.0.0.1
+  audit_logs.ip_address #149 : 127.0.0.1
+  audit_logs.ip_address #150 : 127.0.0.1
+  audit_logs.ip_address #151 : 127.0.0.1
+  audit_logs.ip_address #152 : 127.0.0.1
+  audit_logs.ip_address #153 : 127.0.0.1
+  audit_logs.ip_address #154 : 127.0.0.1
+  audit_logs.ip_address #155 : 127.0.0.1
+  audit_logs.ip_address #156 : 127.0.0.1
+  audit_logs.ip_address #157 : 127.0.0.1
+  audit_logs.ip_address #158 : 127.0.0.1
+  audit_logs.ip_address #159 : 127.0.0.1
+  audit_logs.ip_address #160 : 127.0.0.1
+  audit_logs.ip_address #161 : 127.0.0.1
+  audit_logs.ip_address #162 : 127.0.0.1
+  audit_logs.ip_address #163 : 127.0.0.1
+  audit_logs.ip_address #164 : 127.0.0.1
+  audit_logs.ip_address #165 : 127.0.0.1
+  audit_logs.ip_address #166 : 127.0.0.1
+  audit_logs.ip_address #167 : 127.0.0.1
+  audit_logs.ip_address #168 : 127.0.0.1
+  audit_logs.ip_address #169 : 127.0.0.1
+  audit_logs.ip_address #170 : 127.0.0.1
+  audit_logs.ip_address #171 : 127.0.0.1
+  audit_logs.ip_address #172 : 127.0.0.1
+  audit_logs.ip_address #173 : 127.0.0.1
+  audit_logs.ip_address #174 : 127.0.0.1
+  audit_logs.ip_address #175 : 127.0.0.1
+  categories.image #1 : http://localhost:8000/storage/media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png
+  categories.image #2 : http://localhost:8000/storage/media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png
+  categories.image #3 : http://localhost:8000/storage/media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png
+  categories.image #4 : http://localhost:8000/storage/media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png
+  categories.image #5 : http://localhost:8000/storage/media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png
+  categories.image #6 : http://localhost:8000/storage/media/categories/519cbd24-614e-4c37-9643-d27790b84128.png
+  categories.image #7 : http://localhost:8000/storage/media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png
+  categories.image #8 : http://localhost:8000/storage/media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png
+  content_records.data #5 : {"slides": [{"id": "slide-brand-world", "align": "left", "focal": "center", "label": {"hy": "LUMEX-ի ընտրությունը", "ru"
+  user_sessions.ip_address #4x3OhbewiFn3tifIZhp98859WjAKdPU5lolYfANQ : 127.0.0.1
+  user_sessions.ip_address #7C5v4PZaUnEGVlceyo7mPIZ2doQmqS4LJDla0Gxi : 127.0.0.1
+  user_sessions.ip_address #U1kBwW4dGSietmrDmYlAUe4HO7cyUrQmyEMFVd7P : 127.0.0.1
+  user_sessions.ip_address #yxNDUxXfEXUAWSWrQ6nMFStR1j7UUJItv0Sn9c2g : 127.0.0.1
+  total hits: 188
+
+== REFERENCED MEDIA ==
+  referenced: 65 | resolved on disk: 65 | missing: 0
+  distinct files on disk: 57
+    media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png           392967  584b7f776295
+    media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png           390857  31d71aeb4a4a
+    media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png           473752  0ef9745cf0e3
+    media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png           458051  bb9c79bbb93e
+    media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png           415326  e0c530127ee1
+    media/categories/519cbd24-614e-4c37-9643-d27790b84128.png           386054  3ab0e346c70d
+    media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png           459050  5557ccc4666f
+    media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png           409056  bc5496eb833f
+    products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg                 589552  78ceb3991889
+    products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg                 606056  0aeead6a1cb8
+    products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg                  54968  f207db37157f
+    products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg                 107362  b7c645d75d98
+    products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg                 124476  8689abdefed3
+    media/heroes/hero-brand-world-desktop-1600.webp                      57644  8c7a54f6f7ea
+    media/heroes/hero-brand-world-mobile-900.webp                        27342  8e34224d7c7a
+    media/heroes/hero-professional-tools-desktop-1600.webp               41934  ff2c86ae2480
+    media/heroes/hero-professional-tools-mobile-900.webp                 15192  b21368a0a9d0
+    media/heroes/hero-hand-tools-desktop-1600.webp                       91502  c29512f4474c
+    media/heroes/hero-hand-tools-mobile-900.webp                        106404  64fd4cbb588d
+    media/heroes/hero-new-arrivals-desktop-1600.webp                     29662  ab643579441b
+    media/heroes/hero-new-arrivals-mobile-900.webp                       32208  40fcc12b3385
+    media/heroes/hero-selected-offers-desktop-1600.webp                  36864  b9c0ea7de60f
+    media/heroes/hero-selected-offers-mobile-900.webp                    44488  8a43fd20b869
+    media/heroes/hero-materials-desktop-1600.webp                        59406  6503262408cf
+    media/heroes/hero-materials-mobile-900.webp                          40712  07df597596fd
+    media/categories/category-air-compressors-400.webp                   13952  e360829e5a27
+    media/categories/category-air-compressors-800.webp                   37520  9fb0b847d224
+    media/categories/category-consumables-bits-400.webp                  16296  c51def6b0093
+    media/categories/category-consumables-bits-800.webp                  45952  79740c36a33c
+    media/categories/category-cordless-screwdrivers-400.webp              8512  75921fbba571
+    media/categories/category-cordless-screwdrivers-800.webp             21368  f24eeef28c4c
+    media/categories/category-garden-power-tools-400.webp                 7260  d5b25c25b33b
+    media/categories/category-garden-power-tools-800.webp                18272  91b3d7ec9e5d
+    media/categories/category-generators-400.webp                        16030  4292e7f218ce
+    media/categories/category-generators-800.webp                        40226  70f0365d3d47
+    media/categories/category-jigsaws-400.webp                           12656  cde6edcdc96f
+    media/categories/category-jigsaws-800.webp                           34188  cbd07a375960
+    media/categories/category-ladders-scaffolding-400.webp               10860  d9999486c9e3
+    media/categories/category-ladders-scaffolding-800.webp               27916  4b93e81c106c
+    media/categories/category-pressure-washers-400.webp                  11894  4f17cb78a256
+    media/categories/category-pressure-washers-800.webp                  28852  3381428a4229
+    media/categories/category-routers-planers-400.webp                   12350  73b5a632da69
+    media/categories/category-routers-planers-800.webp                   38956  34eb70ca2996
+    media/categories/category-safety-gear-400.webp                       11158  becf4f62978a
+    media/categories/category-safety-gear-800.webp                       29410  bfe4d6f86e9d
+    media/categories/category-sanders-polishers-400.webp                 11282  d1550339d53f
+    media/categories/category-sanders-polishers-800.webp                 34496  bae6fb6597f5
+    media/categories/category-tool-storage-400.webp                      13000  656db575f7eb
+    media/categories/category-tool-storage-800.webp                      35248  466fbc75639b
+    media/categories/category-welding-equipment-400.webp                  9454  98c355c3d47f
+    media/categories/category-welding-equipment-800.webp                 24060  b2f27d3d554e
+    media/categories/b295ee51-fc5b-4647-96e2-702ba2c934a3.png           572224  6365ae3b9698
+    media/categories/0c8bfb3a-7e38-4c41-8cd6-fbab72c03190.png          1970591  ce3b1733b9ca
+    media/categories/f8894503-c0a5-40cb-8aff-12cf11d73490.png           633259  caadebd51d4c
+    media/categories/74e9f7c1-1297-4691-a41f-006c307860cb.png           631532  0a167f56285f
+    media/categories/db2ca926-0a75-46ec-bdd9-a52ba39657ae.png           593568  412a75480980
+    media/categories/c360766f-fe22-41bd-8390-ba9a1ca2e3f4.png           593568  412a75480980
+
+== ON-DISK FILES NOT REFERENCED BY CATALOG ==
+  files under storage/app/public: 57
+  unreferenced: 0

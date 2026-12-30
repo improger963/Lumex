@@ -1,0 +1,484 @@
+== products columns ==
+  id                         bigint unsigned    null=NO key=PRI
+  sku                        varchar(90)        null=NO key=UNI
+  slug                       varchar(200)       null=NO key=UNI
+  manufacturer_model         varchar(255)       null=YES key=
+  barcode                    varchar(64)        null=YES key=
+  gtin                       varchar(64)        null=YES key=
+  category_id                bigint unsigned    null=YES key=MUL
+  brand_id                   bigint unsigned    null=YES key=MUL
+  unit                       varchar(24)        null=NO key=
+  package                    json               null=YES key=
+  dimensions                 json               null=YES key=
+  base_price_minor           bigint unsigned    null=NO key=MUL
+  cost_price_minor           bigint unsigned    null=YES key=
+  currency                   varchar(3)         null=NO key=
+  status                     varchar(16)        null=NO key=MUL
+  availability_type          varchar(20)        null=YES key=
+  lead_time_days_min         smallint unsigned  null=YES key=
+  lead_time_days_max         smallint unsigned  null=YES key=
+  handling_days              smallint unsigned  null=YES key=
+  pickup_ready               tinyint(1)         null=YES key=
+  is_featured                tinyint(1)         null=NO key=MUL
+  sort_order                 int unsigned       null=NO key=
+  published_at               timestamp          null=YES key=
+  archived_at                timestamp          null=YES key=
+  source_refs                json               null=YES key=
+  version                    int unsigned       null=NO key=
+  created_by                 bigint unsigned    null=YES key=MUL
+  updated_by                 bigint unsigned    null=YES key=MUL
+  created_at                 timestamp          null=YES key=
+  updated_at                 timestamp          null=YES key=
+  deleted_at                 timestamp          null=YES key=
+
+== AUTO_INCREMENT ==
+  attribute_definitions          7
+  attribute_option_translations  7
+  attribute_options              5
+  attribute_translations         7
+  audit_logs                     176
+  back_in_stock_subscriptions    1
+  brand_translations             1
+  brands                         5
+  callback_requests              1
+  cart_items                     10
+  carts                          7
+  categories                     11
+  category_translations          21
+  chart_of_accounts              1
+  chat_conversations             2
+  chat_messages                  1
+  checkout_sessions              2
+  content_records                22
+  coupon_redemptions             1
+  coupon_targets                 1
+  coupons                        1
+  customer_addresses             1
+  customer_followups             1
+  customer_notes                 1
+  customer_pricing_assignments   1
+  customer_profiles              1
+  customer_receivables           1
+  customer_tag_user              1
+  delivery_proofs                1
+  delivery_quotes                1
+  financial_accounts             1
+  financial_categories           1
+  financial_journal_entries      1
+  financial_journal_lines        1
+  financial_movements            1
+  financial_periods              1
+  financial_posting_jobs         1
+  financial_posting_references   1
+  financial_transfers            1
+  goods_receipt_items            1
+  goods_receipts                 1
+  identity_tokens                2
+  in_app_notifications           1
+  inventory_adjustments          5
+  inventory_balances             6
+  inventory_count_items          1
+  inventory_counts               1
+  inventory_reservations         1
+  inventory_transfer_items       1
+  inventory_transfers            1
+  media_assets                   53
+  migrations                     69
+  newsletter_subscribers         1
+  notification_preferences       1
+  notification_templates         13
+  order_addresses                1
+  order_cancellations            1
+  order_documents                1
+  order_idempotency_records      1
+  order_inventory_allocations    1
+  order_items                    1
+  order_notes                    1
+  order_pricing_snapshots        1
+  order_status_history           1
+  orders                         1
+  outbox_messages                1
+  payment_attempts               1
+  payment_evidence               1
+  payment_intents                1
+  payment_methods                6
+  payment_reconciliations        1
+  payment_transactions           1
+  payment_webhook_events         1
+  permissions                    53
+  pickup_locations               1
+  price_bulk_operation_items     1
+  price_bulk_operations          1
+  price_history                  1
+  price_label_templates          2
+  price_list_items               1
+  price_lists                    4
+  price_quote_items              1
+  price_quotes                   1
+  pricing_revisions              2
+  product_attribute_values       6
+  product_images                 11
+  product_import_rows            1
+  product_imports                1
+  product_relations              1
+  product_reviews                1
+  product_translations           9
+  product_variants               2
+  products                       5
+  promotion_benefits             9
+  promotion_conditions           1
+  promotion_targets              15
+  promotion_translations         7
+  promotion_usages               1
+  promotions                     4
+  purchase_order_items           1
+  purchase_orders                1
+  receivable_integration_jobs    1
+  refund_allocations             1
+  refunds                        1
+  return_dispositions            1
+  return_exchanges               1
+  return_inspections             1
+  return_items                   1
+  return_receipts                1
+  return_requests                1
+  return_status_history          1
+  roles                          4
+  shipment_items                 1
+  shipment_tracking_events       1
+  shipments                      1
+  store_settings                 2
+  supplier_advances              1
+  supplier_contacts              1
+  supplier_credits               1
+  supplier_grni_balances         1
+  supplier_invoice_lines         1
+  supplier_invoices              1
+  supplier_payables              1
+  supplier_payment_allocations   1
+  supplier_payments              1
+  supplier_products              1
+  supplier_return_items          1
+  supplier_returns               1
+  suppliers                      1
+  tax_configurations             1
+  telegram_binding_codes         1
+  telegram_bindings              1
+  telegram_settings              1
+  telegram_templates             12
+  users                          2
+  volume_price_tiers             1
+  warehouses                     2
+  wishlist_items                 5
+
+== FKs touching catalog tables ==
+  attribute_options                 .attribute_definition_id -> attribute_definitions.id
+  attribute_translations            .attribute_definition_id -> attribute_definitions.id
+  category_attribute                .attribute_definition_id -> attribute_definitions.id
+  product_attribute_values          .attribute_definition_id -> attribute_definitions.id
+  attribute_option_translations     .attribute_option_id    -> attribute_options.id
+  product_attribute_values          .value_option_id        -> attribute_options.id
+  brand_translations                .brand_id               -> brands.id
+  products                          .brand_id               -> brands.id
+  cart_items                        .cart_id                -> carts.id
+  checkout_sessions                 .cart_id                -> carts.id
+  categories                        .parent_id              -> categories.id
+  category_attribute                .category_id            -> categories.id
+  category_translations             .category_id            -> categories.id
+  products                          .category_id            -> categories.id
+  chart_of_accounts                 .parent_id              -> chart_of_accounts.id
+  financial_accounts                .ledger_account_id      -> chart_of_accounts.id
+  financial_categories              .ledger_account_id      -> chart_of_accounts.id
+  financial_journal_lines           .account_id             -> chart_of_accounts.id
+  chat_messages                     .conversation_id        -> chat_conversations.id
+  delivery_quotes                   .checkout_session_id    -> checkout_sessions.id
+  orders                            .checkout_session_id    -> checkout_sessions.id
+  coupon_redemptions                .coupon_id              -> coupons.id
+  coupon_reservations               .coupon_id              -> coupons.id
+  coupon_targets                    .coupon_id              -> coupons.id
+  checkout_sessions                 .customer_address_id    -> customer_addresses.id
+  customer_tag_user                 .customer_tag_id        -> customer_tags.id
+  delivery_holidays                 .delivery_method_id     -> delivery_methods.id
+  delivery_quotes                   .delivery_method_id     -> delivery_methods.id
+  delivery_rates                    .delivery_method_id     -> delivery_methods.id
+  delivery_schedules                .delivery_method_id     -> delivery_methods.id
+  delivery_zones                    .delivery_method_id     -> delivery_methods.id
+  delivery_quotes                   .delivery_zone_id       -> delivery_zones.id
+  delivery_rates                    .delivery_zone_id       -> delivery_zones.id
+  financial_journal_lines           .financial_account_id   -> financial_accounts.id
+  financial_movements               .financial_account_id   -> financial_accounts.id
+  financial_transfers               .from_account_id        -> financial_accounts.id
+  financial_transfers               .to_account_id          -> financial_accounts.id
+  supplier_payments                 .settlement_account_id  -> financial_accounts.id
+  financial_movements               .category_id            -> financial_categories.id
+  financial_journal_entries         .reversal_of_entry_id   -> financial_journal_entries.id
+  financial_journal_lines           .journal_entry_id       -> financial_journal_entries.id
+  financial_posting_jobs            .journal_entry_id       -> financial_journal_entries.id
+  financial_posting_references      .journal_entry_id       -> financial_journal_entries.id
+  financial_journal_entries         .journal_id             -> financial_journals.id
+  financial_journal_entries         .financial_period_id    -> financial_periods.id
+  supplier_invoice_lines            .goods_receipt_item_id  -> goods_receipt_items.id
+  supplier_return_items             .goods_receipt_item_id  -> goods_receipt_items.id
+  goods_receipt_items               .goods_receipt_id       -> goods_receipts.id
+  supplier_grni_balances            .goods_receipt_id       -> goods_receipts.id
+  supplier_returns                  .goods_receipt_id       -> goods_receipts.id
+  inventory_count_items             .adjustment_id          -> inventory_adjustments.id
+  inventory_count_items             .inventory_count_id     -> inventory_counts.id
+  inventory_adjustments             .movement_id            -> inventory_movements.id
+  inventory_transfer_items          .transfer_id            -> inventory_transfers.id
+  order_inventory_allocations       .order_item_id          -> order_items.id
+  refund_allocations                .order_item_id          -> order_items.id
+  return_items                      .order_item_id          -> order_items.id
+  shipment_items                    .order_item_id          -> order_items.id
+  chat_conversations                .order_id               -> orders.id
+  customer_receivables              .order_id               -> orders.id
+  order_addresses                   .order_id               -> orders.id
+  order_cancellations               .order_id               -> orders.id
+  order_documents                   .order_id               -> orders.id
+  order_idempotency_records         .order_id               -> orders.id
+  order_inventory_allocations       .order_id               -> orders.id
+  order_items                       .order_id               -> orders.id
+  order_notes                       .order_id               -> orders.id
+  order_pricing_snapshots           .order_id               -> orders.id
+  order_status_history              .order_id               -> orders.id
+  payment_intents                   .order_id               -> orders.id
+  payment_reconciliations           .order_id               -> orders.id
+  payment_transactions              .order_id               -> orders.id
+  refunds                           .order_id               -> orders.id
+  return_exchanges                  .replacement_order_id   -> orders.id
+  return_requests                   .order_id               -> orders.id
+  shipments                         .order_id               -> orders.id
+  payment_transactions              .payment_attempt_id     -> payment_attempts.id
+  payment_attempts                  .payment_intent_id      -> payment_intents.id
+  payment_evidence                  .payment_intent_id      -> payment_intents.id
+  payment_transactions              .payment_intent_id      -> payment_intents.id
+  payment_webhook_events            .payment_intent_id      -> payment_intents.id
+  refunds                           .payment_intent_id      -> payment_intents.id
+  role_permission                   .permission_id          -> permissions.id
+  price_bulk_operation_items        .price_bulk_operation_id -> price_bulk_operations.id
+  customer_pricing_assignments      .price_list_id          -> price_lists.id
+  price_bulk_operations             .price_list_id          -> price_lists.id
+  price_history                     .price_list_id          -> price_lists.id
+  price_list_items                  .price_list_id          -> price_lists.id
+  volume_price_tiers                .price_list_id          -> price_lists.id
+  coupon_reservations               .price_quote_id         -> price_quotes.id
+  price_quote_items                 .price_quote_id         -> price_quotes.id
+  product_import_rows               .product_import_id      -> product_imports.id
+  inventory_adjustments             .variant_id             -> product_variants.id
+  inventory_balances                .variant_id             -> product_variants.id
+  inventory_count_items             .variant_id             -> product_variants.id
+  inventory_movements               .variant_id             -> product_variants.id
+  inventory_reservations            .variant_id             -> product_variants.id
+  inventory_transfer_items          .variant_id             -> product_variants.id
+  price_history                     .variant_id             -> product_variants.id
+  price_list_items                  .variant_id             -> product_variants.id
+  price_quote_items                 .variant_id             -> product_variants.id
+  product_images                    .variant_id             -> product_variants.id
+  product_import_rows               .variant_id             -> product_variants.id
+  purchase_order_items              .variant_id             -> product_variants.id
+  supplier_products                 .variant_id             -> product_variants.id
+  volume_price_tiers                .variant_id             -> product_variants.id
+  wishlist_items                    .variant_id             -> product_variants.id
+  back_in_stock_subscriptions       .product_id             -> products.id
+  inventory_adjustments             .product_id             -> products.id
+  inventory_balances                .product_id             -> products.id
+  inventory_count_items             .product_id             -> products.id
+  inventory_movements               .product_id             -> products.id
+  inventory_reservations            .product_id             -> products.id
+  inventory_transfer_items          .product_id             -> products.id
+  price_history                     .product_id             -> products.id
+  price_list_items                  .product_id             -> products.id
+  price_quote_items                 .product_id             -> products.id
+  product_attribute_values          .product_id             -> products.id
+  product_images                    .product_id             -> products.id
+  product_import_rows               .product_id             -> products.id
+  product_relations                 .source_product_id      -> products.id
+  product_relations                 .target_product_id      -> products.id
+  product_reviews                   .product_id             -> products.id
+  product_translations              .product_id             -> products.id
+  product_variants                  .product_id             -> products.id
+  purchase_order_items              .product_id             -> products.id
+  supplier_products                 .product_id             -> products.id
+  volume_price_tiers                .product_id             -> products.id
+  wishlist_items                    .product_id             -> products.id
+  coupons                           .promotion_id           -> promotions.id
+  promotion_benefits                .promotion_id           -> promotions.id
+  promotion_conditions              .promotion_id           -> promotions.id
+  promotion_targets                 .promotion_id           -> promotions.id
+  promotion_translations            .promotion_id           -> promotions.id
+  promotion_usages                  .promotion_id           -> promotions.id
+  goods_receipt_items               .purchase_order_item_id -> purchase_order_items.id
+  supplier_invoice_lines            .purchase_order_item_id -> purchase_order_items.id
+  goods_receipts                    .purchase_order_id      -> purchase_orders.id
+  purchase_order_items              .purchase_order_id      -> purchase_orders.id
+  supplier_grni_balances            .purchase_order_id      -> purchase_orders.id
+  supplier_invoices                 .purchase_order_id      -> purchase_orders.id
+  refund_allocations                .refund_id              -> refunds.id
+  return_dispositions               .return_item_id         -> return_items.id
+  return_dispositions               .return_request_id      -> return_requests.id
+  return_exchanges                  .return_request_id      -> return_requests.id
+  return_inspections                .return_request_id      -> return_requests.id
+  return_items                      .return_request_id      -> return_requests.id
+  return_receipts                   .return_request_id      -> return_requests.id
+  return_status_history             .return_request_id      -> return_requests.id
+  role_permission                   .role_id                -> roles.id
+  user_role                         .role_id                -> roles.id
+  delivery_proofs                   .shipment_id            -> shipments.id
+  shipment_items                    .shipment_id            -> shipments.id
+  shipment_tracking_events          .shipment_id            -> shipments.id
+  supplier_credits                  .supplier_invoice_id    -> supplier_invoices.id
+  supplier_invoice_lines            .supplier_invoice_id    -> supplier_invoices.id
+  supplier_payables                 .supplier_invoice_id    -> supplier_invoices.id
+  supplier_payment_allocations      .supplier_payable_id    -> supplier_payables.id
+  supplier_payment_allocations      .supplier_payment_id    -> supplier_payments.id
+  purchase_order_items              .supplier_product_id    -> supplier_products.id
+  supplier_credits                  .supplier_return_id     -> supplier_returns.id
+  supplier_return_items             .supplier_return_id     -> supplier_returns.id
+  purchase_orders                   .supplier_id            -> suppliers.id
+  supplier_advances                 .supplier_id            -> suppliers.id
+  supplier_contacts                 .supplier_id            -> suppliers.id
+  supplier_credits                  .supplier_id            -> suppliers.id
+  supplier_grni_balances            .supplier_id            -> suppliers.id
+  supplier_invoices                 .supplier_id            -> suppliers.id
+  supplier_payables                 .supplier_id            -> suppliers.id
+  supplier_payments                 .supplier_id            -> suppliers.id
+  supplier_products                 .supplier_id            -> suppliers.id
+  supplier_returns                  .supplier_id            -> suppliers.id
+  audit_logs                        .actor_id               -> users.id
+  back_in_stock_subscriptions       .user_id                -> users.id
+  callback_requests                 .handled_by             -> users.id
+  callback_requests                 .user_id                -> users.id
+  carts                             .user_id                -> users.id
+  chart_of_accounts                 .created_by             -> users.id
+  chart_of_accounts                 .updated_by             -> users.id
+  chat_conversations                .assigned_manager_id    -> users.id
+  chat_conversations                .user_id                -> users.id
+  chat_messages                     .sender_user_id         -> users.id
+  checkout_sessions                 .user_id                -> users.id
+  content_records                   .updated_by_id          -> users.id
+  coupon_redemptions                .user_id                -> users.id
+  coupon_reservations               .user_id                -> users.id
+  coupons                           .created_by             -> users.id
+  coupons                           .updated_by             -> users.id
+  customer_addresses                .user_id                -> users.id
+  customer_followups                .assigned_to            -> users.id
+  customer_followups                .created_by             -> users.id
+  customer_followups                .user_id                -> users.id
+  customer_notes                    .author_id              -> users.id
+  customer_notes                    .user_id                -> users.id
+  customer_pricing_assignments      .assigned_by            -> users.id
+  customer_pricing_assignments      .revoked_by             -> users.id
+  customer_pricing_assignments      .user_id                -> users.id
+  customer_profiles                 .manager_id             -> users.id
+  customer_profiles                 .user_id                -> users.id
+  customer_receivables              .customer_id            -> users.id
+  customer_tag_user                 .assigned_by            -> users.id
+  customer_tag_user                 .user_id                -> users.id
+  delivery_proofs                   .uploaded_by_id         -> users.id
+  financial_accounts                .created_by             -> users.id
+  financial_accounts                .updated_by             -> users.id
+  financial_journal_entries         .actor_id               -> users.id
+  financial_movements               .recorded_by            -> users.id
+  financial_movements               .voided_by              -> users.id
+  financial_periods                 .closed_by              -> users.id
+  financial_periods                 .reopened_by            -> users.id
+  financial_posting_jobs            .actor_id               -> users.id
+  financial_transfers               .created_by             -> users.id
+  financial_transfers               .posted_by              -> users.id
+  goods_receipts                    .cancelled_by           -> users.id
+  goods_receipts                    .received_by            -> users.id
+  identity_tokens                   .user_id                -> users.id
+  in_app_notifications              .user_id                -> users.id
+  inventory_adjustments             .actor_id               -> users.id
+  inventory_counts                  .approved_by            -> users.id
+  inventory_counts                  .cancelled_by           -> users.id
+  inventory_counts                  .counted_by             -> users.id
+  inventory_counts                  .submitted_to           -> users.id
+  inventory_movements               .actor_id               -> users.id
+  inventory_reservations            .user_id                -> users.id
+  inventory_transfers               .approved_by            -> users.id
+  inventory_transfers               .cancelled_by           -> users.id
+  inventory_transfers               .dispatched_by          -> users.id
+  inventory_transfers               .received_by            -> users.id
+  inventory_transfers               .requested_by           -> users.id
+  media_assets                      .uploaded_by_id         -> users.id
+  notification_preferences          .user_id                -> users.id
+  notification_templates            .updated_by_id          -> users.id
+  order_cancellations               .cancelled_by_id        -> users.id
+  order_documents                   .generated_by           -> users.id
+  order_idempotency_records         .user_id                -> users.id
+  order_notes                       .author_id              -> users.id
+  order_status_history              .actor_id               -> users.id
+  orders                            .created_by_staff_id    -> users.id
+  orders                            .user_id                -> users.id
+  outbox_messages                   .user_id                -> users.id
+  payment_evidence                  .uploaded_by_id         -> users.id
+  payment_reconciliations           .resolved_by_id         -> users.id
+  payment_transactions              .actor_id               -> users.id
+  price_bulk_operations             .created_by             -> users.id
+  price_history                     .actor_id               -> users.id
+  price_label_templates             .created_by             -> users.id
+  price_label_templates             .updated_by             -> users.id
+  price_list_items                  .created_by             -> users.id
+  price_list_items                  .updated_by             -> users.id
+  price_lists                       .created_by             -> users.id
+  price_lists                       .updated_by             -> users.id
+  price_quotes                      .created_by             -> users.id
+  price_quotes                      .user_id                -> users.id
+  product_imports                   .initiated_by           -> users.id
+  product_reviews                   .moderated_by           -> users.id
+  product_reviews                   .user_id                -> users.id
+  products                          .created_by             -> users.id
+  products                          .updated_by             -> users.id
+  promotion_usages                  .user_id                -> users.id
+  promotions                        .created_by             -> users.id
+  promotions                        .updated_by             -> users.id
+  purchase_orders                   .approved_by            -> users.id
+  purchase_orders                   .closed_by              -> users.id
+  purchase_orders                   .created_by             -> users.id
+  receivable_integration_jobs       .actor_id               -> users.id
+  refunds                           .approved_by_id         -> users.id
+  refunds                           .executed_by_id         -> users.id
+  return_dispositions               .decided_by_id          -> users.id
+  return_inspections                .inspected_by_id        -> users.id
+  return_receipts                   .received_by_id         -> users.id
+  return_requests                   .approved_by_id         -> users.id
+  return_requests                   .user_id                -> users.id
+  return_status_history             .actor_id               -> users.id
+  shipment_tracking_events          .actor_id               -> users.id
+  supplier_credits                  .issued_by              -> users.id
+  supplier_invoices                 .approved_by            -> users.id
+  supplier_invoices                 .submitted_by           -> users.id
+  supplier_payments                 .cancelled_by           -> users.id
+  supplier_payments                 .confirmed_by           -> users.id
+  supplier_returns                  .issued_by              -> users.id
+  suppliers                         .created_by             -> users.id
+  suppliers                         .updated_by             -> users.id
+  tax_configurations                .created_by             -> users.id
+  tax_configurations                .updated_by             -> users.id
+  telegram_binding_codes            .user_id                -> users.id
+  telegram_bindings                 .user_id                -> users.id
+  telegram_settings                 .updated_by_id          -> users.id
+  telegram_templates                .updated_by_id          -> users.id
+  user_role                         .granted_by             -> users.id
+  user_role                         .user_id                -> users.id
+  user_sessions                     .user_id                -> users.id
+  volume_price_tiers                .created_by             -> users.id
+  volume_price_tiers                .updated_by             -> users.id
+  warehouses                        .created_by             -> users.id
+  warehouses                        .updated_by             -> users.id
+  financial_accounts                .warehouse_id           -> warehouses.id
+  goods_receipts                    .warehouse_id           -> warehouses.id
+  inventory_adjustments             .warehouse_id           -> warehouses.id
+  inventory_balances                .warehouse_id           -> warehouses.id
+  inventory_counts                  .warehouse_id           -> warehouses.id
+  inventory_movements               .warehouse_id           -> warehouses.id
+  inventory_reservations            .warehouse_id           -> warehouses.id
+  inventory_transfers               .from_warehouse_id      -> warehouses.id
+  inventory_transfers               .to_warehouse_id        -> warehouses.id
+  order_inventory_allocations       .warehouse_id           -> warehouses.id
+  pickup_locations                  .warehouse_id           -> warehouses.id
+  product_imports                   .warehouse_id           -> warehouses.id
+  purchase_orders                   .warehouse_id           -> warehouses.id
+  shipments                         .warehouse_id           -> warehouses.id
+  supplier_returns                  .warehouse_id           -> warehouses.id

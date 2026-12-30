@@ -2,7 +2,11 @@
 # LUMEX — Phase 02 administrator creation (private, interactive).
 # ---------------------------------------------------------------------------
 # Usage:
-#   bash /opt/lumex/bin/admin-create.sh [email]        # default: admin@lumex.am
+#   sudo bash /opt/lumex/bin/admin-create.sh [email]   # default: admin@lumex.am
+#
+# Runs as root over an interactive `ssh -t` session (there is no standing Docker
+# grant), and needs a real TTY because `lumex:admin:create` prompts for the
+# password twice.
 #
 # Why a wrapper exists instead of a bare `compose exec app php artisan ...`:
 #   the release initializer warms `bootstrap/cache/config.php`, and Laravel reads
@@ -39,6 +43,7 @@ EMAIL="${1:-admin@lumex.am}"
 
 log() { printf '[lumex-admin] %s\n' "$*"; }
 die() { printf '[lumex-admin] FATAL: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" = "0" ] || die "run as root: sudo bash $0 [email] (there is no standing Docker grant)"
 
 case "$EMAIL" in
   ''|*[!A-Za-z0-9._@+-]*) die "refusing: '${EMAIL}' is not a plain email address";;
@@ -47,7 +52,7 @@ esac
 [ -L "$CURRENT" ] || die "no current release — run deploy.sh first"
 
 compose() {
-  sudo -n -u lumexapp docker compose \
+  docker compose \
     --env-file "$STACK_ENV" -f "$COMPOSE_FILE" -p "$PROJECT" \
     --project-directory "$CURRENT" "$@"
 }
@@ -57,24 +62,30 @@ if ! curl -fsS --max-time 5 "http://127.0.0.1:$GATEWAY_PORT/gateway-health" >/de
   die "the web gateway is not answering on 127.0.0.1:$GATEWAY_PORT — start the stack before creating an administrator"
 fi
 
-# --- never reset an existing account ----------------------------------------
-# `lumex:admin:create` intentionally re-sets the password when the email already
-# exists (it is the documented promotion path). For this private launch that would
-# mean silently invalidating an existing account's credentials, so the wrapper
-# checks first and refuses. Promotion stays available deliberately, by hand:
-#   sudo -n -u lumexapp docker compose ... run --rm -e LUMEX_BOOTSTRAP_ADMIN=true app \
+# --- never reset an existing account (FAIL CLOSED) --------------------------
+# `lumex:admin:create` re-sets the password when the email already exists (its
+# documented promotion path). That would silently invalidate a live account, so the
+# wrapper refuses whenever the account is present. It also FAILS CLOSED: an
+# administrator is created ONLY when absence is positively confirmed. If the probe
+# errors, times out or returns anything other than the exact token `absent`, the
+# script aborts rather than risk resetting a credential it could not disprove.
+# Promotion stays available deliberately, by hand:
+#   sudo docker compose ... run --rm -e LUMEX_BOOTSTRAP_ADMIN=true app \
 #     php artisan lumex:admin:create --email=<existing>
 EXISTING="$(compose run --rm --no-deps -e LUMEX_ADMIN_EMAIL="$EMAIL" --entrypoint /bin/bash app -c '
   cd /var/www/html
   php artisan tinker --execute="
     \$u = \Illuminate\Support\Facades\DB::table(\"users\")->where(\"email\", strtolower((string) getenv(\"LUMEX_ADMIN_EMAIL\")))->first();
     echo \$u ? \"exists\" : \"absent\";
-  " 2>/dev/null | tail -1
-' 2>/dev/null | tr -d "[:space:]" || true)"
+  "
+' 2>/dev/null | tail -n 1 | tr -d "[:space:]" || true)"
 if [ "$EXISTING" = "exists" ]; then
   die "an account with $EMAIL already exists — this wrapper never resets a password. Run the artisan command directly if a credential rotation is really intended."
 fi
-log "no existing account for $EMAIL — a new administrator will be created"
+if [ "$EXISTING" != "absent" ]; then
+  die "could not positively confirm that $EMAIL is absent (probe returned: '${EXISTING}'). Refusing to create — verify DB connectivity and the running stack, then retry."
+fi
+log "absence positively confirmed for $EMAIL — a new administrator will be created"
 
 log "creating the administrator interactively: $EMAIL"
 log "you will be asked for the password twice; it is never shown, stored or logged"

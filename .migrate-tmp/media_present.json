@@ -1,0 +1,392 @@
+{
+    "category#1": {
+        "rel": "media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png",
+        "sha": "584b7f7762955ee0e604d526e26c27548eab8b02ebab5d900c78ba7a15acbb22",
+        "bytes": 392967
+    },
+    "category#2": {
+        "rel": "media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png",
+        "sha": "31d71aeb4a4a773be6ca06e31d850cfd34f825af320df636a05f651bce728849",
+        "bytes": 390857
+    },
+    "category#3": {
+        "rel": "media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png",
+        "sha": "0ef9745cf0e317d71f0ef27f30a3c26837b1d6ce1492b28291dc05b58e9ade72",
+        "bytes": 473752
+    },
+    "category#4": {
+        "rel": "media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png",
+        "sha": "bb9c79bbb93ea7bfb8ff2d42d79a629224aa02b0065eb8a4cc3bb6285bfc43d9",
+        "bytes": 458051
+    },
+    "category#5": {
+        "rel": "media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png",
+        "sha": "e0c530127ee16b045b037867f6f08b3091bba038732f3f2073e6df817b79ab82",
+        "bytes": 415326
+    },
+    "category#6": {
+        "rel": "media/categories/519cbd24-614e-4c37-9643-d27790b84128.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/519cbd24-614e-4c37-9643-d27790b84128.png",
+        "sha": "3ab0e346c70df760526ed5ed580e7eb8582c6bf77e70901c4c206ada8855ca2e",
+        "bytes": 386054
+    },
+    "category#7": {
+        "rel": "media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png",
+        "sha": "5557ccc4666fbdc3b52b3b384a0bf768d5c174e5263d6f6bc0fcedb2f455317b",
+        "bytes": 459050
+    },
+    "category#8": {
+        "rel": "media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png",
+        "sha": "bc5496eb833f1693c42477ef58bf3e265b63121a326a3318cfbec96814175323",
+        "bytes": 409056
+    },
+    "product_image#2": {
+        "rel": "products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/products/1/b4d84d3f-46b6-4b87-a6d3-0157474224a4.jpg",
+        "sha": "78ceb399188954e5b2fad3867c611d0d0be3f82200506703ff21d5710b049aa6",
+        "bytes": 589552
+    },
+    "product_image#3": {
+        "rel": "products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/products/1/15fc7775-0624-47c9-8266-c425645ff784.jpg",
+        "sha": "0aeead6a1cb8bbbf8961178c1e2ab41e87d2e0d383be572b4e33dacec78ef69d",
+        "bytes": 606056
+    },
+    "product_image#6": {
+        "rel": "products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/products/2/5e64f6f5-cc69-4ae8-a7a2-58af6d6fb032.jpg",
+        "sha": "f207db37157f877c0c4452de70e7b0f6162bc5c5b72ed1032e7b58275ebaaab1",
+        "bytes": 54968
+    },
+    "product_image#8": {
+        "rel": "products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/products/3/43150c2a-c24e-48c4-9fbf-7c9917ea8412.jpg",
+        "sha": "b7c645d75d983ca83b75cc985a9a27aee0a377127d3041602e74297c6979c98d",
+        "bytes": 107362
+    },
+    "product_image#10": {
+        "rel": "products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/products/4/4f3fe755-de4a-4bd6-97c5-74d269f6203b.jpg",
+        "sha": "8689abdefed3d647725c4919b9ccb8b7330ca629a1240ae8a35dee7a47ad535b",
+        "bytes": 124476
+    },
+    "media#1": {
+        "rel": "media/heroes/hero-brand-world-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-brand-world-desktop-1600.webp",
+        "sha": "8c7a54f6f7ea5f31d72884d888498795f6df005cb0ec24ee4a78b463f24691db",
+        "bytes": 57644
+    },
+    "media#2": {
+        "rel": "media/heroes/hero-brand-world-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-brand-world-mobile-900.webp",
+        "sha": "8e34224d7c7a009ff4fffda26efff8940cea6974a1ed91299f5e4792245f48c1",
+        "bytes": 27342
+    },
+    "media#3": {
+        "rel": "media/heroes/hero-professional-tools-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-professional-tools-desktop-1600.webp",
+        "sha": "ff2c86ae2480fbc8a425cade8bf879af1eb495a67a0b958378c055c30a83aabd",
+        "bytes": 41934
+    },
+    "media#4": {
+        "rel": "media/heroes/hero-professional-tools-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-professional-tools-mobile-900.webp",
+        "sha": "b21368a0a9d03b6f2b35805cb7b6d5fde3048fcd9aee0958a6659ab062876028",
+        "bytes": 15192
+    },
+    "media#5": {
+        "rel": "media/heroes/hero-hand-tools-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-hand-tools-desktop-1600.webp",
+        "sha": "c29512f4474c358437b013bf9f7fb1e315adb6f0c939c35709a2ab32ca05d02d",
+        "bytes": 91502
+    },
+    "media#6": {
+        "rel": "media/heroes/hero-hand-tools-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-hand-tools-mobile-900.webp",
+        "sha": "64fd4cbb588d53bd32fb0153f5d8675f4d37ceb7d678a76e59543e70a962746f",
+        "bytes": 106404
+    },
+    "media#7": {
+        "rel": "media/heroes/hero-new-arrivals-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-new-arrivals-desktop-1600.webp",
+        "sha": "ab643579441ba20320cbe810b04ccaf76d6bb44a54ca9d23a7fe6ffdcb5f9620",
+        "bytes": 29662
+    },
+    "media#8": {
+        "rel": "media/heroes/hero-new-arrivals-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-new-arrivals-mobile-900.webp",
+        "sha": "40fcc12b33854b73f9df9dfd4037b7ca52067354560bfbf69ae2918e9f91f83f",
+        "bytes": 32208
+    },
+    "media#9": {
+        "rel": "media/heroes/hero-selected-offers-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-selected-offers-desktop-1600.webp",
+        "sha": "b9c0ea7de60f0502ded7af35fd64c0a628f866de3d254ad92f5802eb0fc1982a",
+        "bytes": 36864
+    },
+    "media#10": {
+        "rel": "media/heroes/hero-selected-offers-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-selected-offers-mobile-900.webp",
+        "sha": "8a43fd20b86951126cb54a787b65c8e2235c851ea508567cdcaeeae3efffc9cb",
+        "bytes": 44488
+    },
+    "media#11": {
+        "rel": "media/heroes/hero-materials-desktop-1600.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-materials-desktop-1600.webp",
+        "sha": "6503262408cfa6a77529ff73a40af1324d6384c85ab2929d0fb2de245c55c728",
+        "bytes": 59406
+    },
+    "media#12": {
+        "rel": "media/heroes/hero-materials-mobile-900.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/heroes/hero-materials-mobile-900.webp",
+        "sha": "07df597596fdec0ccaa016accf69d92149a3e46c4e19bb4a84680a40a3832662",
+        "bytes": 40712
+    },
+    "media#13": {
+        "rel": "media/categories/category-air-compressors-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-air-compressors-400.webp",
+        "sha": "e360829e5a27569560cfe139f3e6aa5ff77d93792c609f7c7013c2e9ba1956a6",
+        "bytes": 13952
+    },
+    "media#14": {
+        "rel": "media/categories/category-air-compressors-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-air-compressors-800.webp",
+        "sha": "9fb0b847d224219db4226520fe5737c66e9d5b31b000819984e886b9d08238e8",
+        "bytes": 37520
+    },
+    "media#15": {
+        "rel": "media/categories/category-consumables-bits-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-consumables-bits-400.webp",
+        "sha": "c51def6b0093211ddddf5e861c02f4bebfe26462df754d05ec76278bc6bb49e6",
+        "bytes": 16296
+    },
+    "media#16": {
+        "rel": "media/categories/category-consumables-bits-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-consumables-bits-800.webp",
+        "sha": "79740c36a33ccbaed79f0351565e6ffb93c83793b1a27fe989ee79ae8d70c0a9",
+        "bytes": 45952
+    },
+    "media#17": {
+        "rel": "media/categories/category-cordless-screwdrivers-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-cordless-screwdrivers-400.webp",
+        "sha": "75921fbba571bbdaafa00f316e2aeaddb11e5aa6c6ca34213964788ad97595af",
+        "bytes": 8512
+    },
+    "media#18": {
+        "rel": "media/categories/category-cordless-screwdrivers-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-cordless-screwdrivers-800.webp",
+        "sha": "f24eeef28c4c98a6f011b94d2f918a4945ba12da495db4f998f21ec61391be3f",
+        "bytes": 21368
+    },
+    "media#19": {
+        "rel": "media/categories/category-garden-power-tools-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-garden-power-tools-400.webp",
+        "sha": "d5b25c25b33b0891da96641dd620c310594f5054d45a9d1c811b5d885177fbfb",
+        "bytes": 7260
+    },
+    "media#20": {
+        "rel": "media/categories/category-garden-power-tools-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-garden-power-tools-800.webp",
+        "sha": "91b3d7ec9e5dcb8fd0a80bb612a937f77e68fe93a21a451316557f0a9a0c7413",
+        "bytes": 18272
+    },
+    "media#21": {
+        "rel": "media/categories/category-generators-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-generators-400.webp",
+        "sha": "4292e7f218ce8786e14d248644579a305df811cc25b0d56fd4ad89db861880f6",
+        "bytes": 16030
+    },
+    "media#22": {
+        "rel": "media/categories/category-generators-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-generators-800.webp",
+        "sha": "70f0365d3d47a6a07e6ad41739090b260bf11500915656301561baabfaceefff",
+        "bytes": 40226
+    },
+    "media#23": {
+        "rel": "media/categories/category-jigsaws-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-jigsaws-400.webp",
+        "sha": "cde6edcdc96fdf17e6c256f30fb8c32b2580c59b6ee4cac91d1a41f2dfa1097d",
+        "bytes": 12656
+    },
+    "media#24": {
+        "rel": "media/categories/category-jigsaws-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-jigsaws-800.webp",
+        "sha": "cbd07a3759606d8e05e75fe49d89afe7726658e9e98243392a8fc31d49df3e14",
+        "bytes": 34188
+    },
+    "media#25": {
+        "rel": "media/categories/category-ladders-scaffolding-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-ladders-scaffolding-400.webp",
+        "sha": "d9999486c9e3e86746bd2d6d3eb41488cdbeef9dd810dcbc0f655de392b4aeda",
+        "bytes": 10860
+    },
+    "media#26": {
+        "rel": "media/categories/category-ladders-scaffolding-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-ladders-scaffolding-800.webp",
+        "sha": "4b93e81c106c44d092d326e1ef9ad56ddaf0ad9e27d9484e1225a4f45bc61c04",
+        "bytes": 27916
+    },
+    "media#27": {
+        "rel": "media/categories/category-pressure-washers-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-pressure-washers-400.webp",
+        "sha": "4f17cb78a2564b2a9cd85302577bffbdb6db65de43784aca301b5a75189dbc0e",
+        "bytes": 11894
+    },
+    "media#28": {
+        "rel": "media/categories/category-pressure-washers-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-pressure-washers-800.webp",
+        "sha": "3381428a42292dacef1e2428b06201781c454440b303f1e2de271ef6079f41af",
+        "bytes": 28852
+    },
+    "media#29": {
+        "rel": "media/categories/category-routers-planers-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-routers-planers-400.webp",
+        "sha": "73b5a632da69e8b47cd59e22a2ec4a450555026b5e51d94aaa8671848985dac4",
+        "bytes": 12350
+    },
+    "media#30": {
+        "rel": "media/categories/category-routers-planers-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-routers-planers-800.webp",
+        "sha": "34eb70ca29960f858f703509feb1a14f34689509dc66d3249357e0e723457351",
+        "bytes": 38956
+    },
+    "media#31": {
+        "rel": "media/categories/category-safety-gear-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-safety-gear-400.webp",
+        "sha": "becf4f62978a935ff0aacca0c1dda0e76691f8113668da8d29bf43ef50c82d99",
+        "bytes": 11158
+    },
+    "media#32": {
+        "rel": "media/categories/category-safety-gear-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-safety-gear-800.webp",
+        "sha": "bfe4d6f86e9db9b40db1ec4eb7fc78820bb47c37196fcc9490db097cc9605c70",
+        "bytes": 29410
+    },
+    "media#33": {
+        "rel": "media/categories/category-sanders-polishers-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-sanders-polishers-400.webp",
+        "sha": "d1550339d53f10f25f08eeaefb74d3592793ca1cca8b46ae6dfd98a3cc054fe4",
+        "bytes": 11282
+    },
+    "media#34": {
+        "rel": "media/categories/category-sanders-polishers-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-sanders-polishers-800.webp",
+        "sha": "bae6fb6597f574f0bad12ff6bf53b677795837d14044ca9d2acbf5fe58473086",
+        "bytes": 34496
+    },
+    "media#35": {
+        "rel": "media/categories/category-tool-storage-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-tool-storage-400.webp",
+        "sha": "656db575f7eb86d4f293fdf955776bd7ab3531372a9e1e4e8cb004494b9b9333",
+        "bytes": 13000
+    },
+    "media#36": {
+        "rel": "media/categories/category-tool-storage-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-tool-storage-800.webp",
+        "sha": "466fbc75639b63c3db1d030333701cd8b4e7c8c77286aca9dc415697ddaeffad",
+        "bytes": 35248
+    },
+    "media#37": {
+        "rel": "media/categories/category-welding-equipment-400.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-welding-equipment-400.webp",
+        "sha": "98c355c3d47f01a84802b839034c4d74a3d34b3b9dd1abaaea41afe550911975",
+        "bytes": 9454
+    },
+    "media#38": {
+        "rel": "media/categories/category-welding-equipment-800.webp",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/category-welding-equipment-800.webp",
+        "sha": "b2f27d3d554e9db14c5eb2b412a1857a71eaf3db5ed7ae456fa9014831fa39fc",
+        "bytes": 24060
+    },
+    "media#39": {
+        "rel": "media/categories/b295ee51-fc5b-4647-96e2-702ba2c934a3.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/b295ee51-fc5b-4647-96e2-702ba2c934a3.png",
+        "sha": "6365ae3b969850fe07a235b74e7ec0eb8c20284967a920b5c2e97c2d64f4bdee",
+        "bytes": 572224
+    },
+    "media#40": {
+        "rel": "media/categories/0c8bfb3a-7e38-4c41-8cd6-fbab72c03190.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/0c8bfb3a-7e38-4c41-8cd6-fbab72c03190.png",
+        "sha": "ce3b1733b9ca243df9901e9bfd7fa54934256ea2f84ae0acf628abb4df5a4e18",
+        "bytes": 1970591
+    },
+    "media#41": {
+        "rel": "media/categories/f8894503-c0a5-40cb-8aff-12cf11d73490.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/f8894503-c0a5-40cb-8aff-12cf11d73490.png",
+        "sha": "caadebd51d4cf6806113d78eb2fa8e002b8de742dd2a58763f5489acc2181449",
+        "bytes": 633259
+    },
+    "media#42": {
+        "rel": "media/categories/74e9f7c1-1297-4691-a41f-006c307860cb.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/74e9f7c1-1297-4691-a41f-006c307860cb.png",
+        "sha": "0a167f56285ff7e4acdf80df3c6f94ddcbeaef5b2857556df14dab0606e96349",
+        "bytes": 631532
+    },
+    "media#43": {
+        "rel": "media/categories/db2ca926-0a75-46ec-bdd9-a52ba39657ae.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/db2ca926-0a75-46ec-bdd9-a52ba39657ae.png",
+        "sha": "412a75480980ac56ac7751ecc07db4536fa897f725b86f0eb362515aff0ff3d7",
+        "bytes": 593568
+    },
+    "media#44": {
+        "rel": "media/categories/c360766f-fe22-41bd-8390-ba9a1ca2e3f4.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/c360766f-fe22-41bd-8390-ba9a1ca2e3f4.png",
+        "sha": "412a75480980ac56ac7751ecc07db4536fa897f725b86f0eb362515aff0ff3d7",
+        "bytes": 593568
+    },
+    "media#45": {
+        "rel": "media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/53ae426c-0bfb-4852-8302-e56ee31bc167.png",
+        "sha": "584b7f7762955ee0e604d526e26c27548eab8b02ebab5d900c78ba7a15acbb22",
+        "bytes": 392967
+    },
+    "media#46": {
+        "rel": "media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/d984ae19-786a-4b17-a919-6d490ac6b4ff.png",
+        "sha": "bb9c79bbb93ea7bfb8ff2d42d79a629224aa02b0065eb8a4cc3bb6285bfc43d9",
+        "bytes": 458051
+    },
+    "media#47": {
+        "rel": "media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/1fe5ebec-abd7-46e3-9bb8-f4e68ab12374.png",
+        "sha": "e0c530127ee16b045b037867f6f08b3091bba038732f3f2073e6df817b79ab82",
+        "bytes": 415326
+    },
+    "media#48": {
+        "rel": "media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/138318b7-0707-4a2c-9e4d-c33e86eff6f8.png",
+        "sha": "31d71aeb4a4a773be6ca06e31d850cfd34f825af320df636a05f651bce728849",
+        "bytes": 390857
+    },
+    "media#49": {
+        "rel": "media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/a4cd6fbc-44e4-40fa-8e5e-e5fb812bc9ca.png",
+        "sha": "0ef9745cf0e317d71f0ef27f30a3c26837b1d6ce1492b28291dc05b58e9ade72",
+        "bytes": 473752
+    },
+    "media#50": {
+        "rel": "media/categories/519cbd24-614e-4c37-9643-d27790b84128.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/519cbd24-614e-4c37-9643-d27790b84128.png",
+        "sha": "3ab0e346c70df760526ed5ed580e7eb8582c6bf77e70901c4c206ada8855ca2e",
+        "bytes": 386054
+    },
+    "media#51": {
+        "rel": "media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/ade2c7c6-9f37-4b5c-9db6-b35e831ec5a0.png",
+        "sha": "5557ccc4666fbdc3b52b3b384a0bf768d5c174e5263d6f6bc0fcedb2f455317b",
+        "bytes": 459050
+    },
+    "media#52": {
+        "rel": "media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png",
+        "abs": "/home/lumex/Develop/Lumex/server/storage/app/public/media/categories/051b2d2a-c9e1-4079-9c8d-73c273c3a1c2.png",
+        "sha": "bc5496eb833f1693c42477ef58bf3e265b63121a326a3318cfbec96814175323",
+        "bytes": 409056
+    }
+}

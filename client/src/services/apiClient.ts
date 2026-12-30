@@ -506,6 +506,18 @@ export const api = {
     return catalogTransport.adminValidateProductsCsv(...args);
   },
 
+  adminStartTabAm(...args: Parameters<typeof catalogTransport.adminStartTabAm>) {
+    return catalogTransport.adminStartTabAm(...args);
+  },
+
+  adminGetTabAmImport(...args: Parameters<typeof catalogTransport.adminGetTabAmImport>) {
+    return catalogTransport.adminGetTabAmImport(...args);
+  },
+
+  adminApproveTabAm(...args: Parameters<typeof catalogTransport.adminApproveTabAm>) {
+    return catalogTransport.adminApproveTabAm(...args);
+  },
+
   async adminRestoreProducts(
     ...args: AdminRestoreProductsArgs
   ) {

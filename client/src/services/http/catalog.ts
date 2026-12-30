@@ -1675,3 +1675,117 @@ export async function validateCartLinesHttp(
 
   return { issues, products: loaded };
 }
+
+/* ---------------------------------------------------------------------------
+ * Catalog import (§19) + TAB.am source ingestion.
+ *
+ * Both the file and the TAB.am paths are queued server jobs: the kickoff answers
+ * 202 with a handle, and the UI polls GET /admin/catalog/imports/{id} until the
+ * import settles. Nothing is applied to the catalog by polling alone — a file
+ * import runs create/update/upsert, and a TAB.am import only reaches the catalog
+ * through the explicit create-only approve verb.
+ * ------------------------------------------------------------------------- */
+
+export interface BackendImportRow {
+  id: string;
+  rowNumber: number;
+  sku?: string | null;
+  status: string;
+  errors?: string[];
+  fields?: Record<string, unknown>;
+  reviewState?: string;
+  sourceRef?: string | null;
+  tabCode?: string | null;
+  parentSku?: string | null;
+  sourceUrl?: string | null;
+  nameHy?: string | null;
+  nameRu?: string | null;
+  descriptionHy?: string | null;
+  descriptionRu?: string | null;
+  colorHy?: string | null;
+  colorRu?: string | null;
+  brand?: string | null;
+  images?: string[];
+  tabListAmd?: number | string | null;
+  markupPercent?: number | null;
+  note?: Record<string, unknown> | null;
+  sourcePosition?: number | null;
+  cost?: number | string | null;
+  rawPrice?: number | string | null;
+  price?: number | string | null;
+}
+
+export interface BackendImport {
+  id: string;
+  kind: string;
+  sourceKind?: string;
+  sourceUrl?: string | null;
+  filename: string;
+  format: string;
+  mode: string;
+  status: string;
+  totalRows: number;
+  processedRows: number;
+  createdRows: number;
+  updatedRows: number;
+  failedRows: number;
+  summary?: Record<string, unknown> | null;
+  rows?: BackendImportRow[];
+}
+
+/** POST /admin/catalog/imports — upload a CSV/JSON file and get a poll handle. */
+export function adminUploadImport(
+  file: File,
+  opts: { mode: string; dryRun: boolean },
+): Promise<BackendImport> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('mode', opts.mode);
+  if (opts.dryRun) form.append('dryRun', '1');
+  return request<BackendImport>('/admin/catalog/imports', { method: 'POST', body: form, timeoutMs: 30_000 });
+}
+
+/** GET /admin/catalog/imports/{id} — poll one import (with rows once loaded). */
+export function adminGetImport(id: string): Promise<BackendImport> {
+  return request<BackendImport>(`/admin/catalog/imports/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Poll an import until it leaves the transient states. Returns the final body.
+ * Throws on a hard failure so the caller can surface the reason.
+ */
+export async function adminPollImport(
+  id: string,
+  { onTick, intervalMs = 1200, maxMs = 180_000 }: { onTick?: (i: BackendImport) => void; intervalMs?: number; maxMs?: number } = {},
+): Promise<BackendImport> {
+  const started = Date.now();
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const imp = await adminGetImport(id);
+    onTick?.(imp);
+    if (imp.status === 'completed' || imp.status === 'failed' || imp.status === 'preview' || imp.status === 'awaiting_approval') {
+      return imp;
+    }
+    if (Date.now() - started > maxMs) {
+      return imp;
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
+
+/** POST /admin/catalog/imports/tabam — open a bounded category scan. */
+export function adminStartTabAm(body: { categoryUrl: string; categoryId?: number; brandMap?: Record<string, string> }): Promise<BackendImport> {
+  return request<BackendImport>('/admin/catalog/imports/tabam', { method: 'POST', body });
+}
+
+/** POST /admin/catalog/imports/{id}/approve — create-only approval of selected rows. */
+export function adminApproveTabAm(
+  id: string,
+  rows: Record<string, unknown>[],
+): Promise<{ results: Array<Record<string, unknown>> }> {
+  return request<{ results: Array<Record<string, unknown>> }>(`/admin/catalog/imports/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    body: { rows },
+    timeoutMs: 60_000,
+  });
+}

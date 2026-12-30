@@ -37,6 +37,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
+import { TabAmImportDialog } from '../../components/admin/TabAmImportDialog';
 import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
 import { useCanViewPriceLabels } from '../../hooks/admin/usePriceLabels';
 import {
@@ -415,9 +416,13 @@ export function ProductsListPage() {
     }, { replace: true });
   }, [searchParams, setSearchParams]);
   const [csvText, setCsvText] = useState('');
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvProgress, setCsvProgress] = useState<{ processed: number; total: number } | null>(null);
   const [csvValidationResult, setCsvValidationResult] =
     useState<CsvImportValidationResult | null>(null);
   const [validatingCsv, setValidatingCsv] = useState(false);
+  const [tabAmImportOpen, setTabAmImportOpen] = useState(false);
+  const csvTextDebounce = useRef<number | null>(null);
   useEffect(() => {
     if (prevQRef.current !== qParam) {
       prevQRef.current = qParam;
@@ -873,43 +878,30 @@ export function ProductsListPage() {
     }
   };
 
+  const csvTextToFile = (text: string): File =>
+    new File([text], `lumex-import-${Date.now()}.csv`, { type: 'text/csv' });
+
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setCsvText(reader.result);
-        void handleRunCsvValidation(reader.result);
-      }
+      if (typeof reader.result === 'string') setCsvText(reader.result);
     };
     reader.readAsText(file);
+    setCsvFile(file);
+    void handleRunCsvValidation(file);
     e.target.value = '';
   };
 
-  const handleRunCsvValidation = async (textToValidate: string) => {
-    const lines = textToValidate
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2) {
-      setCsvValidationResult({ validRows: [], errors: [], totalRows: 0 });
-      return;
-    }
-    const headerLine = lines[0];
-    const headers = headerLine.split(',').map((h) => h.trim().toLowerCase());
-    const rawRows: Record<string, string>[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cells = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-      const obj: Record<string, string> = {};
-      for (let h = 0; h < headers.length; h++) {
-        obj[headers[h]] = cells[h] ?? '';
-      }
-      rawRows.push(obj);
-    }
+  const handleRunCsvValidation = async (file: File) => {
     setValidatingCsv(true);
+    setCsvProgress(null);
     try {
-      const res = await validateCsvMutation.mutateAsync(rawRows);
+      const res = await validateCsvMutation.mutateAsync({
+        file,
+        onTick: (p) => setCsvProgress(p),
+      });
       setCsvValidationResult(res);
     } catch {
       toast.error(t('common.error'));
@@ -938,13 +930,18 @@ export function ProductsListPage() {
 
   const handleConfirmCsvImport = async () => {
     if (!csvValidationResult || csvValidationResult.validRows.length === 0) return;
+    const file = csvFile ?? csvTextToFile(csvText);
     try {
-      const created = await importCsvMutation.mutateAsync(
-        csvValidationResult.validRows,
-      );
-      toast.success(t('adminExtra.csvImportSuccess', { count: created.length }));
+      const created = await importCsvMutation.mutateAsync({
+        file,
+        mode: 'create',
+        onTick: (p) => setCsvProgress(p),
+      });
+      toast.success(t('adminExtra.csvImportSuccess', { count: created.created }));
       setCsvImportOpen(false);
       setCsvText('');
+      setCsvFile(null);
+      setCsvProgress(null);
       setCsvValidationResult(null);
     } catch {
       toast.error(t('common.error'));
@@ -1473,6 +1470,15 @@ export function ProductsListPage() {
           >
             <Upload className="size-4" aria-hidden="true" />
             <span className="sr-only sm:not-sr-only">{t('adminExtra.csvImport')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setTabAmImportOpen(true)}
+          >
+            <Sparkles className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">{t('tabam.trigger')}</span>
           </Button>
           <Button
             type="button"
@@ -2350,7 +2356,12 @@ export function ProductsListPage() {
                 value={csvText}
                 onChange={(e) => {
                   setCsvText(e.target.value);
-                  void handleRunCsvValidation(e.target.value);
+                  setCsvFile(null);
+                  if (csvTextDebounce.current) window.clearTimeout(csvTextDebounce.current);
+                  const next = e.target.value;
+                  csvTextDebounce.current = window.setTimeout(() => {
+                    void handleRunCsvValidation(csvTextToFile(next));
+                  }, 600);
                 }}
                 placeholder={t('adminExtra.csvImportPlaceholder')}
                 className="font-mono text-caption"
@@ -2359,7 +2370,14 @@ export function ProductsListPage() {
               {validatingCsv && (
                 <div className="flex items-center gap-2 text-small text-ink-muted">
                   <SparkSpinner size={16} />
-                  <span>{t('admin.common.loading')}</span>
+                  <span>
+                    {csvProgress && csvProgress.total > 0
+                      ? t('tabam.csvProgress', {
+                          processed: csvProgress.processed,
+                          total: csvProgress.total,
+                        })
+                      : t('admin.common.loading')}
+                  </span>
                 </div>
               )}
 
@@ -2439,6 +2457,14 @@ export function ProductsListPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <TabAmImportDialog
+          open={tabAmImportOpen}
+          onOpenChange={setTabAmImportOpen}
+          categories={categoriesQuery.data ?? []}
+          brands={brandsQuery.data ?? []}
+          lang={lang}
+        />
 
       </div>
     </AdminPage>

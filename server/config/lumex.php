@@ -147,6 +147,34 @@ return [
 
         // Public catalog page defaults (§18).
         'per_page' => (int) env('LUMEX_CATALOG_PER_PAGE', 24),
+
+        /*
+        |--------------------------------------------------------------------------
+        | TAB.am catalog source ingestion
+        |--------------------------------------------------------------------------
+        | Server-side, queue-driven read of public TAB.am category pages into the
+        | existing import pipeline as inactive DRAFTS only. Every bound here is a
+        | safety ceiling: strict HTTPS + host allowlist, private-IP / DNS-rebinding
+        | refusal, robots.txt respect (never bypass), timeouts, size caps and low
+        | concurrency. A batch stops at `batch_size` eligible new SKUs. These are
+        | fetch/source limits — they never relax catalog write permissions.
+        */
+        'tabam' => [
+            'enabled' => (bool) env('LUMEX_TABAM_ENABLED', true),
+            'hosts' => ['tab.am', 'www.tab.am'],
+            'scheme' => 'https',
+            'port' => 443,
+            'batch_size' => (int) env('LUMEX_TABAM_BATCH_SIZE', 10),
+            'max_pages_per_run' => (int) env('LUMEX_TABAM_MAX_PAGES', 12),
+            'request_timeout_ms' => (int) env('LUMEX_TABAM_TIMEOUT_MS', 8000),
+            'connect_timeout_ms' => (int) env('LUMEX_TABAM_CONNECT_TIMEOUT_MS', 3000),
+            'max_redirects' => (int) env('LUMEX_TABAM_MAX_REDIRECTS', 3),
+            'max_response_kb' => (int) env('LUMEX_TABAM_MAX_RESPONSE_KB', 2048),
+            'min_delay_ms' => (int) env('LUMEX_TABAM_MIN_DELAY_MS', 1500),
+            'user_agent' => env('LUMEX_TABAM_USER_AGENT', 'LumexCatalogBot/1.0 (+https://lumex.am)'),
+            'markup_percent' => (int) env('LUMEX_TABAM_MARKUP_PERCENT', 40),
+            'media_max_kb' => (int) env('LUMEX_TABAM_MEDIA_MAX_KB', 8192),
+        ],
     ],
 
     /*

@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImport;
 use App\Models\ProductImportRow;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Support\AttributeValueResolver;
 use App\Support\MoneyParser;
@@ -229,6 +230,14 @@ final class ProductImporter
         $sku = (string) ($fields['sku'] ?? '');
         $internalCode = (string) ($fields['internalCode'] ?? '');
 
+        // A row that declares a parent is a VARIANT, not a standalone product.
+        // The generic importer has no safe way to attach it, so it refuses rather
+        // than silently flattening parent_sku into an orphan product (§14). TAB.am
+        // variant rows are applied by the dedicated approval action instead.
+        if (($fields['parent_sku'] ?? '') !== '') {
+            throw new ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.IMPORT_VARIANT_REQUIRES_APPROVAL'));
+        }
+
         $mode = $import->mode;
         // A row may identify its target by SKU (the manufacturer's own article
         // number) or by the LUMEX internal code — the latter is never invented
@@ -263,8 +272,16 @@ final class ProductImporter
     private function createProduct(ProductImportRow $row, User $actor, array $mapped): Product
     {
         $fields = $mapped['fields'];
-        $category = $this->resolveCategory($fields['category'] ?? null);
-        $brand = $this->resolveBrand($fields['brand'] ?? null);
+        // A source that already knows the numeric taxonomy ids (TAB.am resolves
+        // category 9 and its brands before approval) supplies them directly; the
+        // generic file importer leaves them unset and falls back to name/slug
+        // resolution. An explicit id is authoritative and never silently null.
+        $category = isset($fields['category_id']) && $fields['category_id'] !== ''
+            ? Category::query()->find((int) $fields['category_id'])
+            : $this->resolveCategory($fields['category'] ?? null);
+        $brand = isset($fields['brand_id']) && $fields['brand_id'] !== ''
+            ? Brand::query()->find((int) $fields['brand_id'])
+            : $this->resolveBrand($fields['brand'] ?? null);
 
         $product = Product::query()->create([
             'sku' => $fields['sku'],
@@ -419,5 +436,57 @@ final class ProductImporter
     private function minor(?string $major): ?int
     {
         return MoneyParser::toMinor($major);
+    }
+
+    /**
+     * Cross-type duplicate lookup for live-source ingestion (§10).
+     *
+     * Unlike the file importer's product-only findExisting, a source SKU can
+     * collide with a product OR a variant, and archived rows still hold their
+     * article. So this compares case-insensitively across product.sku and
+     * product_variant.sku, trashed included, and reports what already owns it.
+     * It never mutates anything — the caller decides (skip / hold / needs_review).
+     *
+     * @return array{kind: string, id: int, archived: bool}|null
+     */
+    public function duplicateTarget(string $sku): ?array
+    {
+        $needle = trim($sku);
+        if ($needle === '') {
+            return null;
+        }
+
+        $product = Product::withTrashed()
+            ->whereRaw('LOWER(sku) = ?', [mb_strtolower($needle)])
+            ->first();
+        if ($product !== null) {
+            return ['kind' => 'product', 'id' => (int) $product->id, 'archived' => $product->trashed()];
+        }
+
+        $variant = ProductVariant::query()
+            ->whereRaw('LOWER(product_variants.sku) = ?', [mb_strtolower($needle)])
+            // A variant is only a live collision while its owning product exists;
+            // a soft-deleted product still counts (its article is reserved).
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->select('product_variants.id', 'products.deleted_at')
+            ->first();
+        if ($variant !== null) {
+            return ['kind' => 'variant', 'id' => (int) $variant->id, 'archived' => $variant->deleted_at !== null];
+        }
+
+        return null;
+    }
+
+    /**
+     * Public re-use of the create-as-draft writer for the TAB.am approval path,
+     * so no parallel product writer exists (§3). The caller must supply an
+     * already-validated mapped payload (resolved category_id / brand_id, integer
+     * price/cost) exactly as the file importer would.
+     *
+     * @param  array{fields: array<string, mixed>, attributes: array<string, mixed>}  $mapped
+     */
+    public function createDraftProduct(?ProductImportRow $row, User $actor, array $mapped): Product
+    {
+        return $this->createProduct($row ?? new ProductImportRow(), $actor, $mapped);
     }
 }

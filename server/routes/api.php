@@ -563,6 +563,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
 
             // Import (§19) / export (§20)
             Route::post('imports', [AdminCatalogImportController::class, 'store']);
+            // TAB.am source ingestion: bounded, resumable category scan + create-only approval.
+            Route::post('imports/tabam', [AdminCatalogImportController::class, 'startTabAm']);
+            Route::post('imports/{import}/approve', [AdminCatalogImportController::class, 'approveTabAm'])->whereNumber('import');
             Route::get('imports', [AdminCatalogImportController::class, 'index']);
             Route::get('imports/{import}', [AdminCatalogImportController::class, 'show'])->whereNumber('import');
             Route::get('exports', AdminCatalogExportController::class);

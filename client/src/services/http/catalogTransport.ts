@@ -6,6 +6,7 @@ import type {
   CatalogFacetScope,
   CatalogFacets,
   CoPurchaseResult,
+  CsvImportRowError,
   CsvImportValidationResult,
   GetProductsParams,
   Paginated,
@@ -241,26 +242,112 @@ export const catalogTransport = {
     return catalog.adminPatchProducts(ids, patch);
   },
 
-  // ---- Import (§1) — queued server job, no synchronous screen consumer -----
-  // The backend import is a queued, asynchronous job (202 + a poll handle), not
-  // the synchronous `AdminProduct[]` the old demo writer returned. It is refused
-  // loudly rather than silently writing products the server knows nothing about
-  // (§6/§8).
-  adminImportProductsCsv(_rows: ProductPayload[]): Promise<AdminProduct[]> {
-    void _rows;
+  // ---- Import (§19) — queued server job, no synchronous screen consumer -----
+  // Both verbs talk to the real asynchronous backend: validate = a dry-run upload
+  // (rows land in a `preview` import and are polled back), import = a live upload
+  // the Redis `imports` queue applies in bounded batches. The old demo writer that
+  // fabricated `AdminProduct[]` locally is gone (§6/§8).
 
-    return Promise.reject(
-      new ApiError(501, 'NOT_IMPLEMENTED', 'Catalog CSV import requires the queued server job'),
-    );
+  /**
+   * Dry-run a CSV/JSON upload against the queued importer and map the returned
+   * rows into the preview shape the import table renders. Valid rows become
+   * minimal `ProductPayload`s (sku/name/price/cost) so the existing per-row
+   * finance warnings keep working; every invalid row surfaces its server error.
+   */
+  async adminValidateProductsCsv(
+    file: File,
+    onTick?: (progress: { processed: number; total: number }) => void,
+  ): Promise<CsvImportValidationResult> {
+    const started = await catalog.adminUploadImport(file, { mode: 'create', dryRun: true });
+    const done = await catalog.adminPollImport(started.id, {
+      onTick: (i) => onTick?.({ processed: i.processedRows, total: i.totalRows }),
+    });
+
+    if (done.status === 'failed') {
+      const reason = (done.summary as { reason?: string } | null)?.reason;
+      throw new ApiError(422, 'IMPORT_FAILED', reason ?? 'Import preview failed');
+    }
+
+    const rows = done.rows ?? [];
+    const validRows: ProductPayload[] = [];
+    const errors: CsvImportRowError[] = [];
+    for (const r of rows) {
+      if (r.status === 'invalid') {
+        errors.push({
+          rowNumber: r.rowNumber,
+          sku: r.sku ?? undefined,
+          messageKey: (r.errors ?? [])[0] ?? 'catalog.errors.INVALID_ATTRIBUTE_VALUE',
+        });
+        continue;
+      }
+      const f = (r.fields ?? {}) as Record<string, unknown>;
+      validRows.push({
+        sku: typeof f.sku === 'string' ? f.sku : r.sku ?? undefined,
+        name: {
+          hy: typeof f.nameHy === 'string' ? f.nameHy : undefined,
+          ru: typeof f.nameRu === 'string' ? f.nameRu : undefined,
+        },
+        price: typeof f.price === 'number' ? f.price : undefined,
+        cost: typeof f.cost === 'number' ? f.cost : undefined,
+      } as ProductPayload);
+    }
+
+    return { validRows, errors, totalRows: done.totalRows };
   },
 
-  adminValidateProductsCsv(
-    _rows: Record<string, string>[],
-  ): Promise<CsvImportValidationResult> {
-    void _rows;
+  /**
+   * Apply a CSV/JSON upload for real and wait for the queued batches to settle.
+   * Returns the authoritative per-import counts the server recorded — not a
+   * locally fabricated product list.
+   */
+  async adminImportProductsCsv(
+    file: File,
+    mode: 'create' | 'update' | 'upsert' = 'create',
+    onTick?: (progress: { processed: number; total: number }) => void,
+  ): Promise<{ id: string; created: number; updated: number; failed: number; total: number }> {
+    const started = await catalog.adminUploadImport(file, { mode, dryRun: false });
+    const done = await catalog.adminPollImport(started.id, {
+      onTick: (i) => onTick?.({ processed: i.processedRows, total: i.totalRows }),
+    });
 
-    return Promise.reject(
-      new ApiError(501, 'NOT_IMPLEMENTED', 'Catalog CSV validation requires the queued server job'),
-    );
+    if (done.status === 'failed') {
+      const reason = (done.summary as { reason?: string } | null)?.reason;
+      throw new ApiError(422, 'IMPORT_FAILED', reason ?? 'Import failed');
+    }
+
+    return {
+      id: done.id,
+      created: done.createdRows,
+      updated: done.updatedRows,
+      failed: done.failedRows,
+      total: done.totalRows,
+    };
+  },
+
+  // ---- TAB.am ingestion — a second, source-scoped ingest over the same import ----
+  // The category scan runs as a queued job that lands candidate rows in an
+  // `awaiting_approval` import; approval is create-only and revalidated server-
+  // side. Nothing here fabricates products locally (§6).
+
+  /** Open a bounded TAB.am category scan and return the poll handle import. */
+  adminStartTabAm(body: {
+    categoryUrl: string;
+    categoryId?: number;
+    brandMap?: Record<string, string>;
+  }): Promise<catalog.BackendImport> {
+    return catalog.adminStartTabAm(body);
+  },
+
+  /** Poll a TAB.am import (with candidate rows once it reaches approval). */
+  adminGetTabAmImport(id: string): Promise<catalog.BackendImport> {
+    return catalog.adminGetImport(id);
+  },
+
+  /** Create-only approval of the selected, frozen preview rows. */
+  adminApproveTabAm(
+    id: string,
+    rows: Record<string, unknown>[],
+  ): Promise<{ results: Array<Record<string, unknown>> }> {
+    return catalog.adminApproveTabAm(id, rows);
   },
 };

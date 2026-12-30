@@ -24,6 +24,7 @@ class ProductImport extends Model
     protected $fillable = [
         'filename', 'format', 'mode', 'kind', 'warehouse_id', 'status', 'total_rows', 'processed_rows',
         'created_rows', 'updated_rows', 'failed_rows', 'column_map', 'disk', 'stored_path', 'summary', 'initiated_by',
+        'source_kind', 'source_url', 'source_state',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class ProductImport extends Model
         return [
             'column_map' => 'array',
             'summary' => 'array',
+            'source_state' => 'array',
             'warehouse_id' => 'integer',
             'total_rows' => 'integer',
             'processed_rows' => 'integer',

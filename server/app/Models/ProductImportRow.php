@@ -18,6 +18,7 @@ class ProductImportRow extends Model
 
     protected $fillable = [
         'product_import_id', 'row_number', 'sku', 'payload', 'status', 'errors', 'product_id', 'variant_id',
+        'source_ref', 'tab_code', 'parent_sku', 'review_state',
     ];
 
     protected function casts(): array

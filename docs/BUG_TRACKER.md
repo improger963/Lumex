@@ -1596,6 +1596,78 @@ gates. Final manual acceptance stays with the operator.
 
 ---
 
+## BUG-016 — Products CSV import was dead (client 501 stubs) and had no source ingestion
+
+- **Severity:** P1 (the admin Products import could never reach the backend; there
+  was no way to ingest an external catalogue).
+- **Reported:** On `/admin/products` the CSV "validate" and "import" actions were
+  not connected to the real queued Laravel importer. `services/http/catalogTransport.ts`
+  carried two hard `ApiError(501, ...)` stubs, so the import screen always failed.
+- **Affected modules:**
+  - Client: `services/facadeContracts.ts`, `services/apiClient.ts`,
+    `services/http/catalog.ts`, `services/http/catalogTransport.ts`,
+    `hooks/admin/useAdminProducts.ts`, `features/admin/index.ts`,
+    `app/admin/ProductsListPage.tsx`, `components/admin/TabAmImportDialog.tsx`,
+    `lib/i18n.ts`.
+  - Server: `AdminCatalogImportController`, `routes/api.php`,
+    `ProductImportResource`, `ProductImporter`, `StartTabAmImport`,
+    `ApproveTabAmImport`, `FetchTabAmCategory`, `TabAmIngestService`,
+    `TabAmExtractor`, `TabAmFetchGuard`, `TabamSeen`, `ProductImport`,
+    `ProductImportRow`, two additive migrations, `config/lumex.php`,
+    `lang/{en,ru}/catalog.php`.
+- **Root cause:** the transport verbs were intentionally left as `501` placeholders
+  and never wired to `POST /admin/catalog/imports` (dry-run + live) nor to any
+  source-ingestion surface.
+- **Fixes:**
+  1. Removed both `501` stubs. `adminValidateProductsCsv(File)` now uploads a
+     dry-run import and polls it back; `adminImportProductsCsv(File, mode)` uploads
+     a live import and returns the authoritative server counts. The old client-side
+     CSV parser is gone; the file is streamed to the queued backend importer.
+  2. Added TAB.am category ingestion over the SAME durable import tables and the
+     `imports` queue: guarded fetch (`TabAmFetchGuard`: HTTPS host allowlist,
+     private/reserved-IP + DNS-rebinding refusal via `CURLOPT_RESOLVE`, manual
+     redirect revalidation, robots, byte/time caps), listing/detail parse
+     (`TabAmExtractor`), resumable batch build (`TabAmIngestService`, up to 10
+     eligible SKUs), two dedicated endpoints (`POST imports/tabam`,
+     `POST imports/{id}/approve`) and a persistent `tabam_seen` cross-run ledger.
+  3. Approval is CREATE-ONLY and revalidates everything at apply time (product /
+     variant / archived duplicate detection, category/brand never written null,
+     server-money price = discounted cost + 40%), never updates existing commercial
+     data, and lands products as inactive zero-stock drafts with generated
+     `LX-…` internal codes.
+  4. New admin UI (`TabAmImportDialog`): source URL + category mapping, progress,
+     editable preview table (inline SKU/names/brand/price/parent confirmation, with
+     revalidate/freeze server-side), selection, create-only approval, per-row
+     outcome report and "Next 10". Added matching `adminExtra.csvImportProgress`
+     surface on the CSV dialog.
+- **Verification (focused, local, no live catalogue writes):**
+  - `php -l` clean on all changed/created PHP; `npx tsc --noEmit` clean; no
+    remaining `501`/stub. Routes registered and auth-gated (unauthenticated
+    `POST /imports/tabam` and `/approve` → `401`, not 500). Additive migrations
+    applied locally; `source_kind/source_url/source_state`, `source_ref/tab_code/
+    parent_sku/review_state` and `tabam_seen` verified present.
+  - Fixture run against all 10 reference rows of `LUMEX-TAB-001-preview.csv`: article
+    extraction, TAB code extraction (from source path), colour extraction and
+    `price = cost × 1.40` via `App\Domain\Money` all match **10 / 10**.
+  - `ProductImporter::duplicateTarget()` verified read-only against the live MySQL
+    (matches an existing SKU, returns null for a non-existent one). DI chain for the
+    services/actions resolves; a queue worker is running on the `imports` queue.
+- **Known limitations (reported honestly):**
+  1. Armenian (`hy`) admin UI strings for the TAB dialog were assembled
+     programmatically from the project's existing correct Armenian vocabulary because
+     this session could not reliably generate free Armenian text (word tails were
+     corrupted to a placeholder token). Russian (`ru`) strings are authored directly.
+     **Armenian wording needs operator copy-review.**
+  2. The 6 new server error keys (`TABAM_*`) exist in `lang/en` + `lang/ru` only; the
+     server `fallback_locale` is `ru`, so Armenian users see the Russian string for
+     these rare backend messages. Full `lang/hy` parity for these keys is outstanding
+     for the same text-generation reason.
+- **Status:** IMPLEMENTED and machine/live-verified for the parts above. No real
+  products were imported into the catalogue. Final manual acceptance and VERIFIED
+  status stay with the operator alone.
+
+---
+
 # FINAL STABILIZATION AUDIT — 2026-12-21
 
 Findings of the end-to-end system-stabilization audit. Every entry below was

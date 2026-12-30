@@ -45,6 +45,13 @@ return [
         'UNSUPPORTED_FORMAT' => 'Only CSV and JSON imports are supported.',
         'EMPTY_IMPORT' => 'The import file contained no usable rows.',
         'ATTRIBUTE_IN_USE' => 'This attribute (or its options) is still used by products and cannot be deleted. Detach it from the category first.',
+        'IMPORT_VARIANT_REQUIRES_APPROVAL' => 'This row declares a parent variant and must be applied through the source approval step, not the generic importer.',
+        'TABAM_CATEGORY_UNMAPPED' => 'Map this row to an existing category before approving it.',
+        'TABAM_BRAND_UNMAPPED' => 'Map this row to an existing brand (or create one) before approving it.',
+        'TABAM_PARENT_UNCONFIRMED' => 'Confirm the parent product for this variant before approving it.',
+        'TABAM_PARENT_ACTIVE_STAGED' => 'The parent is an active product; the variant was staged so nothing is exposed until you approve attaching it.',
+        'TABAM_COST_FORBIDDEN' => 'You are not permitted to write the purchase cost for this row.',
+        'TABAM_PRICE_UNREPRESENTABLE' => 'The price or cost for this row cannot be represented exactly; fix the figures before approving.',
     ],
 
     'attribute' => [

@@ -230,7 +230,9 @@ export type AdminHandleCallbackArgs = [
 ];
 
 export type AdminImportProductsCsvArgs = [
-  rows: ProductPayload[],
+  file: File,
+  mode?: 'create' | 'update' | 'upsert',
+  onTick?: (progress: { processed: number; total: number }) => void,
 ];
 
 export type AdminMarkBackInStockNotifiedArgs = [
@@ -347,7 +349,8 @@ export type AdminUpdateUserRoleArgs = [
 ];
 
 export type AdminValidateProductsCsvArgs = [
-  rawRows: Record<string, string>[],
+  file: File,
+  onTick?: (progress: { processed: number; total: number }) => void,
 ];
 
 export type CancelMyOrderArgs = [

@@ -1,0 +1,580 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Check, Download, RefreshCw, Search, Sparkles, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '../../services/apiClient';
+import type { BackendImport, BackendImportRow } from '../../services/http/catalog';
+import { useApproveTabAmImport, useStartTabAmImport } from '../../hooks/admin/useAdminProducts';
+import { useAuthStore } from '../../store/authStore';
+import { canViewCostPrice } from '../../lib/permissions';
+import { formatAmd, getLocalized } from '../../lib/utils';
+import type { Brand, Category, Locale } from '../../services/types';
+import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { SparkSpinner } from '../common/SparkSpinner';
+
+/**
+ * TAB.am source ingestion dialog (source preview → create-only approval).
+ *
+ * Two phases, mirroring the backend contract exactly:
+ *
+ * 1. A bounded category scan runs as a queued job; the dialog polls the import
+ *    until it parks in `awaiting_approval` with a frozen batch of candidate rows.
+ * 2. The operator reviews/edits the preview inline, selects the rows to accept and
+ *    approves them. Approval is CREATE-ONLY: nothing here can mutate existing
+ *    commercial data, and every figure/mapping is revalidated server-side at apply
+ *    time — so this UI never claims a row landed; it renders the authoritative
+ *    per-row outcome the server returns.
+ *
+ * There is deliberately no local fabrication of products or prices (§6): the
+ * preview table is fed only by the backend projection.
+ */
+
+const TABAM_DEFAULT_URL =
+  'https://tab.am/Santekhnika/Tsntsughi-havakatsuner/Tsntsughi_paraganer';
+
+type RowDraft = {
+  sku: string;
+  nameHy: string;
+  nameRu: string;
+  price: string;
+  cost: string;
+  brandId: string;
+  colorHy: string;
+  parentImportRowId: string;
+  confirmActiveParent: boolean;
+};
+
+const emptyDraft = (r: BackendImportRow): RowDraft => ({
+  sku: r.sku ?? '',
+  nameHy: r.nameHy ?? '',
+  nameRu: r.nameRu ?? '',
+  price: r.price != null ? String(r.price) : '',
+  cost: r.cost != null ? String(r.cost) : '',
+  brandId: '',
+  colorHy: r.colorHy ?? '',
+  parentImportRowId: '',
+  confirmActiveParent: false,
+});
+
+export function TabAmImportDialog({
+  open,
+  onOpenChange,
+  categories,
+  brands,
+  lang,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  categories: Category[];
+  brands: Brand[];
+  lang: Locale;
+}) {
+  const { t } = useTranslation();
+  const canSeeCost = canViewCostPrice(useAuthStore((s) => s.role));
+  const startMutation = useStartTabAmImport();
+  const approveMutation = useApproveTabAmImport();
+
+  const [categoryUrl, setCategoryUrl] = useState(TABAM_DEFAULT_URL);
+  const [categoryId, setCategoryId] = useState('');
+  const [importObj, setImportObj] = useState<BackendImport | null>(null);
+  const [rows, setRows] = useState<BackendImportRow[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, RowDraft>>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [scanning, setScanning] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [results, setResults] = useState<Array<Record<string, unknown>> | null>(null);
+  const pollCancel = useRef(false);
+
+  const reset = useCallback(() => {
+    pollCancel.current = true;
+    setImportObj(null);
+    setRows([]);
+    setDrafts({});
+    setSelected(new Set());
+    setScanning(false);
+    setApproving(false);
+    setResults(null);
+  }, []);
+
+  useEffect(() => {
+    if (!open) reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const applyImport = useCallback((imp: BackendImport) => {
+    const list = imp.rows ?? [];
+    setImportObj(imp);
+    setRows(list);
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const r of list) if (!next[r.id]) next[r.id] = emptyDraft(r);
+      return next;
+    });
+    // Default-select eligible rows; held/duplicate rows are left unchecked.
+    setSelected((prev) => {
+      if (prev.size > 0) return prev;
+      return new Set(list.filter((r) => r.reviewState === 'eligible').map((r) => r.id));
+    });
+  }, []);
+
+  const runScan = useCallback(
+    async (body: { categoryUrl: string; categoryId?: number }) => {
+      pollCancel.current = false;
+      setScanning(true);
+      setResults(null);
+      try {
+        const started = await startMutation.mutateAsync(body);
+        // Poll the same handle until the scan settles at awaiting_approval/failed.
+        let imp = started;
+        while (!pollCancel.current) {
+          if (
+            imp.status === 'awaiting_approval' ||
+            imp.status === 'failed' ||
+            imp.status === 'completed'
+          ) {
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1200));
+          imp = await api.adminGetTabAmImport(started.id);
+        }
+        if (pollCancel.current) return;
+        if (imp.status === 'failed') {
+          const reason = (imp.summary as { reason?: string } | null)?.reason;
+          toast.error(reason ?? t('tabam.scanFailed'));
+        }
+        applyImport(imp);
+      } catch {
+        toast.error(t('common.error'));
+      } finally {
+        setScanning(false);
+      }
+    },
+    [applyImport, startMutation, t],
+  );
+
+  const handleStart = () => {
+    const url = categoryUrl.trim();
+    if (!url) {
+      toast.error(t('tabam.urlRequired'));
+      return;
+    }
+    void runScan({
+      categoryUrl: url,
+      categoryId: categoryId ? Number(categoryId) : undefined,
+    });
+  };
+
+  const handleNext10 = () => {
+    // Re-runs the bounded scan; the persistent tabam_seen ledger skips already
+    // processed SKUs so the next fresh batch of up to 10 is surfaced.
+    if (!importObj) return;
+    setRows([]);
+    setSelected(new Set());
+    void runScan({
+      categoryUrl,
+      categoryId: categoryId ? Number(categoryId) : undefined,
+    });
+  };
+
+  const patch = (id: string, key: keyof RowDraft, value: string | boolean) => {
+    setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], [key]: value } as RowDraft }));
+  };
+
+  const toggle = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allSelectable = rows.filter((r) => r.reviewState !== 'skipped_match');
+  const allChecked =
+    allSelectable.length > 0 && allSelectable.every((r) => selected.has(r.id));
+  const toggleAll = () => {
+    setSelected(allChecked ? new Set() : new Set(allSelectable.map((r) => r.id)));
+  };
+
+  // Candidate parents in the batch: standalone/parent rows (no parentSku).
+  const parentOptions = useMemo(
+    () => rows.filter((r) => !r.parentSku && r.reviewState !== 'skipped_match'),
+    [rows],
+  );
+
+  const selectedEligible = rows.filter((r) => selected.has(r.id) && r.reviewState !== 'skipped_match');
+
+  const handleApprove = async () => {
+    if (!importObj || selectedEligible.length === 0) return;
+    if (!categoryId) {
+      toast.error(t('tabam.categoryRequired'));
+      return;
+    }
+    const payload = selectedEligible.map((r) => {
+      const d = drafts[r.id] ?? emptyDraft(r);
+      const decision: Record<string, unknown> = {
+        rowId: Number(r.id),
+        sku: d.sku || r.sku || null,
+        nameHy: d.nameHy || null,
+        nameRu: d.nameRu || null,
+        descriptionHy: r.descriptionHy || null,
+        descriptionRu: r.descriptionRu || null,
+        categoryId: Number(categoryId),
+        price: d.price || null,
+        colorHy: d.colorHy || null,
+        images: r.images ?? [],
+      };
+      if (d.brandId) decision.brandId = Number(d.brandId);
+      if (canSeeCost && d.cost) decision.cost = d.cost;
+      if (r.parentSku) {
+        if (d.parentImportRowId) {
+          decision.parentImportRowId = Number(d.parentImportRowId);
+        }
+        if (d.confirmActiveParent) decision.confirmActiveParent = true;
+      }
+      return decision;
+    });
+
+    setApproving(true);
+    try {
+      const res = await approveMutation.mutateAsync({ id: importObj.id, rows: payload });
+      setResults(res.results);
+      const created = res.results.filter(
+        (o) => o.status === 'created' || o.status === 'variant_created',
+      ).length;
+      toast.success(t('tabam.approveSuccess', { count: created }));
+    } catch {
+      toast.error(t('tabam.approveFailed'));
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const statusBadge = (row: BackendImportRow) => {
+    switch (row.reviewState) {
+      case 'skipped_match':
+        return <Tone kind="muted">{t('tabam.stateMatch')}</Tone>;
+      case 'needs_review':
+        return <Tone kind="warn">{t('tabam.stateReview')}</Tone>;
+      default:
+        return <Tone kind="ok">{t('tabam.stateEligible')}</Tone>;
+    }
+  };
+
+  const resultFor = (rowId: string) =>
+    results?.find((o) => String(o.row_id) === String(rowId));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent fullScreenMobile width="2xl">
+        <DialogHeader>
+          <DialogTitle>{t('tabam.title')}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          {!results && (
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-4">
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                <div className="space-y-1">
+                  <Label htmlFor="tabam-url">{t('tabam.categoryUrl')}</Label>
+                  <Input
+                    id="tabam-url"
+                    value={categoryUrl}
+                    onChange={(e) => setCategoryUrl(e.target.value)}
+                    placeholder={TABAM_DEFAULT_URL}
+                    className="font-mono text-caption"
+                    disabled={scanning}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="tabam-category">{t('tabam.category')}</Label>
+                  <select
+                    id="tabam-category"
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                    className="h-11 min-w-48 rounded-control border border-border-subtle bg-surface px-3 text-small"
+                    disabled={scanning}
+                  >
+                    <option value="">{t('tabam.categoryPick')}</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {getLocalized(c.name, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={handleStart}
+                  disabled={scanning || startMutation.isPending}
+                >
+                  {scanning ? <SparkSpinner size={16} /> : <Search className="size-4" />}
+                  <span>{importObj ? t('tabam.rescan') : t('tabam.startPreview')}</span>
+                </Button>
+                {importObj && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleNext10}
+                    disabled={scanning}
+                  >
+                    <RefreshCw className="size-4" />
+                    <span>{t('tabam.next10')}</span>
+                  </Button>
+                )}
+              </div>
+              <p className="text-caption text-ink-muted">{t('tabam.hint')}</p>
+              {scanning && (
+                <p className="text-small text-lime-700">{t('tabam.scanning')}</p>
+              )}
+            </div>
+          )}
+
+          {rows.length === 0 && !scanning && !results && (
+            <p className="text-small text-ink-muted">{t('tabam.empty')}</p>
+          )}
+
+          {rows.length > 0 && !results && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-small">
+                <label className="inline-flex items-center gap-2">
+                  <Checkbox checked={allChecked} onCheckedChange={toggleAll} />
+                  <span>{t('tabam.selectAll')}</span>
+                </label>
+                <span className="text-ink-muted">
+                  {t('tabam.selectedCount', { count: selectedEligible.length })}
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-control border border-border-subtle">
+                <table className="w-full min-w-[880px] border-collapse text-small">
+                  <thead>
+                    <tr className="bg-surface-muted text-left text-caption text-ink-muted">
+                      <th className="p-2" />
+                      <th className="p-2">{t('tabam.col.sku')}</th>
+                      <th className="p-2">{t('tabam.col.name')}</th>
+                      <th className="p-2">{t('tabam.col.brand')}</th>
+                      <th className="p-2">{t('tabam.col.price')}</th>
+                      {canSeeCost && <th className="p-2">{t('tabam.col.cost')}</th>}
+                      <th className="p-2">{t('tabam.col.parent')}</th>
+                      <th className="p-2">{t('tabam.col.state')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const d = drafts[r.id] ?? emptyDraft(r);
+                      const isChild = Boolean(r.parentSku);
+                      const disabled = r.reviewState === 'skipped_match';
+                      return (
+                        <tr key={r.id} className="border-t border-border-subtle align-top">
+                          <td className="p-2">
+                            {!disabled && (
+                              <Checkbox
+                                checked={selected.has(r.id)}
+                                onCheckedChange={() => toggle(r.id)}
+                              />
+                            )}
+                          </td>
+                          <td className="p-2">
+                            <Input
+                              value={d.sku}
+                              onChange={(e) => patch(r.id, 'sku', e.target.value)}
+                              disabled={disabled}
+                              className="h-9 w-32 font-mono text-caption"
+                            />
+                            {r.tabCode && (
+                              <p className="mt-1 font-mono text-caption text-ink-muted">
+                                {t('tabam.code')}: {r.tabCode}
+                              </p>
+                            )}
+                          </td>
+                          <td className="p-2">
+                            <Input
+                              value={d.nameHy}
+                              onChange={(e) => patch(r.id, 'nameHy', e.target.value)}
+                              disabled={disabled}
+                              className="h-9"
+                              placeholder={t('tabam.nameHy')}
+                            />
+                            <Input
+                              value={d.nameRu}
+                              onChange={(e) => patch(r.id, 'nameRu', e.target.value)}
+                              disabled={disabled}
+                              className="mt-1 h-9"
+                              placeholder={t('tabam.nameRu')}
+                            />
+                          </td>
+                          <td className="p-2">
+                            <select
+                              value={d.brandId}
+                              onChange={(e) => patch(r.id, 'brandId', e.target.value)}
+                              disabled={disabled}
+                              className="h-9 w-full rounded-control border border-border-subtle bg-surface px-2 text-caption"
+                            >
+                              <option value="">{r.brand || t('tabam.brandNone')}</option>
+                              {brands.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                  {b.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-2">
+                            <Input
+                              value={d.price}
+                              onChange={(e) => patch(r.id, 'price', e.target.value)}
+                              disabled={disabled}
+                              inputMode="numeric"
+                              className="h-9 w-28 font-sans tabular-nums text-caption"
+                            />
+                            {r.tabListAmd != null && (
+                              <p className="mt-1 text-caption text-ink-muted">
+                                {formatAmd(Number(r.tabListAmd))} × {r.markupPercent ?? 40}%
+                              </p>
+                            )}
+                          </td>
+                          {canSeeCost && (
+                            <td className="p-2">
+                              <Input
+                                value={d.cost}
+                                onChange={(e) => patch(r.id, 'cost', e.target.value)}
+                                disabled={disabled}
+                                inputMode="numeric"
+                                className="h-9 w-28 font-sans tabular-nums text-caption"
+                              />
+                            </td>
+                          )}
+                          <td className="p-2">
+                            {isChild ? (
+                              <select
+                                value={d.parentImportRowId}
+                                onChange={(e) => patch(r.id, 'parentImportRowId', e.target.value)}
+                                disabled={disabled}
+                                className="h-9 w-full rounded-control border border-border-subtle bg-surface px-2 text-caption"
+                              >
+                                <option value="">{t('tabam.parentPick')}</option>
+                                {parentOptions
+                                  .filter((p) => p.id !== r.id)
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.sku}
+                                      {p.sku === r.parentSku ? ' ✓' : ''}
+                                    </option>
+                                  ))}
+                              </select>
+                            ) : (
+                              <span className="text-caption text-ink-muted">—</span>
+                            )}
+                            {isChild && (
+                              <label className="mt-1 inline-flex items-center gap-1 text-caption text-ink-muted">
+                                <input
+                                  type="checkbox"
+                                  checked={d.confirmActiveParent}
+                                  onChange={(e) => patch(r.id, 'confirmActiveParent', e.target.checked)}
+                                />
+                                {t('tabam.confirmParent')}
+                              </label>
+                            )}
+                          </td>
+                          <td className="p-2">{statusBadge(r)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-caption text-ink-muted">{t('tabam.editHint')}</p>
+            </div>
+          )}
+
+          {results && (
+            <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
+              <p className="font-medium text-lime-700">{t('tabam.resultsTitle')}</p>
+              <ul className="space-y-1 font-mono text-caption">
+                {results.map((o, idx) => (
+                  <li key={idx} className="flex items-center gap-2">
+                    <ResultIcon status={String(o.status)} />
+                    <span>{String(o.sku ?? o.row_id ?? idx)}</span>
+                    <span className="text-ink-muted">
+                      {o.status === 'created' && o.internal_code
+                        ? `${t('tabam.created')} ${String(o.internal_code)}`
+                        : o.status === 'variant_created'
+                          ? t('tabam.variantCreated')
+                          : o.status === 'staged'
+                            ? `${t('tabam.staged')}: ${String(o.reason ?? '')}`
+                            : o.status === 'skipped_match'
+                              ? t('tabam.stateMatch')
+                              : `${t('tabam.error')}: ${String(o.error ?? '')}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            <X className="size-4" />
+            <span>{results ? t('admin.common.close') : t('admin.common.cancel')}</span>
+          </Button>
+          {results ? (
+            <Button type="button" onClick={handleNext10} disabled={scanning}>
+              <RefreshCw className="size-4" />
+              <span>{t('tabam.next10')}</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => void handleApprove()}
+              disabled={
+                selectedEligible.length === 0 ||
+                approving ||
+                startMutation.isPending ||
+                !categoryId
+              }
+            >
+              {approving ? <SparkSpinner size={16} /> : <Check className="size-4" />}
+              <span>{t('tabam.approve', { count: selectedEligible.length })}</span>
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Tone({ kind, children }: { kind: 'ok' | 'warn' | 'muted'; children: React.ReactNode }) {
+  const cls =
+    kind === 'ok'
+      ? 'bg-lime-100 text-lime-800'
+      : kind === 'warn'
+        ? 'bg-status-warning-bg text-status-warning-fg'
+        : 'bg-surface text-ink-muted';
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${cls}`}>
+      {children}
+    </span>
+  );
+}
+
+function ResultIcon({ status }: { status: string }) {
+  if (status === 'created' || status === 'variant_created') {
+    return <Sparkles className="size-4 text-lime-700" />;
+  }
+  if (status === 'error') {
+    return <X className="size-4 text-status-danger" />;
+  }
+  return <Download className="size-4 text-ink-muted" />;
+}

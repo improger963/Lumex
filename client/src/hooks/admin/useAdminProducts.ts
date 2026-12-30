@@ -235,15 +235,59 @@ export function useAdminBulkUpdateProducts() {
 
 export function useAdminValidateProductsCsv() {
   return useMutation({
-    mutationFn: (rows: Record<string, string>[]) =>
-      api.adminValidateProductsCsv(rows),
+    mutationFn: ({
+      file,
+      onTick,
+    }: {
+      file: File;
+      onTick?: (progress: { processed: number; total: number }) => void;
+    }) => api.adminValidateProductsCsv(file, onTick),
   });
 }
 
 export function useAdminImportProductsCsv() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (rows: ProductPayload[]) => api.adminImportProductsCsv(rows),
+    mutationFn: ({
+      file,
+      mode = 'create',
+      onTick,
+    }: {
+      file: File;
+      mode?: 'create' | 'update' | 'upsert';
+      onTick?: (progress: { processed: number; total: number }) => void;
+    }) => api.adminImportProductsCsv(file, mode, onTick),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'productChanged');
+    },
+  });
+}
+
+// ---- TAB.am source ingest -------------------------------------------------
+// Start a bounded category scan, poll it to `awaiting_approval`, then apply a
+// create-only approval of the frozen preview rows. Approval invalidates the
+// catalog so newly drafted products surface in the admin list.
+
+export function useStartTabAmImport() {
+  return useMutation({
+    mutationFn: (body: {
+      categoryUrl: string;
+      categoryId?: number;
+      brandMap?: Record<string, string>;
+    }) => api.adminStartTabAm(body),
+  });
+}
+
+export function useApproveTabAmImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      rows,
+    }: {
+      id: string;
+      rows: Record<string, unknown>[];
+    }) => api.adminApproveTabAm(id, rows),
     onSuccess: () => {
       invalidateDomain(queryClient, 'productChanged');
     },

@@ -1,0 +1,60 @@
+{
+    "media": [
+        {
+            "id": 1,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "disk": "public",
+            "path": "media/heroes/hero-tools-desktop-1600.webp",
+            "preview_path": null,
+            "filename": "hero-tools-desktop-1600.webp",
+            "mime": "image/webp",
+            "bytes": 6400,
+            "width": 600,
+            "height": 450,
+            "alt": "{\"hy\": \"\", \"ru\": \"\"}",
+            "folder": "heroes",
+            "visibility": "public",
+            "version": 1,
+            "uploaded_by": "system",
+            "uploaded_by_id": 1,
+            "created_at": "2026-12-28 09:00:00",
+            "updated_at": "2026-12-28 09:00:00",
+            "file_sha256": "572079d2d2f84e56fd40c84b9c0a821812c48f725dd05131b93bd9eef78a1c1a"
+        },
+        {
+            "id": 5,
+            "uuid": "55555555-5555-4555-8555-555555555555",
+            "disk": "public",
+            "path": "media/banners/spring-promo.webp",
+            "preview_path": null,
+            "filename": "spring-promo.webp",
+            "mime": "image/webp",
+            "bytes": 7200,
+            "width": 600,
+            "height": 450,
+            "alt": "{\"hy\": \"\", \"ru\": \"\"}",
+            "folder": "banners",
+            "visibility": "public",
+            "version": 1,
+            "uploaded_by": "system",
+            "uploaded_by_id": 1,
+            "created_at": "2026-12-28 09:00:00",
+            "updated_at": "2026-12-28 09:00:00",
+            "file_sha256": "46af2dbf177169281e89b0626b5411f95ffb0018e71361f49d646f1a89b66f1a"
+        }
+    ],
+    "media_count": 2,
+    "content_records": [
+        {
+            "id": 1,
+            "data": "{\"blocks\": [{\"url\": \"https://lumex.am/storage/products/9/unrelated-legacy-shot.jpg\"}], \"heroMediaId\": \"11111111-1111-4111-8111-111111111111\"}"
+        },
+        {
+            "id": 2,
+            "data": "{\"logoUrl\": \"https://lumex.am/storage/media/banners/spring-promo.webp\", \"legacyMediaId\": \"55555555-5555-4555-8555-555555555555\"}"
+        }
+    ],
+    "extra_files": {
+        "products/9/unrelated-legacy-shot.jpg": "b586c90131b47e71179506001e97fa45ecb52d8517fd266e7003c5d3bc2346d0"
+    }
+}

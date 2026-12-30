@@ -3386,3 +3386,90 @@ Shared verification gates for this section (all re-run after the last fix):
   `variants`/`variant_qty` output shape, so the client consumers must be checked first.
 - **Status:** OPEN — reported for the operator's decision. Application functionality was
   deliberately not changed during the migration task; `AvailabilityService.php` untouched.
+
+---
+
+## BUG-028 — Migration preflight refused production's existing media library
+
+- **Severity:** P1 (the corrected `run.sh` reached validation and stopped there: the catalog
+  still could not be applied, and the reported result could not be trusted).
+- **Reported:** preflight `apply-20261230-103242.log` on the VPS:
+  `FAIL  media_assets already holds 7 row(s) on production — refusing to overwrite; aborting`,
+  while the same JSON payload said `"ok": true`.
+- **Root causes (all confirmed in the staged script and the live schema):**
+  1. **A production-owned shared table was put behind an emptiness gate.** `media_assets`
+     is not migration-owned: `ContentDefaultsSeeder::installMedia()` had already installed
+     the website's 7 assets, and `categories.image` / `brands.logo` / `product_images.path`
+     / `content_records.data` address them. Requiring it to be empty made the migration
+     unrunnable, and its removal would instead have *overwritten* the live library.
+  2. **`ok` was never recomputed for preflight.** `$RESULT` was initialised `ok => true`, and
+     the preflight branch printed the fail list without touching the flag — a failed gate
+     exited 0 with `ok: true` (run.sh would then have proceeded to apply).
+  3. **Verify compared against source counts only** (`$now >= count($DATA[$t])`), which cannot
+     detect a partial merge into a table that already held rows, and cannot prove the rows
+     that were there before survived.
+  4. **Media copy used plain `copy()`** — a different production file at a bundled path was
+     silently replaced; the unique-index probe excluded `PRIMARY`, so an id collision was
+     invisible; and no check covered the CMS tables the migration must never write.
+- **Fix (`.migrate-tmp/driver/migrate_catalog.php`, now `80a833ae…`):**
+  1. **Emptiness gate scoped to migration-owned tables.** `$SHARED_ADDITIVE = ['media_assets']`
+     is exempted; the other 11 target tables still fail closed on any pre-existing row
+     (re-verified: a second run reports `brands already holds 4 row(s) …` and refuses).
+  2. **Additive media merge plan.** The library snapshot (uuid, `disk|path`, file sha256) is
+     taken first; every bundled row is then resolved to one action — `reuse` (an identical
+     asset already exists: insert nothing, copy nothing), `restore-file` (row present, bytes
+     missing, mime/bytes match: write the file only) or `insert`. Conflicts re-key the
+     incoming row to a **deterministic** derived uuid/path (`sha1`-derived v5, walked until a
+     free slot) and to a free numeric id; a later run recognises its own registration instead
+     of writing a second copy, so preflight output predicts apply exactly. Reference integrity
+     is preserved by repointing every bundled value that names a media path or uuid
+     (`categories.image` URLs, `product_images.path`, uuid fields) to the final values —
+     production rows, files and `content_records` are only ever read.
+  3. **Never-overwrite guards.** `copy()` is reached only for a destination the plan proved
+     absent, the copy is `chmod 0644` and re-hashed, and a file that appeared after planning
+     aborts the apply before any row is written.
+  4. **`ok` is now `$FAIL === []`** on every stage, exit code 1 on any failure, and `apply`
+     refuses to start while preflight conditions are unmet.
+  5. **Baseline-aware verification plus preservation proofs.** Each table is reported as
+     `baseline + migrated = actual` (baseline = rows present that are not part of the
+     migration's own identities), so a shortfall *and* an unexplained surplus both fail. It
+     additionally proves 13/13 bundled files checksum-identical, every planned library row
+     registered as planned, every pre-existing media row unchanged column-by-column, every
+     pre-existing file byte-identical, and the protected tables unmoved —
+     `content_records`, `store_settings`, `warehouses`, `price_lists` strict (any change
+     fails), `users`, `roles`, `orders`, `order_items`, `carts`, `cart_items` tolerant
+     (decrease fails, growth warns as live traffic). `inventory_balances` is snapshotted
+     before the opening, because it is shared with the live storefront and an opening is
+     additive.
+  6. **Conflict probe widened:** `PRIMARY` is now checked alongside every unique index, and
+     only against the rows the plan will actually insert. The pre-apply gates (emptiness,
+     conflict probe) are skipped for a standalone `--stage=verify` run, which previously
+     reported a healthy migrated database as a failure by design-contradiction.
+- **Evidence:** rehearsed against a throwaway production-equivalent schema
+  (`lumex_mig_rehearsal`, 159 tables, 68 migrations) with the live media library simulated.
+  *Conflict scenario* — 8 production-owned rows covering identical-asset, missing-bytes,
+  foreign-path, foreign-uuid, foreign-bytes and a squatted numeric id, plus a gallery file
+  with different bytes and two `content_records` addressing the library by uuid: preflight
+  exit 0 (`1 reused, 1 file-only restore, 6 to insert; 12 conflict(s) reconciled`), apply
+  exit 0 (`media_assets baseline 6 + 8 migrated = actual 14 ok`), an **independent** harness
+  check confirms all 8 owned rows byte/column-identical and the library grown to 14, then
+  standalone verify exit 0 re-deriving the identical plan. Two consecutive preflight runs
+  produce byte-identical plans. *Plain scenario* (unrelated production assets, the likely
+  live state): 8 inserted under the **original** bundle uuids/paths, 0 re-keying, 0 repointed
+  values, `baseline 2 + 8 = 10 ok`. *Negative cases*: tampered bundle bytes → `bundle media
+  checksum mismatch`, `"ok": false`, exit 1, `apply refused`, library untouched (8 rows);
+  re-run against a migrated database → still refused by the emptiness gate. LX codes,
+  prices, promotion references, stock parity (5/5/6/5/5 through `AdjustStock`), the cache
+  bump and the localhost-leak scan all behave as rehearsed for BUG-026.
+- **Sync:** `migrate_catalog.php` `80a833aef3e3ccec1083dc7a17ef62fd65bc0b29605e347a49299d3e5ab3eaf6`
+  (53 819 bytes) scp'd to `/home/lumex/catalog-migration/` — sha256 matches the local file
+  and `php -l` is clean on the host. Nothing else was transferred: `bundle/export.php`
+  `2ffa97f6…`, `bundle/media_manifest.json` `15058a5c…`, 13 media files, `run.sh`
+  `c098b3e1…` and `verify_bundle.php` `30d6a7b7…` are unchanged on both sides, the verified
+  backup `/opt/lumex/backups/catalog-20261230-103242/` (`9ee23b0d…` sql.gz, `2574bcab…`
+  storage tar) is intact, and nothing was re-exported, redeployed or reset.
+- **Status:** FIX IMPLEMENTED and rehearsed against real MySQL + the real application
+  runtime; synced and checksum-verified on the VPS. **Production has not been written to**
+  — execution still needs one interactive `sudo bash /home/lumex/catalog-migration/run.sh
+  apply`. LIVE confirmation against `https://lumex.am` and VERIFIED stay with the operator.
+

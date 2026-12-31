@@ -16,9 +16,12 @@ import type {
   ProductAttributes,
   CatalogFacets,
   CoPurchaseResult,
+  ConversionPreview,
+  ConversionResult,
   GetProductsParams,
   LocalizedString,
   Paginated,
+  ParentCandidate,
   PricingSummary,
   Product,
   ProductAvailabilityType,
@@ -93,6 +96,8 @@ export interface BackendImage {
 export interface BackendVariant {
   id: string;
   sku: string | null;
+  /** Variant's own scannable identity (§8). */
+  barcode?: string | null;
   label: { hy: string; ru: string };
   combination: Record<string, unknown>;
   colorHex: string | null;
@@ -104,9 +109,16 @@ export interface BackendVariant {
   order: number;
   specs?: BackendProduct['specs'];
   attributes?: ProductAttributes;
+  /** Admin projection only — this variant's OWN overrides, not the merged family map. */
+  ownAttributes?: ProductAttributes;
   images?: BackendImage[];
   /** Admin projection only — present solely when the actor holds products.costPrice. */
   cost?: number | null;
+  /** Admin projection only — the variant's own `LX-1…` record code. */
+  internalCode?: string;
+  /** Present only for a variant that is the retained form of a converted product. */
+  originProductId?: string;
+  productId?: string;
 }
 
 export interface BackendProduct {
@@ -130,6 +142,11 @@ export interface BackendProduct {
   unit: string | null;
   categoryId: string | null;
   brandId: string | null;
+  /** Eager-loaded relations the admin directory projects; the picker needs both names. */
+  category?: { id: string; slug: string; name: { hy: string; ru: string } } | null;
+  brand?: { id: string; slug: string; name: { hy: string; ru: string } | string } | null;
+  /** Admin projection: how many sellable configurations the family holds. */
+  variantCount?: number | null;
   images: BackendImage[];
   attributes?: ProductAttributes;
   specs: Array<{ key: { hy: string; ru: string }; value: { hy: string; ru: string } }>;
@@ -523,6 +540,10 @@ function toAdminQuery(params: GetProductsParams = {}): Record<string, unknown> {
   if (params.categoryId) query.categoryId = params.categoryId;
   // Exact-id narrowing (audit F32) — consumers that only need specific rows.
   if (params.ids?.length) query.ids = params.ids;
+  // Parent-candidate mode (§2): the picker only sees families that can host a variant,
+  // and never the record the operator is currently editing.
+  if (params.forParent) query.forParent = true;
+  if (params.excludeProductId) query.excludeProductId = params.excludeProductId;
   const brandIds = params.brandIds?.length ? params.brandIds : params.brandId ? [params.brandId] : [];
   if (brandIds.length) query.brandId = brandIds[0];
   if (params.status && params.status !== 'all') {
@@ -1111,6 +1132,8 @@ function priceToDelta(price: number, basePrice: number): number {
 /** The server body the variant endpoints accept (ProductVariantRequest). */
 interface VariantWriteBody {
   sku?: string;
+  barcode?: string | null;
+  label?: { hy?: string; ru?: string };
   combination?: Record<string, string>;
   colorHex?: string | null;
   finish?: string | null;
@@ -1119,6 +1142,8 @@ interface VariantWriteBody {
   cost?: number | null;
   isActive?: boolean;
   order?: number;
+  /** Variant-specific typed overrides (§3); patch semantics, only sent codes change. */
+  attributes?: ProductAttributes;
 }
 
 /**
@@ -1129,6 +1154,14 @@ interface VariantWriteBody {
 function toVariantBody(payload: ProductVariantPayload, basePrice: number): VariantWriteBody {
   const body: VariantWriteBody = {};
   if (payload.sku !== undefined) body.sku = payload.sku.trim();
+  if (payload.barcode !== undefined) {
+    const barcode = typeof payload.barcode === 'string' ? payload.barcode.trim() : '';
+    body.barcode = barcode === '' ? null : barcode;
+  }
+  // An explicit readable label wins over the combination-derived text server-side.
+  if (payload.label && (payload.label.hy.trim() || payload.label.ru.trim())) {
+    body.label = { hy: payload.label.hy.trim(), ru: payload.label.ru.trim() };
+  }
   if (payload.combination !== undefined) body.combination = payload.combination;
   if (payload.colorHex !== undefined) body.colorHex = payload.colorHex;
   if (payload.finish !== undefined) body.finish = payload.finish;
@@ -1139,6 +1172,9 @@ function toVariantBody(payload: ProductVariantPayload, basePrice: number): Varia
   if (payload.cost !== undefined) body.cost = payload.cost;
   if (payload.isActive !== undefined) body.isActive = payload.isActive;
   if (typeof payload.order === 'number' && Number.isFinite(payload.order)) body.order = payload.order;
+  // Sent as a whole map: the server touches exactly the codes present, so omitting the
+  // key entirely leaves every stored variant override untouched.
+  if (payload.attributes !== undefined) body.attributes = payload.attributes;
   return body;
 }
 
@@ -1148,8 +1184,13 @@ function mapAdminVariant(variant: BackendVariant, productImages: BackendImage[])
   const swatch = normalizeSwatch(variant.colorHex);
   if (swatch) mapped.colorHex = swatch;
   mapped.sku = variant.sku ?? undefined;
+  mapped.barcode = variant.barcode ?? null;
+  if (typeof variant.internalCode === 'string') mapped.internalCode = variant.internalCode;
+  if (typeof variant.originProductId === 'string') mapped.originProductId = variant.originProductId;
+  mapped.productId = variant.productId ?? undefined;
   mapped.combination = variant.combination ?? {};
   mapped.isActive = variant.isActive;
+  if (variant.ownAttributes) mapped.ownAttributes = variant.ownAttributes;
   // `cost` is projected by the server only for actors holding products.costPrice;
   // absence means "not privileged", never "zero cost".
   if (typeof variant.cost === 'number' || variant.cost === null) mapped.cost = variant.cost;
@@ -1236,6 +1277,104 @@ export async function syncVariantImages(productId: string, variantId: string, de
     );
   }
   return wanted;
+}
+
+// -----------------------------------------------------------------------------
+// Parent picker and product→variant conversion (unified creation, §2/§5)
+// -----------------------------------------------------------------------------
+
+/**
+ * One page of parent candidates for the variant picker (§2).
+ *
+ * It is deliberately a single-page read, not `adminFetchProducts`: that helper
+ * walks every page, which is correct for an export and wrong for a debounced
+ * search box. The query is the SAME admin directory endpoint, so a variant SKU,
+ * barcode or `LX-…` code surfaces its parent exactly as it does in the list, and
+ * `forParent` is the server's own eligibility rule — the client never re-decides
+ * whether a record may host a family.
+ */
+export function adminSearchParents(
+  q: string,
+  options: { excludeProductId?: string; page?: number; pageSize?: number } = {},
+): Promise<Paginated<ParentCandidate>> {
+  const query = toAdminQuery({
+    q: q.trim(),
+    forParent: true,
+    excludeProductId: options.excludeProductId,
+    page: options.page ?? 1,
+    pageSize: options.pageSize ?? 8,
+    // No explicit sort: the directory already orders a parent search by most
+    // recently touched, which is what an operator scanning the picker expects.
+    status: 'all',
+  });
+
+  return request<BackendPaginated<BackendProduct>>('/admin/catalog/products', { query }).then((row) => ({
+    items: (row.items ?? []).map(toParentCandidate),
+    page: row.page,
+    pageSize: row.pageSize,
+    total: row.total,
+    totalPages: row.totalPages,
+  }));
+}
+
+/** Directory row → the compact row the picker renders (§2 result contract). */
+function toParentCandidate(row: BackendProduct): ParentCandidate {
+  // `brands.name` is a translatable column, so the projection can answer either an
+  // {hy,ru} pair or a plain string; `localized` normalizes both to a pair.
+  const brandName = typeof row.brand?.name === 'string'
+    ? row.brand.name
+    : (() => {
+        const pair = localized(row.brand?.name);
+        return pair.hy || pair.ru;
+      })();
+  const candidate: ParentCandidate = {
+    id: row.id,
+    slug: row.slug,
+    name: localized(row.name),
+    sku: row.sku,
+    internalCode: typeof row.internalCode === 'string' ? row.internalCode : '',
+    price: row.price,
+    variantCount: typeof row.variantCount === 'number' ? row.variantCount : (row.variants ?? []).length,
+    archived: row.status === 'archived',
+  };
+  if (brandName) candidate.brandName = brandName;
+  if (row.barcode) candidate.barcode = row.barcode;
+  const cover = imageUrls(row.images)[0];
+  if (cover) candidate.image = cover;
+  return candidate;
+}
+
+/**
+ * `POST /admin/catalog/products/{id}/convert-to-variant/preview`.
+ *
+ * The dialog renders this answer verbatim — planned identity, the stock that will
+ * move, the live references that will be re-pointed, the preserved history and
+ * every refusal — and it writes nothing, so confirming is always based on facts.
+ */
+export function adminPreviewConversion(
+  productId: string,
+  parentProductId: string,
+  confirmCategoryChange = false,
+): Promise<ConversionPreview> {
+  return request<ConversionPreview>(
+    `/admin/catalog/products/${encodeURIComponent(productId)}/convert-to-variant/preview`,
+    { method: 'POST', body: { parentProductId, confirmCategoryChange } },
+  );
+}
+
+/** `POST /admin/catalog/products/{id}/convert-to-variant` — the transactional conversion. */
+export function adminConvertProductToVariant(
+  productId: string,
+  parentProductId: string,
+  confirmCategoryChange = false,
+): Promise<ConversionResult> {
+  return request<ConversionResult>(
+    `/admin/catalog/products/${encodeURIComponent(productId)}/convert-to-variant`,
+    { method: 'POST', body: { parentProductId, confirmCategoryChange } },
+  ).then((result) => ({
+    ...result,
+    variant: mapAdminVariant(result.variant as unknown as BackendVariant, []),
+  }));
 }
 
 // -----------------------------------------------------------------------------
@@ -1733,6 +1872,8 @@ export interface BackendImport {
   failedRows: number;
   summary?: Record<string, unknown> | null;
   rows?: BackendImportRow[];
+  /** TAB.am only: LUMEX category identified from the source URL, never auto-applied silently. */
+  suggestedCategoryId?: number | null;
   /** Only present for tabam runs — durable staging-group progress. */
   progress?: {
     mode?: string;
@@ -1769,6 +1910,121 @@ export interface TabAmStagingStatus {
     gap: number;
   }>;
   batchSize: number;
+  markupPercent?: number;
+  approvalCap?: number;
+  /** Durable URL-reconciliation walk over the stored listing pages. */
+  reconcile?: TabAmReconcileSnapshot | null;
+}
+
+/** Progress of the product-URL reconciliation walk (75 stored listing pages). */
+export interface TabAmReconcileSnapshot {
+  running: boolean;
+  phase: string;
+  cancelRequested: boolean;
+  pagesTotal: number;
+  pagesDone: number;
+  urlsResolved: number;
+  urlsMissing: number;
+  ambiguous: number;
+  enriched: number;
+  enrichPending: number;
+  enrichFailed: number;
+  lastError?: string | null;
+  startedAt?: string | null;
+}
+
+/** One staged product row, projected for the admin review table. */
+export interface TabAmStagingRow {
+  id: number;
+  rowIndex: number;
+  batchNo: number | null;
+  tabCode: string | null;
+  sku: string | null;
+  nameHy: string | null;
+  nameRu: string | null;
+  brand: string | null;
+  categoryName: string | null;
+  categoryHintId: number | null;
+  sourceUrl: string | null;
+  imageUrl: string | null;
+  enrichError: string | null;
+  parentSku: string | null;
+  colorHy: string | null;
+  state: string;
+  reason: string | null;
+  conflictFlags: string[];
+  dbMatch: boolean;
+  priceAmd: number | null;
+  costAmd: number | null;
+  listAmd: number | null;
+  preview: {
+    importRowId: string;
+    reviewState: string;
+    status: string;
+  } | null;
+}
+
+export interface TabAmStagingRowsResult {
+  data: TabAmStagingRow[];
+  /**
+   * Source sections present in the staged dataset (`id` is the TAB.am section name).
+   * `hintId` is the resolved LUMEX category for that section, or null when the supplier
+   * category has no counterpart in our tree — the filter never depends on it.
+   */
+  categories: Array<{ id: string; name: string; count: number; hintId: number | null }>;
+  total: number;
+  page: number;
+  perPage: number;
+  run: {
+    id: string;
+    status: string;
+    cursor: number;
+    groupsDone: number;
+    eligibleTotal: number;
+    heldTotal: number;
+    skippedTotal: number;
+    paused: boolean;
+    cancelled: boolean;
+    exhausted: boolean;
+    lastError?: string | null;
+  } | null;
+}
+
+export interface TabAmStagingRowsQuery {
+  q?: string;
+  state?: string;
+  category?: number;
+  section?: string;
+  url?: string;
+  page?: number;
+  perPage?: number;
+}
+
+/** GET /admin/catalog/imports/tabam/staging/rows — offline-first paginated table. */
+export function adminTabAmStagingRows(query: TabAmStagingRowsQuery = {}): Promise<TabAmStagingRowsResult> {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+  }
+  const qs = params.toString();
+  return request<TabAmStagingRowsResult>(`/admin/catalog/imports/tabam/staging/rows${qs ? `?${qs}` : ''}`);
+}
+
+/** POST /admin/catalog/imports/tabam/staging/reconcile — start or stop the URL walk. */
+export function adminTabAmReconcile(body: { action: 'start' | 'cancel' }): Promise<TabAmReconcileSnapshot> {
+  return request<TabAmReconcileSnapshot>('/admin/catalog/imports/tabam/staging/reconcile', { method: 'POST', body });
+}
+
+/**
+ * POST /admin/catalog/imports/tabam/staging/prepare — turn selected staged rows into
+ * review rows on the open staging run (still no catalog write).
+ */
+export function adminTabAmPrepare(body: { ids: number[] }): Promise<{
+  rows: Array<Record<string, unknown>>;
+  prepared: number;
+  run: string;
+}> {
+  return request('/admin/catalog/imports/tabam/staging/prepare', { method: 'POST', body });
 }
 
 /** POST /admin/catalog/imports — upload a CSV/JSON file and get a poll handle. */

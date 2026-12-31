@@ -10,6 +10,7 @@ import type {
   AdminBulkUpdateOrderStatusArgs,
   AdminBulkUpdateProductsArgs,
   AdminCancelOrderArgs,
+  AdminConvertProductToVariantArgs,
   AdminCreateBrandArgs,
   AdminCreateCategoryArgs,
   AdminCreateCouponArgs,
@@ -25,6 +26,7 @@ import type {
   AdminDeleteVariantArgs,
   AdminDuplicateProductArgs,
   AdminExportOutboxArgs,
+  AdminPreviewConversionArgs,
   AdminGetAuditLogsArgs,
   AdminGetChatConversationsArgs,
   AdminGetChatMessagesArgs,
@@ -53,6 +55,7 @@ import type {
   AdminCategoryLifecycleArgs,
   AdminPurgeCategoryArgs,
   AdminRunProductOperationArgs,
+  AdminSearchParentsArgs,
   AdminToggleProductArgs,
   AdminToggleUserBlockArgs,
   AdminUpdateBrandArgs,
@@ -481,6 +484,22 @@ export const api = {
     return catalogTransport.adminSaveVariantImages(...args);
   },
 
+  // ---- Unified creation: parent picker + product→variant conversion (§2/§5) ---
+  // Same admin directory endpoint and the same variant action the editor already
+  // uses; the conversion is a re-parenting, never a copy.
+
+  async adminSearchParents(...args: AdminSearchParentsArgs) {
+    return catalogTransport.adminSearchParents(...args);
+  },
+
+  async adminPreviewConversion(...args: AdminPreviewConversionArgs) {
+    return catalogTransport.adminPreviewConversion(...args);
+  },
+
+  async adminConvertProductToVariant(...args: AdminConvertProductToVariantArgs) {
+    return catalogTransport.adminConvertProductToVariant(...args);
+  },
+
   async adminDuplicateProduct(
     ...args: AdminDuplicateProductArgs
   ) {
@@ -516,6 +535,18 @@ export const api = {
 
   adminTabAmStagingStatus(...args: Parameters<typeof catalogTransport.adminTabAmStagingStatus>) {
     return catalogTransport.adminTabAmStagingStatus(...args);
+  },
+
+  adminTabAmStagingRows(...args: Parameters<typeof catalogTransport.adminTabAmStagingRows>) {
+    return catalogTransport.adminTabAmStagingRows(...args);
+  },
+
+  adminTabAmReconcile(...args: Parameters<typeof catalogTransport.adminTabAmReconcile>) {
+    return catalogTransport.adminTabAmReconcile(...args);
+  },
+
+  adminTabAmPrepare(...args: Parameters<typeof catalogTransport.adminTabAmPrepare>) {
+    return catalogTransport.adminTabAmPrepare(...args);
   },
 
   adminStartTabAmStaging(...args: Parameters<typeof catalogTransport.adminStartTabAmStaging>) {

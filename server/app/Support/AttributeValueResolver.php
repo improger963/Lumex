@@ -68,6 +68,49 @@ final class AttributeValueResolver
         }
     }
 
+    /**
+     * Apply the provided attribute values to ONE variant of a product (§09, unified
+     * creation §3). A variant may refine the family's specifications — a different
+     * size, load rating or finish — without rewriting the product-level rows, so the
+     * values are stored with `variant_id` set, which is exactly the shape the
+     * storefront already merges over the parent defaults.
+     *
+     * Same patch semantics and the same validation as {@see replaceForProduct()}
+     * because both go through {@see route()}; an unknown code is a refusal, never a
+     * silently invented specification.
+     *
+     * @param  array<string, mixed>  $input  code => raw value
+     */
+    public function replaceForVariant(int $productId, int $variantId, array $input): void
+    {
+        foreach ($input as $code => $raw) {
+            $def = AttributeDefinition::query()->where('code', (string) $code)->first();
+            if ($def === null) {
+                throw new ApiException(422, 'UNKNOWN_ATTRIBUTE', __('catalog.errors.UNKNOWN_ATTRIBUTE'), ['attributeCode' => (string) $code]);
+            }
+            $existing = ProductAttributeValue::query()
+                ->where('product_id', $productId)
+                ->where('attribute_definition_id', $def->id)
+                ->where('variant_id', $variantId)
+                ->first();
+
+            if (! self::isFilled($raw)) {
+                $existing?->delete();
+
+                continue;
+            }
+
+            $row = $existing ?? new ProductAttributeValue([
+                'product_id' => $productId,
+                'attribute_definition_id' => $def->id,
+                'variant_id' => $variantId,
+            ]);
+            $row->value_type = $def->type;
+            $this->route($row, $def, $raw);
+            $row->save();
+        }
+    }
+
     private function route(ProductAttributeValue $row, AttributeDefinition $def, mixed $raw): void
     {
         // Clear all typed columns first so a type change never leaves stale data.

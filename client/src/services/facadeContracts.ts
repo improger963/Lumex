@@ -108,6 +108,25 @@ export type AdminSaveVariantImagesArgs = [
   images: string[],
 ];
 
+// Unified product/variant creation (§2/§5).
+
+export type AdminSearchParentsArgs = [
+  q: string,
+  options?: { excludeProductId?: string; page?: number; pageSize?: number },
+];
+
+export type AdminPreviewConversionArgs = [
+  productId: string,
+  parentProductId: string,
+  confirmCategoryChange?: boolean,
+];
+
+export type AdminConvertProductToVariantArgs = [
+  productId: string,
+  parentProductId: string,
+  confirmCategoryChange?: boolean,
+];
+
 export type AdminCreatePromoRuleArgs = [
   payload: PromoRulePayload,
 ];

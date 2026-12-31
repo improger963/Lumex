@@ -12,6 +12,7 @@ use App\Http\Requests\ProductRequest;
 use App\Http\Resources\PaginatedResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\Catalog\CatalogQueryService;
 use App\Services\Inventory\AvailabilityService;
@@ -101,16 +102,39 @@ final class AdminProductController extends Controller
             // row whose id is 6 — resolving the code back to its id here keeps
             // the directory and the editor on the same single source of truth.
             $internalId = Product::idFromInternalCode($q);
-            $query->where(function (mixed $w) use ($q, $like, $internalId): void {
+            $variantInternalId = ProductVariant::idFromInternalCode($q);
+            $query->where(function (mixed $w) use ($q, $like, $internalId, $variantInternalId): void {
                 $w->where('sku', $q)->orWhere('sku', 'like', $like)
                     ->orWhere('manufacturer_model', 'like', $like)
+                    // A scannable code finds the record exactly, not only by fragment.
+                    ->orWhere('barcode', $q)
                     // The record code the directory displays and copies to the clipboard:
                     // typing it must find the product, which is why a bare number is
                     // matched as an id as well as against the text fields.
                     ->orWhere('id', is_numeric($q) ? (int) $q : -1)
                     ->orWhere('id', $internalId ?? -1)
-                    ->orWhereHas('translations', fn (mixed $t) => $t->where('name', 'like', $like));
+                    ->orWhereHas('translations', fn (mixed $t) => $t->where('name', 'like', $like))
+                    // Variants are managed inside their family and the parent picker
+                    // searches the fields the operator actually reads, so a variant
+                    // SKU, barcode or LX code has to surface its parent (§2, §6).
+                    ->orWhereHas('variants', fn (mixed $v) => $v
+                        ->where('sku', 'like', $like)
+                        ->orWhere('barcode', $q)
+                        ->orWhere('id', $variantInternalId ?? -1));
             });
+        }
+        // Parent-candidate mode (§2): the picker may only offer records that can host a
+        // family. Archived rows are already excluded by the status branch above; what
+        // is left is the record being edited (self-reference) and a product that is
+        // itself the retained provenance of a variant — promoting that one would nest
+        // two families the projections cannot resolve.
+        if (filter_var($request->input('forParent', false), FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNotExists(fn ($not) => $not->select(DB::raw(1))
+                ->from('product_variants')
+                ->whereColumn('product_variants.origin_product_id', 'products.id'));
+            if (($exclude = (int) $request->input('excludeProductId', 0)) > 0) {
+                $query->where('id', '!=', $exclude);
+            }
         }
         $this->applyHealthFilter($query, (string) $request->input('health', ''), $request->user()->canPermission('products.costPrice'));
 

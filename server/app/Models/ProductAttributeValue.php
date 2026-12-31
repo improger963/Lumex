@@ -51,4 +51,30 @@ class ProductAttributeValue extends Model
     {
         return $this->belongsTo(AttributeOption::class, 'value_option_id');
     }
+
+    /**
+     * The stored row decoded back into the client's raw input shape for its type
+     * (§09). This is the single decode paired with AttributeValueResolver's encode,
+     * so an editor prefills exactly what a write would send instead of each
+     * projection re-inventing its own representation.
+     */
+    public function rawValue(): mixed
+    {
+        return match ($this->value_type) {
+            AttributeType::Boolean => $this->value_bool,
+            AttributeType::Select => $this->relationLoaded('option') ? $this->option?->value : null,
+            AttributeType::MultiSelect => $this->relationLoaded('attribute')
+                && $this->attribute?->relationLoaded('options')
+                ? $this->attribute->options->whereIn('id', $this->value_multi ?? [])->pluck('value')->all()
+                : [],
+            AttributeType::Integer => $this->value_number !== null ? (int) $this->value_number : null,
+            AttributeType::Decimal => $this->value_number !== null ? (float) $this->value_number : null,
+            AttributeType::Measurement => [
+                'value' => $this->value_number !== null ? (float) $this->value_number : null,
+                'text' => $this->value_text,
+                'unit' => $this->value_unit,
+            ],
+            default => $this->value_text ?? $this->value_number,
+        };
+    }
 }

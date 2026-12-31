@@ -44,6 +44,10 @@ final class AdminProductQueryRequest extends FormRequest
             'inStock' => ['nullable', 'boolean'],
             'discounted' => ['nullable', 'boolean'],
             'archived' => ['nullable', 'boolean'],
+            // Parent-candidate mode (§2): the picker narrows the directory to records
+            // that may host a family and excludes the record being edited.
+            'forParent' => ['nullable', 'boolean'],
+            'excludeProductId' => ['nullable', 'integer', 'min:1'],
             'stock' => ['nullable', 'string', 'in:low,out'],
             'health' => ['nullable', 'string', 'in:missingPhotos,missingPrices,profitWarnings'],
             'sort' => ['nullable', 'string', 'in:newest,oldest,price_asc,price_desc,updated,name,internalCode_asc,internalCode_desc'],

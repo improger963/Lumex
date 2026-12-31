@@ -632,6 +632,12 @@ export const productVariantSchema = z.object({
     .optional(),
   price: z.number({ message: 'validation.required' }).min(0, { message: 'validation.pricePositive' }),
   cost: z.number().min(0, { message: 'validation.required' }).nullable(),
+  // A variant is a sellable of its own, so it carries its own scannable code (§8).
+  // Empty means "none" and is sent as null so the server clears it.
+  barcode: z.string().trim().max(64, { message: 'productEditor.invalidValue' }).optional(),
+  // The variant's own typed specification overrides (§3); the parent's values stay
+  // inherited and are never copied into these rows.
+  attributes: z.custom<ProductAttributes>().optional(),
   isActive: z.boolean(),
   images: z.array(z.string()).max(6),
 });

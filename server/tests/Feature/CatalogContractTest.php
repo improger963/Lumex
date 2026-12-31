@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Enums\AccountStatus;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\MissingAttributeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -698,6 +700,101 @@ final class CatalogContractTest extends TestCase
         $this->assertSame(3, $row['variant_qty'][(string) $otherId]);
         $this->assertSame(10, $row['available_qty'], 'the parent total aggregates both variants');
         $this->assertSame('available', $row['status']);
+    }
+
+    /**
+     * BUG-027 — `product_variants.id` and `products.id` come from independent
+     * sequences, so a variant can carry the SAME NUMBER as its own product. The
+     * availability row must keep those two sellables apart: a variant-led product
+     * used to lose both map entries on the collision and report `out_of_stock`
+     * while it held stock.
+     */
+    public function test_availability_separates_a_variant_whose_id_equals_the_product_id(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Collision');
+        $id = $this->publishProduct($admin, $category, 'LX-COLL-1', 100);
+
+        $variantId = (int) $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/variants", [
+            'sku' => 'LX-COLL-1-A',
+            'combination' => ['color' => 'Red'],
+        ])->assertCreated()->json('id');
+
+        // Force the exact production condition instead of hoping the sequences meet.
+        DB::table('product_variants')->where('id', $variantId)->update(['id' => $id]);
+        $this->assertSame($id, (int) DB::table('product_variants')->where('sku', 'LX-COLL-1-A')->value('id'));
+
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'sellableType' => 'product', 'sellableId' => $id, 'reason' => 'opening', 'quantity' => 5,
+        ])->assertCreated();
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'sellableType' => 'variant', 'sellableId' => $id, 'reason' => 'opening', 'quantity' => 7,
+        ])->assertCreated();
+
+        $row = $this->getJson('/api/v1/catalog/products/LX-COLL-1')->assertOk()->json('availability');
+        $this->assertSame(5, $row['product_qty'], 'the product-level balance keeps its own row');
+        $this->assertSame(7, $row['variant_qty'][(string) $id], 'the variant balance is keyed by the variant');
+        $this->assertSame('available', $row['variants'][(string) $id] ?? null, 'the variant map survived the collision');
+        $this->assertSame('available', $row['status']);
+        $this->assertSame(12, $row['available_qty']);
+    }
+
+    /**
+     * Unified product/variant creation §2 and §8: the parent picker is served by the
+     * ordinary admin directory in candidate mode, and a variant is a first-class
+     * sellable — its own barcode (unique across every sellable) and its own internal
+     * code from a disjoint band.
+     */
+    public function test_parent_candidate_directory_and_variant_identity(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Parent Candidates');
+        $parent = $this->publishProduct($admin, $category, 'PD-PARENT', 5000);
+        $child = $this->publishProduct($admin, $category, 'PD-CHILD', 4000);
+
+        $items = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/catalog/products?forParent=1&excludeProductId='.$child.'&per_page=100')
+            ->assertOk()->json('items');
+        $ids = array_column($items, 'id');
+        $this->assertContains((string) $parent, $ids, 'a normal published product can host a family');
+        $this->assertNotContains((string) $child, $ids, 'the record being attached is never offered as its own parent');
+        $this->assertSame([0], array_values(array_unique(array_map(fn (array $i): int => (int) ($i['variantCount'] ?? -1), $items))), 'every candidate row states its family size');
+        $this->assertMatchesRegularExpression('/^LX-\d{5}$/', $items[0]['internalCode']);
+
+        // The variant gets its own scannable identity, and that code resolves to
+        // exactly one sellable — never to a product.
+        $variant = $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$parent}/variants", [
+            'sku' => 'PD-PARENT-RED', 'barcode' => 'PD-BARCODE-1', 'combination' => ['color' => 'Red'],
+        ])->assertCreated()->json();
+        $this->assertSame('PD-BARCODE-1', $variant['barcode']);
+        $this->assertMatchesRegularExpression('/^LX-101\d*$/', $variant['internalCode']);
+        $this->assertNull(Product::idFromInternalCode($variant['internalCode']), 'a variant code is not a product code');
+        $this->assertSame((int) $variant['id'], ProductVariant::idFromInternalCode($variant['internalCode']));
+
+        // A barcode means one sellable, wherever it is presented.
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$child}/variants", [
+            'sku' => 'PD-CHILD-RED', 'barcode' => 'PD-BARCODE-1', 'combination' => ['color' => 'Red'],
+        ])->assertStatus(409)->assertJsonPath('code', 'BARCODE_TAKEN');
+        DB::table('products')->where('id', $child)->update(['barcode' => 'PD-PRODUCT-BAR']);
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$parent}/variants", [
+            'sku' => 'PD-PARENT-BLU', 'barcode' => 'PD-PRODUCT-BAR', 'combination' => ['color' => 'Blue'],
+        ])->assertStatus(409)->assertJsonPath('code', 'BARCODE_TAKEN');
+
+        // The picker finds the family through the variant it cannot yet see.
+        $found = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/catalog/products?q=PD-BARCODE-1&per_page=50')
+            ->assertOk()->json('items');
+        $this->assertContains((string) $parent, array_column($found, 'id'));
+        $this->assertSame(1, ProductVariant::query()->count(), 'a refused variant write created nothing');
+
+        // A product that is retained provenance of a variant is no longer a parent
+        // candidate — promoting it would nest two families (§2 guard, one authority).
+        $retired = $this->publishProduct($admin, $category, 'PD-RETIRED', 3000);
+        DB::table('product_variants')->where('id', $variant['id'])->update(['origin_product_id' => $retired]);
+        $candidates = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/catalog/products?forParent=1&per_page=100')->assertOk()->json('items');
+        $this->assertNotContains((string) $retired, array_column($candidates, 'id'));
+        $this->assertContains((string) $parent, array_column($candidates, 'id'));
     }
 
     /** @return array{id: int, slug: string} */

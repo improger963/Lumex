@@ -16,6 +16,7 @@ import {
   Copy,
   Download,
   FolderTree,
+  Layers,
   MoreHorizontal,
   Pencil,
   Percent,
@@ -37,6 +38,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
+import { ProductConvertDialog } from '../../components/admin/ProductConvertDialog';
 import { TabAmImportDialog } from '../../components/admin/TabAmImportDialog';
 import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
 import { useCanViewPriceLabels } from '../../hooks/admin/usePriceLabels';
@@ -381,6 +383,8 @@ export function ProductsListPage() {
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
   const [viewerProduct, setViewerProduct] = useState<{ images: string[]; title: string } | null>(null);
+  // §5: the row menu only stages the target; the dialog owns the preview and the refusal.
+  const [convertTarget, setConvertTarget] = useState<AdminProduct | null>(null);
   const [bulkValueKind, setBulkValueKind] = useState<'price' | null>(null);
   const [bulkValue, setBulkValue] = useState('');
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
@@ -672,6 +676,11 @@ export function ProductsListPage() {
 
   const handleDuplicate = useCallback((productId: string) => stageOperation({ kind: 'duplicate' }, [productId]), [stageOperation]);
   const handleBulkDuplicate = () => stageOperation({ kind: 'duplicate' });
+
+  // §6: a variant is managed through its parent's editor, opened on that exact sellable.
+  const editVariant = useCallback((productId: string, variantId: string) => {
+    navigate(`/admin/products/${productId}/edit?variant=${variantId}`);
+  }, [navigate]);
 
   const handleSaveInlineEdit = useCallback(async (product: AdminProduct) => {
     if (!editingCell || editingCell.id !== product.id) return;
@@ -1005,6 +1014,7 @@ export function ProductsListPage() {
         meta: { sortKey: 'name' },
         cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
+          const nestedVariants = p.variants?.length ?? 0;
           return (
             <div className="flex items-center gap-2.5">
               <ProductThumb
@@ -1012,13 +1022,26 @@ export function ProductsListPage() {
                 alt={getLocalized(p.name, lang)}
                 onClick={() => setViewerProduct({ images: p.images, title: getLocalized(p.name, lang) })}
               />
-              {/* The article has its own column now, so the name gets the room. */}
-              <Link
-                to={`/admin/products/${p.id}/edit`}
-                className="line-clamp-2 min-w-[140px] max-w-[288px] font-medium text-ink transition-colors hover:text-lime-700"
-              >
-                {getLocalized(p.name, lang)}
-              </Link>
+              <div className="min-w-0">
+                {/* The article has its own column now, so the name gets the room. */}
+                <Link
+                  to={`/admin/products/${p.id}/edit`}
+                  className="line-clamp-2 min-w-[140px] max-w-[288px] font-medium text-ink transition-colors hover:text-lime-700"
+                >
+                  {getLocalized(p.name, lang)}
+                </Link>
+                {/* Subtle family marker: the row is a sellable family, and its
+                    configurations are one click away in the expander. */}
+                {nestedVariants > 0 && (
+                  <span
+                    title={t('adminExtra.variantsTitle')}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-lime-50 px-1.5 py-0.5 text-micro font-semibold text-lime-700"
+                  >
+                    <Layers className="size-3" aria-hidden="true" />
+                    <span className="tabular-nums">{nestedVariants}</span>
+                  </span>
+                )}
+              </div>
             </div>
           );
         },
@@ -1329,6 +1352,10 @@ export function ProductsListPage() {
                         : t('admin.products.bulk.activate')}
                     </span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setConvertTarget(p)}>
+                    <Layers className="mr-2 size-4" />
+                    <span>{t('adminExtra.convertAction')}</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => stageOperation({ kind: 'update', patch: { archived: !p.archivedAt } }, [p.id])}>
                     {t(p.archivedAt ? 'adminV7.restore' : 'adminV7.archive')}
                   </DropdownMenuItem>
@@ -1346,7 +1373,7 @@ export function ProductsListPage() {
         },
       },
     ].filter((col) => canSeeCost || (col.id !== 'cost' && col.id !== 'margin')),
-    [lang, t, categoryMap, brandMap, navigate, operationMutation.isPending, editingCell, canSeeCost, handleToggle, handleSaveInlineEdit, handleDuplicate, stageOperation, notifyCodeCopied, notifyCodeCopyFailed, lowStockFallback],
+    [lang, t, categoryMap, brandMap, navigate, operationMutation.isPending, editingCell, canSeeCost, handleToggle, handleSaveInlineEdit, handleDuplicate, editVariant, stageOperation, notifyCodeCopied, notifyCodeCopyFailed, lowStockFallback],
   );
 
   const secondaryFiltersCount = [
@@ -1702,6 +1729,18 @@ export function ProductsListPage() {
           density={density}
           estimateRowHeight={84}
           virtualize={products.length > 25}
+          // §6: variants are manageable sellables, but they are never duplicated into
+          // the paged result set - they expand underneath the product that owns them.
+          canExpandRow={(prod) => (prod.variants?.length ?? 0) > 0}
+          renderSubRow={(prod) => (
+            <VariantSellableRows
+              product={prod}
+              lang={lang}
+              canSeeCost={canSeeCost}
+              onEditVariant={editVariant}
+              onPreviewImages={(images, title) => setViewerProduct({ images, title })}
+            />
+          )}
           // The directory carries thirteen columns, so its cells borrow the
           // shared scroll-region className slot to tighten the inline rhythm a
           // notch below the standard table padding (see index.css
@@ -1775,6 +1814,14 @@ export function ProductsListPage() {
                     />
                   </div>
                 </div>
+
+                <VariantSellableRows
+                  product={prod}
+                  lang={lang}
+                  canSeeCost={canSeeCost}
+                  onEditVariant={editVariant}
+                  onPreviewImages={(images, title) => setViewerProduct({ images, title })}
+                />
               </div>
             );
           }}
@@ -2006,6 +2053,13 @@ export function ProductsListPage() {
         </ConfirmDialog>
 
         {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => { setOperationRequest(null); setRowSelection({}); }} />}
+        {convertTarget && (
+          <ProductConvertDialog
+            product={convertTarget}
+            onClose={() => setConvertTarget(null)}
+            onConverted={() => void productsQuery.refetch()}
+          />
+        )}
         <ProductImageViewer
           open={viewerProduct !== null}
           onOpenChange={(open) => { if (!open) setViewerProduct(null); }}
@@ -2468,5 +2522,118 @@ export function ProductsListPage() {
 
       </div>
     </AdminPage>
+  );
+}
+
+/**
+ * The configurations a product row owns (§6). Every variant is its own sellable, so
+ * each line carries its own thumbnail, LX code next to the manufacturer article, own
+ * name/label, own selling price, own stock and own state, plus a direct edit action
+ * and the link back to the parent. The rows are derived from the very same admin
+ * projection the editor uses - no second fetch, no duplicated sellable and no
+ * variant promoted into the paged product list.
+ */
+function VariantSellableRows({
+  product,
+  lang,
+  canSeeCost,
+  onEditVariant,
+  onPreviewImages,
+}: {
+  product: AdminProduct;
+  lang: Locale;
+  canSeeCost: boolean;
+  onEditVariant: (productId: string, variantId: string) => void;
+  onPreviewImages: (images: string[], title: string) => void;
+}) {
+  const { t } = useTranslation();
+  const variants = product.variants ?? [];
+  if (variants.length === 0) return null;
+
+  return (
+    <div className="space-y-2" data-stop-row-click>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-semibold uppercase tracking-wide text-ink-muted">
+        <Layers className="size-3.5" aria-hidden="true" />
+        <span>{t('adminExtra.variantsTitle')}</span>
+        <span className="tabular-nums">({variants.length})</span>
+        <span aria-hidden="true">·</span>
+        <Link
+          to={`/admin/products/${product.id}/edit`}
+          className="min-w-0 max-w-[320px] truncate font-sans normal-case text-ink-muted hover:text-lime-700"
+        >
+          {t('adminExtra.parentTitle')}: {getLocalized(product.name, lang)}
+        </Link>
+      </div>
+      <ul className="space-y-1.5">
+        {variants.map((variant) => {
+          const title = getLocalized(variant.label, lang) || variant.sku || variant.id;
+          const images = variant.images?.length ? variant.images : product.images;
+          const variantPrice = product.price + (variant.priceDelta ?? 0);
+          const inactive = variant.isActive === false;
+          return (
+            <li
+              key={variant.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ProductThumb
+                  src={images[0] ?? ''}
+                  alt={title}
+                  onClick={() => onPreviewImages(images, title)}
+                />
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 break-words font-medium text-ink">
+                    <span className="truncate">{title}</span>
+                    {inactive && (
+                      <Badge variant="secondary" className="text-micro">
+                        {t('adminExtra.variantInactiveBadge')}
+                      </Badge>
+                    )}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-x-2 break-all font-mono text-caption text-ink-muted">
+                    <span>{variant.internalCode ?? '—'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{variant.sku ?? '—'}</span>
+                    {variant.barcode && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{variant.barcode}</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-caption text-ink-muted">
+                <span className="font-sans font-semibold text-ink tabular-nums">
+                  {formatAmd(variantPrice)}
+                </span>
+                {canSeeCost && typeof variant.cost === 'number' && (
+                  <span className="tabular-nums">
+                    {t('admin.products.pricing.cost')}: {formatAmd(variant.cost)}
+                  </span>
+                )}
+                {typeof variant.stock === 'number' && (
+                  <StockBadge stock={variant.stock} threshold={product.lowStockThreshold} />
+                )}
+                <StatusPill tone={inactive ? 'warning' : 'success'} dot>
+                  {inactive ? t('admin.common.inactive') : t('admin.common.active')}
+                </StatusPill>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
+                  aria-label={t('admin.common.edit')}
+                  title={t('admin.common.edit')}
+                  onClick={() => onEditVariant(product.id, variant.id)}
+                >
+                  <Pencil className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

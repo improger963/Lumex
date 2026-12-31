@@ -42,11 +42,20 @@ final class ProductVariantResource extends JsonResource
             static fn ($val) => is_scalar($val) ? (string) $val : null,
             $combination,
         )));
+        // An operator-recorded label wins over the combination-derived one; the
+        // derived text stays as the fallback so legacy variants are unaffected.
+        $explicit = (array) ($v->label ?? []);
+        $derived = implode(' / ', $label);
 
         $payload = [
             'id' => (string) $v->id,
+            'productId' => (string) $v->product_id,
             'sku' => $v->sku,
-            'label' => ['hy' => implode(' / ', $label), 'ru' => implode(' / ', $label)],
+            'barcode' => $v->barcode,
+            'label' => [
+                'hy' => (string) ($explicit['hy'] ?? $derived),
+                'ru' => (string) ($explicit['ru'] ?? $explicit['hy'] ?? $derived),
+            ],
             'combination' => $combination,
             'colorHex' => $v->color_hex,
             'finish' => $v->finish,
@@ -59,6 +68,31 @@ final class ProductVariantResource extends JsonResource
 
         if ($this->admin) {
             $payload['cost'] = $v->cost_minor === null ? null : $this->major($v->cost_minor);
+            // The directory's record code for a variant row. Derived from the
+            // immutable primary key inside the variant band, so it never collides
+            // with a product code (ProductVariant::internalCode()). Admin-only by the
+            // same rule as the product internal code and the cost projection.
+            $payload['internalCode'] = $v->internalCode();
+            // The variant's OWN typed specification overrides, decoded in the same shape
+            // the write path accepts. Deliberately separate from the product read model's
+            // `attributes`, which is the parent values merged with these overrides: an
+            // editor must resend only what this variant actually refines, otherwise a
+            // saved parent value would be frozen into a variant row (§3).
+            if ($v->relationLoaded('attributeValues')) {
+                $own = [];
+                foreach ($v->attributeValues as $value) {
+                    if (! $value->relationLoaded('attribute') || $value->attribute === null) {
+                        continue;
+                    }
+                    $own[$value->attribute->code] = $value->rawValue();
+                }
+                $payload['ownAttributes'] = $own;
+            }
+            // Provenance only exists for converted records; absent otherwise so the
+            // client can distinguish "never converted" from "converted from 0".
+            if ($v->origin_product_id !== null) {
+                $payload['originProductId'] = (string) $v->origin_product_id;
+            }
         }
 
         return $payload;

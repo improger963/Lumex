@@ -32,7 +32,7 @@ final class TabAmExtractor
     /**
      * Extract product cards from a category listing page, in displayed order.
      *
-     * @return list<array{url: string, title: string, tab_code: string|null, price_major: string|null}>
+     * @return list<array{url: string, title: string, name: string, tab_code: string|null, price_major: string|null}>
      *
      * @throws TabAmFetchException when no product structure is found
      */
@@ -42,12 +42,13 @@ final class TabAmExtractor
         $xpath = new DOMXPath($doc);
 
         // Product tiles are anchors pointing at a detail page under the same
-        // category path. Fall back across common tile containers before giving up.
+        // category path. TAB renders them as class-less h4/image anchors inside
+        // div.product-thumb tiles; generic fallbacks stay for markup changes.
         $anchors = $this->query($xpath, [
+            '//div[contains(@class,"product-thumb")]//a[@href]',
+            '//div[contains(@class,"product-layout")]//h4//a[@href]',
             '//a[contains(@class,"product") and @href]',
             '//a[contains(@class,"card") and @href]',
-            '//li[.//a[@href]]//a[@href]',
-            '//a[@href]',
         ]);
 
         $categoryPrefix = $this->categoryPath($pageUrl);
@@ -73,20 +74,44 @@ final class TabAmExtractor
             }
 
             $text = trim(preg_replace('/\s+/u', ' ', $a->textContent) ?? '');
-            $container = $a->parentNode;
+
+            // Prefer the whole tile container: its caption carries the price and
+            // the parenthesized ԿՈԴ alongside the title.
+            $tile = $xpath->query('ancestor::div[contains(@class,"product-thumb") or contains(@class,"product-layout")][1]', $a);
+            $container = ($tile !== false && $tile->length > 0) ? $tile->item(0) : $a->parentNode;
             $blockText = $container instanceof DOMElement
                 ? trim(preg_replace('/\s+/u', ' ', $container->textContent) ?? '')
                 : '';
-            $haystack = $blockText !== '' && mb_strlen($blockText) <= mb_strlen($text) + 80 ? $blockText : $text;
+            // The tile caption (title + price + ԿՈԴ) is the richest haystack; cap it
+            // so sibling widgets inside the tile cannot dominate extraction.
+            $haystack = $blockText !== '' ? $blockText : $text;
+            if (mb_strlen($haystack) > 400) {
+                $haystack = mb_substr($haystack, 0, 400);
+            }
 
             if ($haystack === '' || mb_strlen($haystack) < 6) {
                 continue;
+            }
+
+            // The tile caption above is an extraction haystack (title + ԿՈԴ + price +
+            // "Գնել"); it must never become the product name. The clean name is the
+            // tile's own heading anchor, falling back to the link text.
+            $name = trim((string) $a->getAttribute('title'));
+            if ($name === '' && $container instanceof DOMElement) {
+                $heading = $xpath->query('.//h4//a[normalize-space()] | .//h3//a[normalize-space()]', $container);
+                if ($heading !== false && $heading->length > 0) {
+                    $name = trim(preg_replace('/\s+/u', ' ', $heading->item(0)->textContent) ?? '');
+                }
+            }
+            if ($name === '') {
+                $name = $text;
             }
 
             $seen[$abs] = true;
             $cards[] = [
                 'url' => $abs,
                 'title' => $haystack,
+                'name' => $name,
                 'tab_code' => $this->extractTabCode($haystack),
                 'price_major' => $this->extractDiscountedPrice($haystack),
             ];
@@ -164,6 +189,11 @@ final class TabAmExtractor
         // Normalise the Armenian possessive colon and punctuation into separators.
         $normalized = str_replace(['՝', '·', '–', '—'], ' ', $title);
 
+        // Drop the parenthesized TAB code: "(ԿՈԴ 5541)" is the catalogue number, and
+        // leaving it in the haystack lets a bare 4-digit code be mistaken for the
+        // manufacturer article, which then collides with an unrelated SKU.
+        $normalized = (string) preg_replace('/\(\s*(?:ԿՈԴ|kod|код|code)\s*[:\s]?\s*\d{3,}\s*\)/iu', ' ', $normalized);
+
         // Prefer an explicit "Article/Արտիկուլ/Mодель: X" label.
         if (preg_match('/(?:article|model|արտիկուլ|модель|հոդ)\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9\/\-]{1,28})/iu', $normalized, $m) === 1) {
             return $this->normalizeArticle($m[1]);
@@ -218,8 +248,9 @@ final class TabAmExtractor
      */
     public function extractTabCode(string $text): ?string
     {
-        // A number in ASCII or full-width parentheses/brackets is the marker.
-        if (preg_match('/[\x{FF08}(\x{FF3B}\[]\s*(\d{2,})\s*[\x{FF09})\x{FF3D}\]]/u', $text, $m) === 1) {
+        // A number in ASCII or full-width parentheses/brackets, optionally preceded
+        // by the "ԿՈԴ" label: "(ԿՈԴ 11298)" / "(11103)".
+        if (preg_match('/[\x{FF08}(\x{FF3B}\[]\s*[^()\x{FF09}\x{FF3D}]\D{0,8}?(\d{2,})\s*[\x{FF09})\x{FF3D}\]]/u', $text, $m) === 1) {
             return $m[1];
         }
 
@@ -238,12 +269,17 @@ final class TabAmExtractor
      */
     public function extractDiscountedPrice(string $text): ?string
     {
-        $normalized = str_replace([',', ' ', ' ', '٬'], '', $text);
-        // Prefer a number immediately adjacent to a currency marker.
-        if (preg_match('/(\d{3,}(?:\.\d+)?)\s*(?:֏|AMD|դր|руб\.?)/u', $normalized, $m) === 1) {
-            return $m[1];
+        // TAB renders tiles as "76 590Դր." — NBSP/thin-space thousands separators,
+        // a capital Armenian dram initial and a trailing dot. Normalize separators to a
+        // plain space, then anchor on the currency marker (case-insensitive).
+        $normalized = trim((string) preg_replace('/[\x{00A0}\x{202F}\x{2009}\s,\x{066C}]+/u', ' ', $text));
+        if (preg_match('/(\d[\d ]*\.?\d*)\s*(?:\x{058F}|AMD|\x{0564}\x{0580}|\x{0583}\x{0588}\x{0562})/iu', $normalized, $m) === 1) {
+            return str_replace([' ', "'", ' '], '', $m[1]);
         }
-
+        // A lone amount with no marker is only trusted when it is the whole string.
+        if (preg_match('/^(\d[\d ]{2,})$/u', $normalized, $m) === 1) {
+            return str_replace(' ', '', $m[1]);
+        }
         return null;
     }
 

@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceListController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceLabelController;
 use App\Http\Controllers\Api\V1\Admin\AdminPricingController;
+use App\Http\Controllers\Api\V1\Admin\AdminProductConversionController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductDiscountController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductMediaController;
@@ -540,6 +541,13 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::patch('products/{product}/variants/{variant}', [AdminProductVariantController::class, 'update'])->whereNumber(['product', 'variant']);
             Route::delete('products/{product}/variants/{variant}', [AdminProductVariantController::class, 'destroy'])->whereNumber(['product', 'variant']);
 
+            // Product → variant conversion (§5). `preview` writes nothing: it returns the
+            // planned identity, the stock that moves, the live references re-pointed,
+            // the preserved history and every blocking condition. The conversion itself
+            // refuses before the first write when a dependency cannot be preserved.
+            Route::post('products/{product}/convert-to-variant/preview', [AdminProductConversionController::class, 'preview'])->whereNumber('product');
+            Route::post('products/{product}/convert-to-variant', [AdminProductConversionController::class, 'store'])->whereNumber('product');
+
             // Media (§12)
             Route::get('products/{product}/images', [AdminProductMediaController::class, 'index'])->whereNumber('product');
             Route::post('products/{product}/images', [AdminProductMediaController::class, 'store'])->whereNumber('product');
@@ -568,7 +576,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             // Private staging dataset (loaded via lumex:tabam:stage): counters, resumable
             // groups of ten with pause/retry/cancel, single-product and discovery modes.
             Route::get('imports/tabam/staging', [AdminCatalogImportController::class, 'tabamStagingStatus']);
+            Route::get('imports/tabam/staging/rows', [AdminCatalogImportController::class, 'tabamStagingRows']);
+            Route::post('imports/tabam/staging/reconcile', [AdminCatalogImportController::class, 'tabamStagingReconcile']);
             Route::post('imports/tabam/staging/run', [AdminCatalogImportController::class, 'startTabAmStaging']);
+            Route::post('imports/tabam/staging/prepare', [AdminCatalogImportController::class, 'tabamStagingPrepare']);
             Route::post('imports/tabam/single', [AdminCatalogImportController::class, 'startTabAmSingle']);
             Route::post('imports/tabam/discover', [AdminCatalogImportController::class, 'startTabAmDiscover']);
             Route::post('imports/{import}/tabam-control', [AdminCatalogImportController::class, 'tabamControl'])->whereNumber('import');

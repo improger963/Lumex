@@ -14,9 +14,11 @@ use App\Http\Requests\StartTabAmSingleRequest;
 use App\Http\Requests\TabAmRunControlRequest;
 use App\Http\Resources\PaginatedResource;
 use App\Http\Resources\ProductImportResource;
+use App\Models\Category;
 use App\Models\ProductImport;
 use App\Models\TabamStagingRow;
 use App\Models\User;
+use App\Services\Import\TabAmReconcileService;
 use App\Services\Import\TabAmStagingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,12 +82,57 @@ final class AdminCatalogImportController extends Controller
 
     /**
      * Private staging overview: baseline counters, preserved TAB-code collisions,
-     * live duplicate cross-check and per-section coverage of the supplied dataset.
-     * Cost-bearing fields are absent here; only opaque counts are exposed.
+     * live duplicate cross-check, per-section coverage and the durable
+     * reconciliation/enrichment pipeline state. Cost-bearing fields are absent
+     * here; only opaque counts are exposed.
      */
-    public function tabamStagingStatus(Request $request, TabAmStagingService $staging): JsonResponse
+    public function tabamStagingStatus(Request $request, TabAmStagingService $staging, TabAmReconcileService $reconcile): JsonResponse
     {
-        return response()->json($staging->status());
+        return response()->json([...$staging->status(), 'reconcile' => $reconcile->snapshot()]);
+    }
+
+    /**
+     * Paginated private staging table (ALL tab). Works fully offline: rows come
+     * from the locally loaded dataset plus whatever reconciliation has genuinely
+     * resolved. Cost figures follow products.costPrice (§6).
+     */
+    public function tabamStagingRows(Request $request, TabAmStagingService $staging): JsonResponse
+    {
+        $canCost = $request->user()?->canPermission('products.costPrice') ?? false;
+        $v = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'state' => ['nullable', 'string', 'in:candidate,review,existing'],
+            'category' => ['nullable', 'integer', 'min:1'],
+            'section' => ['nullable', 'string', 'max:120'],
+            'url' => ['nullable', 'string', 'in:missing,resolved'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'perPage' => ['nullable', 'integer', 'min:5', 'max:100'],
+        ]);
+
+        return response()->json($staging->rows(array_filter([
+            'q' => $v['q'] ?? null,
+            'state' => $v['state'] ?? null,
+            'category' => isset($v['category']) ? (int) $v['category'] : null,
+            'section' => $v['section'] ?? null,
+            'url' => $v['url'] ?? null,
+            'page' => (int) ($v['page'] ?? 1),
+            'per_page' => (int) ($v['perPage'] ?? 25),
+        ], static fn ($x) => $x !== null && $x !== ''), $canCost));
+    }
+
+    /**
+     * Start (or report) the reconciliation walk over the stored listing pages.
+     * action=cancel stops it cooperatively. The exact supplier failure reason is
+     * always carried in the snapshot — the UI never has to guess.
+     */
+    public function tabamStagingReconcile(Request $request, TabAmReconcileService $reconcile): JsonResponse
+    {
+        $action = (string) $request->input('action', 'start');
+        abort_unless(in_array($action, ['start', 'cancel'], true), 422);
+
+        $out = $action === 'cancel' ? $reconcile->cancel() : $reconcile->start();
+
+        return response()->json($out, $action === 'start' ? 202 : 200);
     }
 
     /**
@@ -104,6 +151,23 @@ final class AdminCatalogImportController extends Controller
         $import = $staging->startRun($actor, array_filter(['section' => $section]));
 
         return response()->json(ProductImportResource::make($import)->resolve($request), 202);
+    }
+
+    /**
+     * Prepare an explicit operator selection from the staging table for review.
+     * Runs the same classification as the queued group walk and answers with the
+     * authoritative per-row review state — no catalog record is created here.
+     */
+    public function tabamStagingPrepare(Request $request, TabAmStagingService $staging): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $v = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:40'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        return response()->json($staging->stageSelected($actor, array_map('intval', $v['ids'])));
     }
 
     /**
@@ -190,7 +254,50 @@ final class AdminCatalogImportController extends Controller
     {
         $import->load('rows');
 
-        return response()->json(ProductImportResource::make($import)->resolve($request));
+        $payload = ProductImportResource::make($import)->resolve($request);
+
+        // TAB.am runs carry a deterministic LUMEX-category suggestion derived from
+        // the source URL path (deepest slug match). It is an announcement for the
+        // operator to accept or override — never a silent selection.
+        if (($import->source_kind ?? '') === 'tabam' && is_array($payload)) {
+            $suggested = $this->suggestCategoryId((string) ($import->source_url ?? ''));
+            if ($suggested !== null) {
+                $payload['suggestedCategoryId'] = $suggested;
+            }
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Deepest source-URL path segment matching a real category slug (TAB uses the
+     * same transliterated slugs LUMEX stores). Ambiguity resolves to the deepest
+     * (most specific) segment; no match returns null instead of a first-row guess.
+     */
+    private function suggestCategoryId(string $url): ?int
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if ($path === '' || ! str_starts_with($path, '/')) {
+            return null;
+        }
+
+        $slugs = array_values(array_filter(array_map(
+            static fn (string $s): string => str_replace('_', '-', mb_strtolower(trim($s))),
+            explode('/', $path),
+        ), static fn (string $s): bool => $s !== '' && ! str_contains($s, '.')));
+        if ($slugs === []) {
+            return null;
+        }
+
+        // Deepest first: a subcategory beats its parent, and nothing beats no match.
+        foreach (array_reverse($slugs) as $slug) {
+            $id = Category::query()->where('slug', $slug)->value('id');
+            if ($id !== null) {
+                return (int) $id;
+            }
+        }
+
+        return null;
     }
 
     public function index(Request $request): JsonResponse

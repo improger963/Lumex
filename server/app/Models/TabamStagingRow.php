@@ -20,7 +20,8 @@ class TabamStagingRow extends Model
     protected $table = 'tabam_staging_rows';
 
     protected $fillable = [
-        'row_index', 'identity', 'source_url', 'source_page', 'position', 'batch_no',
+        'row_index', 'identity', 'source_url', 'image_url', 'enriched_at', 'enrich_error',
+        'source_page', 'position', 'batch_no',
         'tab_code', 'sku', 'name_hy', 'name_ru', 'category_name', 'brand_name',
         'category_hint_id', 'brand_hint_id', 'cost_minor', 'price_minor', 'list_minor',
         'markup_percent', 'color_hy', 'color_ru', 'parent_sku', 'description_hy',
@@ -41,6 +42,7 @@ class TabamStagingRow extends Model
             'markup_percent' => 'integer',
             'conflict_flags' => 'array',
             'db_check' => 'array',
+            'enriched_at' => 'datetime',
         ];
     }
 }

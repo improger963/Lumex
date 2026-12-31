@@ -35,6 +35,8 @@ type DataTableProps<TData> = {
   onSortChange?: (next: DataTableSortState) => void;
   onRowClick?: (row: TData) => void;
   renderSubRow?: (row: TData) => ReactNode;
+  /** Restricts the expand affordance to rows that actually own children. */
+  canExpandRow?: (row: TData) => boolean;
   virtualize?: boolean;
   estimateRowHeight?: number;
   density?: 'comfortable' | 'compact';
@@ -61,6 +63,7 @@ export function DataTable<TData>({
   onSortChange,
   onRowClick,
   renderSubRow,
+  canExpandRow,
   virtualize,
   estimateRowHeight = 60,
   density = 'comfortable',
@@ -417,7 +420,8 @@ export function DataTable<TData>({
             )}
 
             {visibleRows.map((row) => {
-              const isExpanded = Boolean(renderSubRow && expandedRowIds[row.id]);
+              const expandable = Boolean(renderSubRow) && (canExpandRow ? canExpandRow(row.original) : true);
+              const isExpanded = expandable && Boolean(expandedRowIds[row.id]);
               return (
                 <Fragment key={row.id}>
                   <tr
@@ -443,24 +447,26 @@ export function DataTable<TData>({
                   >
                     {renderSubRow && (
                       <td className="w-10 px-2 py-2 align-middle">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleExpandRow(row.id);
-                          }}
-                          aria-expanded={isExpanded}
-                          aria-label={t('admin.common.toggleChildren')}
-                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
-                        >
-                          <ChevronDown
-                            className={cn(
-                              'size-4 transition-transform duration-(--motion-button) motion-reduce:transition-none',
-                              !isExpanded && '-rotate-90',
-                            )}
-                            aria-hidden="true"
-                          />
-                        </button>
+                        {expandable ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleExpandRow(row.id);
+                            }}
+                            aria-expanded={isExpanded}
+                            aria-label={t('admin.common.toggleChildren')}
+                            className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
+                          >
+                            <ChevronDown
+                              className={cn(
+                                'size-4 transition-transform duration-(--motion-button) motion-reduce:transition-none',
+                                !isExpanded && '-rotate-90',
+                              )}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        ) : null}
                       </td>
                     )}
                     {row.getVisibleCells().map((cell) => {
@@ -492,12 +498,15 @@ export function DataTable<TData>({
                       );
                     })}
                   </tr>
-                  {renderSubRow && !shouldVirtualize && (
+                  {/* Expanded children render under virtualization too - the row
+                      heights are estimated anyway, and a parent whose children
+                      never show would otherwise depend on the page size. */}
+                  {expandable && (
                     <tr className="border-0 bg-surface-muted/40">
                       <td colSpan={colCount} className="p-0">
                         <CollapseRegion open={isExpanded}>
                           <div className="border-t border-border-subtle px-5 py-3">
-                            {renderSubRow(row.original)}
+                            {renderSubRow?.(row.original)}
                           </div>
                         </CollapseRegion>
                       </td>

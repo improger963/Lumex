@@ -6,10 +6,13 @@ import type {
   CatalogFacetScope,
   CatalogFacets,
   CoPurchaseResult,
+  ConversionPreview,
+  ConversionResult,
   CsvImportRowError,
   CsvImportValidationResult,
   GetProductsParams,
   Paginated,
+  ParentCandidate,
   Product,
   ProductBulkPatch,
   ProductOperationRequest,
@@ -205,6 +208,33 @@ export const catalogTransport = {
     return catalog.syncVariantImages(productId, variantId, desired);
   },
 
+  // ---- Unified creation: parent picker + conversion (§2/§5) -----------------
+  // Both reuse the existing admin directory and the existing variant action; no
+  // second catalog read model is introduced.
+
+  adminSearchParents(
+    q: string,
+    options?: { excludeProductId?: string; page?: number; pageSize?: number },
+  ): Promise<Paginated<ParentCandidate>> {
+    return catalog.adminSearchParents(q, options);
+  },
+
+  adminPreviewConversion(
+    productId: string,
+    parentProductId: string,
+    confirmCategoryChange?: boolean,
+  ): Promise<ConversionPreview> {
+    return catalog.adminPreviewConversion(productId, parentProductId, confirmCategoryChange);
+  },
+
+  adminConvertProductToVariant(
+    productId: string,
+    parentProductId: string,
+    confirmCategoryChange?: boolean,
+  ): Promise<ConversionResult> {
+    return catalog.adminConvertProductToVariant(productId, parentProductId, confirmCategoryChange);
+  },
+
   /**
    * Bulk markup. Markup is cost-relative and cost is confidential, so each
    * product is repriced from its own authoritative cost through the same audited
@@ -346,6 +376,25 @@ export const catalogTransport = {
   /** Private staging dataset counters loaded by lumex:tabam:stage. */
   adminTabAmStagingStatus(): Promise<catalog.TabAmStagingStatus> {
     return catalog.adminTabAmStagingStatus();
+  },
+
+  /** Server-paginated staged product table — renders from local data only. */
+  adminTabAmStagingRows(query: catalog.TabAmStagingRowsQuery = {}): Promise<catalog.TabAmStagingRowsResult> {
+    return catalog.adminTabAmStagingRows(query);
+  },
+
+  /** Start/stop the durable product-URL reconciliation walk. */
+  adminTabAmReconcile(body: { action: 'start' | 'cancel' }): Promise<catalog.TabAmReconcileSnapshot> {
+    return catalog.adminTabAmReconcile(body);
+  },
+
+  /** Prepare an explicit operator selection for review (no catalog write). */
+  adminTabAmPrepare(body: { ids: number[] }): Promise<{
+    rows: Array<Record<string, unknown>>;
+    prepared: number;
+    run: string;
+  }> {
+    return catalog.adminTabAmPrepare(body);
   },
 
   /** Start/continue the resumable staging run (groups of ten). */

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
+import type { TabAmStagingRowsQuery } from '../../services/http/catalog';
 import type {
   AdminDiscountsParams,
   AdminProduct,
@@ -308,9 +309,49 @@ export function useTabAmStagingStatus(enabled = true) {
   });
 }
 
+/**
+ * The staged product table itself. It is served entirely from the local staging
+ * dataset, so it opens with real rows even when TAB.am is unreachable.
+ */
+export function useTabAmStagingRows(query: TabAmStagingRowsQuery, enabled = true) {
+  return useQuery({
+    queryKey: ['tabam', 'staging-rows', query],
+    queryFn: () => api.adminTabAmStagingRows(query),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 10_000,
+  });
+}
+
+/** Start/stop the product-URL reconciliation walk over the stored listing pages. */
+export function useTabAmReconcile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { action: 'start' | 'cancel' }) => api.adminTabAmReconcile(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tabam'] });
+    },
+  });
+}
+
+/** Freeze an explicit operator selection into review rows on the open run. */
+export function useTabAmPrepare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids: number[] }) => api.adminTabAmPrepare(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tabam'] });
+    },
+  });
+}
+
 export function useStartTabAmStaging() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body?: { section?: string }) => api.adminStartTabAmStaging(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tabam'] });
+    },
   });
 }
 

@@ -324,7 +324,6 @@ final class TabAmFetchGuard
         $contentType = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $errno = curl_errno($ch);
         $error = curl_error($ch);
-        curl_close($ch);
 
         if ($overflow) {
             throw TabAmFetchException::unexpected('source response exceeded the configured size limit');
@@ -380,7 +379,6 @@ final class TabAmFetchGuard
             },
         ]);
         curl_exec($ch);
-        curl_close($ch);
 
         return $location;
     }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Download, Pause, Play, RefreshCw, Search, SkipForward, Sparkles, Square, X } from 'lucide-react';
+import { Check, Download, Layers, Pause, Play, RefreshCw, Search, SkipForward, Sparkles, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../../services/apiClient';
 import type { BackendImport, BackendImportRow } from '../../services/http/catalog';
@@ -30,6 +30,9 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { SparkSpinner } from '../common/SparkSpinner';
+import { TabAmStagingTable } from './TabAmStagingTable';
+import { ParentProductPickerDialog } from './ProductParentPicker';
+import type { ParentCandidate } from '../../services/types';
 
 /**
  * TAB.am source ingestion dialog (source preview → create-only approval).
@@ -56,7 +59,14 @@ const TABAM_DEFAULT_URL =
 
 type Mode = 'all' | 'category' | 'single';
 
-const TRANSIENT = ['queued', 'processing', 'pending'];
+/**
+ * The run vocabulary is owned by the server, so the UI enumerates the states where
+ * a run has STOPPED and treats everything else as in flight. Listing the transient
+ * states instead would silently kill polling the moment the backend adds one.
+ */
+const SETTLED = ['awaiting_approval', 'completed', 'failed', 'cancelled', 'invalid'];
+const inFlight = (status: string | undefined): boolean =>
+  Boolean(status) && !SETTLED.includes(String(status));
 
 const isStaging = (imp: BackendImport | null) => imp?.progress?.mode === 'staging';
 
@@ -73,6 +83,9 @@ type RowDraft = {
   brandId: string;
   colorHy: string;
   parentImportRowId: string;
+  /** An already-catalogued parent chosen through the shared §2 picker. */
+  parentProductId: string;
+  parentProductLabel: string;
   confirmActiveParent: boolean;
 };
 
@@ -85,6 +98,8 @@ const emptyDraft = (r: BackendImportRow): RowDraft => ({
   brandId: '',
   colorHy: r.colorHy ?? '',
   parentImportRowId: '',
+  parentProductId: '',
+  parentProductLabel: '',
   confirmActiveParent: false,
 });
 
@@ -164,7 +179,18 @@ export function TabAmImportDialog({
       if (eligible.size > 0) return eligible;
       return prev;
     });
-  }, []);
+    // A server-identified LUMEX category is announced and prefilled so the operator
+    // sees exactly what was recognised and can override it. An empty picker and a
+    // category the operator has not seen are never silently accepted.
+    const suggested = imp.suggestedCategoryId;
+    if (suggested != null && !categoryId) {
+      const known = categories.find((c) => Number(c.id) === Number(suggested));
+      if (known) {
+        setCategoryId(String(known.id));
+        toast.info(t('tabam.categorySuggested', { name: getLocalized(known.name, lang) }));
+      }
+    }
+  }, [categoryId, categories, lang, t]);
 
   const refreshImport = useCallback(async () => {
     const id = importIdRef.current;
@@ -180,7 +206,7 @@ export function TabAmImportDialog({
   // poll the same import handle — a closed dialog never stops the server-side
   // walk, and reopening re-attaches to the single open staging run.
   useEffect(() => {
-    if (!open || !importObj || !TRANSIENT.includes(importObj.status)) return;
+    if (!open || !importObj || !inFlight(importObj.status)) return;
     if (importMode(importObj) !== mode) return;
     let stop = false;
     const tick = async () => {
@@ -197,6 +223,30 @@ export function TabAmImportDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, importObj?.id, importObj?.status]);
 
+  /**
+   * Bounded poll of a single run handle. A run that never settles has to end in a
+   * stated reason on screen, never an open-ended spinner, and the loop stops as soon
+   * as the server reports a settled status (see `SETTLED` above).
+   */
+  const pollImport = useCallback(
+    async (started: BackendImport): Promise<BackendImport> => {
+      const deadline = Date.now() + 90_000;
+      let imp = started;
+      while (!pollCancel.current) {
+        if (!inFlight(imp.status)) return imp;
+        if (Date.now() > deadline) {
+          toast.error(`${t('tabam.scanFailed')} (90s)`);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 1200));
+        imp = await api.adminGetTabAmImport(started.id);
+      }
+
+      return imp;
+    },
+    [t],
+  );
+
   const runScan = useCallback(
     async (body: { categoryUrl: string; categoryId?: number }) => {
       pollCancel.current = false;
@@ -204,32 +254,20 @@ export function TabAmImportDialog({
       setResults(null);
       try {
         const started = await startMutation.mutateAsync(body);
-        // Poll the same handle until the scan settles at awaiting_approval/failed.
-        let imp = started;
-        while (!pollCancel.current) {
-          if (
-            imp.status === 'awaiting_approval' ||
-            imp.status === 'failed' ||
-            imp.status === 'completed'
-          ) {
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 1200));
-          imp = await api.adminGetTabAmImport(started.id);
-        }
+        const imp = await pollImport(started);
         if (pollCancel.current) return;
         if (imp.status === 'failed') {
           const reason = (imp.summary as { reason?: string } | null)?.reason;
           toast.error(reason ?? t('tabam.scanFailed'));
         }
         applyImport(imp);
-      } catch {
-        toast.error(t('common.error'));
+      } catch (e) {
+        toast.error((e as Error)?.message || t('tabam.scanFailed'));
       } finally {
         setScanning(false);
       }
     },
-    [applyImport, startMutation, t],
+    [applyImport, pollImport, startMutation, t],
   );
 
   const handleStart = () => {
@@ -251,7 +289,7 @@ export function TabAmImportDialog({
           categoryId: categoryId ? Number(categoryId) : undefined,
         })
         .then((imp) => applyImport(imp))
-        .catch(() => toast.error(t('common.error')))
+        .catch((e: Error) => toast.error(e?.message || t('tabam.error')))
         .finally(() => setScanning(false));
       return;
     }
@@ -273,8 +311,8 @@ export function TabAmImportDialog({
     try {
       const imp = await startStagingMutation.mutateAsync(undefined);
       applyImport(imp);
-    } catch {
-      toast.error(t('tabam.stagingEmpty'));
+    } catch (e) {
+      toast.error((e as Error)?.message || t('tabam.stagingEmpty'));
     } finally {
       setScanning(false);
     }
@@ -287,7 +325,8 @@ export function TabAmImportDialog({
       const out = await controlMutation.mutateAsync({ id: importObj.id, action });
       if (!out.ok) toast.error(t('tabam.refused', { status: out.status }));
       await refreshImport();
-    } catch {
+    } catch (e) {
+      toast.error((e as Error)?.message || t('tabam.error'));
       await refreshImport();
     } finally {
       setControlling(false);
@@ -307,7 +346,8 @@ export function TabAmImportDialog({
       setSelected(new Set());
       setResults(null);
       await refreshImport();
-    } catch {
+    } catch (e) {
+      toast.error((e as Error)?.message || t('tabam.error'));
       await refreshImport();
     } finally {
       setControlling(false);
@@ -337,12 +377,28 @@ export function TabAmImportDialog({
     }
     setResults(null);
     setScanning(true);
+    pollCancel.current = false;
     try {
-      const imp = await discoverMutation.mutateAsync({ categoryUrl: url });
-      applyImport(imp);
+      const started = await discoverMutation.mutateAsync({ categoryUrl: url });
+      applyImport(started);
       toast.success(t('tabam.discoverStarted'));
-    } catch {
-      toast.error(t('tabam.scanFailed'));
+      // A discover walk that found nothing is an outcome the operator must be told
+      // about: reporting it as a silent success is what made this button look dead.
+      const imp = await pollImport(started);
+      const sum = (imp.summary ?? {}) as {
+        discovered_sections?: number;
+        listing_pages?: number;
+        cards_seen?: number;
+        reason?: string;
+      };
+      if (imp.status === 'failed') {
+        toast.error(sum.reason ?? t('tabam.scanFailed'));
+      } else if (!sum.discovered_sections && !sum.cards_seen) {
+        toast.error(t('tabam.scanFailed'));
+      }
+      applyImport(imp);
+    } catch (e) {
+      toast.error((e as Error)?.message || t('tabam.scanFailed'));
     } finally {
       setScanning(false);
     }
@@ -350,6 +406,24 @@ export function TabAmImportDialog({
 
   const patch = (id: string, key: keyof RowDraft, value: string | boolean) => {
     setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], [key]: value } as RowDraft }));
+  };
+
+  // §10: the preview reuses the ONE parent picker of the admin form, so the importer
+  // cannot develop its own opinion about which record may host a family.
+  const [parentPickerRow, setParentPickerRow] = useState<string | null>(null);
+  const pickExistingParent = (rowId: string, candidate: ParentCandidate) => {
+    patch(rowId, 'parentProductId', candidate.id);
+    patch(rowId, 'parentImportRowId', '');
+    patch(
+      rowId,
+      'parentProductLabel',
+      `${getLocalized(candidate.name, lang)} · ${candidate.internalCode} · ${candidate.sku}`,
+    );
+  };
+
+  const clearExistingParent = (rowId: string) => {
+    patch(rowId, 'parentProductId', '');
+    patch(rowId, 'parentProductLabel', '');
   };
 
   const toggle = (id: string) => {
@@ -376,6 +450,21 @@ export function TabAmImportDialog({
 
   const selectedEligible = rows.filter((r) => selected.has(r.id) && r.reviewState !== 'skipped_match');
 
+  // The approve verb must never be inert without explanation: say exactly what is
+  // still missing instead of leaving a dead button.
+  const unparentedChild = selectedEligible.some((r) => {
+    const d = drafts[r.id] ?? emptyDraft(r);
+    return Boolean(r.parentSku) && !d.parentImportRowId && !d.parentProductId;
+  });
+  const previewBlockReason =
+    selectedEligible.length === 0
+      ? t('tabam.reason.noSelection')
+      : !categoryId
+        ? t('tabam.reason.noCategory')
+        : unparentedChild
+          ? t('tabam.reason.parentMissing')
+          : null;
+
   const handleApprove = async () => {
     if (!importObj || selectedEligible.length === 0) return;
     if (!categoryId) {
@@ -398,10 +487,13 @@ export function TabAmImportDialog({
       };
       if (d.brandId) decision.brandId = Number(d.brandId);
       if (canSeeCost && d.cost) decision.cost = d.cost;
-      if (r.parentSku) {
-        if (d.parentImportRowId) {
-          decision.parentImportRowId = Number(d.parentImportRowId);
-        }
+      // An explicit catalogued parent wins over the batch grouping; either one makes
+      // the row a variant, nothing is attached without an operator decision (§10).
+      if (d.parentProductId) {
+        decision.parentProductId = Number(d.parentProductId);
+        if (d.confirmActiveParent) decision.confirmActiveParent = true;
+      } else if (d.parentImportRowId) {
+        decision.parentImportRowId = Number(d.parentImportRowId);
         if (d.confirmActiveParent) decision.confirmActiveParent = true;
       }
       return decision;
@@ -416,8 +508,8 @@ export function TabAmImportDialog({
       ).length;
       toast.success(t('tabam.approveSuccess', { count: created }));
       stagingQuery.refetch();
-    } catch {
-      toast.error(t('tabam.approveFailed'));
+    } catch (e) {
+      toast.error((e as Error)?.message || t('tabam.approveFailed'));
     } finally {
       setApproving(false);
     }
@@ -438,6 +530,18 @@ export function TabAmImportDialog({
   const run = importObj?.progress;
   const showControls = Boolean(importObj) && isStaging(importObj) && mode === 'all';
   const attachable = Boolean(importObj) && importMode(importObj) === mode;
+
+  // A finished discovery walk is reported with the exact counters and the exact
+  // reason the source stopped, instead of being rendered as a bare success.
+  const discover = (importObj?.summary ?? {}) as {
+    discovered_sections?: number;
+    listing_pages?: number;
+    cards_seen?: number;
+    stop_reason?: string;
+  };
+  const discoverAttached =
+    Boolean(importObj) && attachable && importObj?.progress?.mode === 'discover';
+  const discoverDone = discoverAttached && !inFlight(importObj?.status);
 
   const modeTabs: Array<{ id: Mode; label: string }> = [
     { id: 'all', label: t('tabam.modeAll') },
@@ -511,8 +615,18 @@ export function TabAmImportDialog({
                         </details>
                       )}
                     </>
+                  ) : stagingQuery.isError ? (
+                    <p className="text-caption text-status-danger">
+                      {t('tabam.error')}:{' '}
+                      {(stagingQuery.error as Error | null)?.message || t('tabam.stagingEmpty')}
+                    </p>
                   ) : (
-                    <p className="text-caption text-ink-muted">{t('tabam.staging.empty')}</p>
+                    // Loading and empty are different states; claiming the dataset is
+                    // empty while the request is still in flight is what read as a dead tab.
+                    <p className="flex items-center gap-1.5 text-caption text-ink-muted">
+                      <SparkSpinner size={12} />
+                      {t('admin.common.loading')}
+                    </p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -523,7 +637,7 @@ export function TabAmImportDialog({
                       {scanning ? <SparkSpinner size={16} /> : <Play className="size-4" />}
                       <span>{importObj ? t('tabam.staging.continue') : t('tabam.staging.start')}</span>
                     </Button>
-                    {attachable && TRANSIENT.includes(importObj?.status ?? '') && (
+                    {attachable && inFlight(importObj?.status) && (
                       <p className="text-small text-lime-700">{t('tabam.running')}</p>
                     )}
                   </div>
@@ -577,6 +691,22 @@ export function TabAmImportDialog({
                     </Button>
                   </div>
                   <p className="text-caption text-ink-muted">{t('tabam.hint')}</p>
+                  {discoverAttached && (
+                    <p className="font-mono text-caption text-ink-muted">
+                      {t('tabam.category')}: {discover.discovered_sections ?? 0} ·{' '}
+                      {t('tabam.staging.pages')}: {discover.listing_pages ?? 0} ·{' '}
+                      {t('tabam.staging.declared')}: {discover.cards_seen ?? 0}
+                    </p>
+                  )}
+                  {discoverDone && discover.stop_reason && (
+                    <p
+                      className={`text-caption ${
+                        importObj?.status === 'failed' ? 'text-status-danger' : 'text-ink-muted'
+                      }`}
+                    >
+                      {t('tabam.lastError')}: {discover.stop_reason}
+                    </p>
+                  )}
                   {scanning && (
                     <p className="text-small text-lime-700">{t('tabam.scanning')}</p>
                   )}
@@ -687,11 +817,24 @@ export function TabAmImportDialog({
             </div>
           )}
 
-          {rows.length === 0 && !scanning && !results && (
+          {mode === 'all' && !results && (
+            <TabAmStagingTable
+              open={open}
+              categories={categories}
+              brands={brands}
+              lang={lang}
+              canSeeCost={canSeeCost}
+              maxBatch={st?.approvalCap ?? 40}
+              markupPercent={st?.markupPercent ?? 40}
+              onCatalogChanged={() => void stagingQuery.refetch()}
+            />
+          )}
+
+          {mode !== 'all' && rows.length === 0 && !scanning && !results && (
             <p className="text-small text-ink-muted">{t('tabam.empty')}</p>
           )}
 
-          {rows.length > 0 && !results && (
+          {mode !== 'all' && rows.length > 0 && !results && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-small">
                 <label className="inline-flex items-center gap-2">
@@ -824,27 +967,74 @@ export function TabAmImportDialog({
                             </td>
                           )}
                           <td className="p-2">
-                            {isChild ? (
-                              <select
-                                value={d.parentImportRowId}
-                                onChange={(e) => patch(r.id, 'parentImportRowId', e.target.value)}
-                                disabled={disabled || already}
-                                className="h-9 w-full rounded-control border border-border-subtle bg-surface px-2 text-caption"
-                              >
-                                <option value="">{t('tabam.parentPick')}</option>
-                                {parentOptions
-                                  .filter((p) => p.id !== r.id)
-                                  .map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      {p.sku}
-                                      {p.sku === r.parentSku ? ' ✓' : ''}
-                                    </option>
-                                  ))}
-                              </select>
+                            {d.parentProductId ? (
+                              <div className="space-y-1">
+                                <p className="flex items-start gap-1.5 text-caption text-ink">
+                                  <Layers className="mt-0.5 size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                                  <span className="min-w-0 break-words">{d.parentProductLabel}</span>
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => clearExistingParent(r.id)}
+                                  className="inline-flex items-center gap-1 text-caption text-ink-muted transition-colors hover:text-status-danger"
+                                >
+                                  <X className="size-3" aria-hidden="true" />
+                                  <span>{t('adminExtra.parentRemove')}</span>
+                                </button>
+                              </div>
                             ) : (
-                              <span className="text-caption text-ink-muted">—</span>
+                              <>
+                                {isChild ? (
+                                  <select
+                                    value={d.parentImportRowId}
+                                    onChange={(e) => patch(r.id, 'parentImportRowId', e.target.value)}
+                                    disabled={disabled || already}
+                                    className="h-9 w-full rounded-control border border-border-subtle bg-surface px-2 text-caption"
+                                  >
+                                    <option value="">{t('tabam.staging.independent')}</option>
+                                    {parentOptions
+                                      .filter((p) => p.id !== r.id)
+                                      .map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                          {p.sku}
+                                          {p.sku === r.parentSku ? ' ✓' : ''}
+                                        </option>
+                                      ))}
+                                  </select>
+                                ) : (
+                                  <span className="text-caption text-ink-muted">—</span>
+                                )}
+                                {/* A suggested grouping is an announcement, never a
+                                    selection: it is applied only when confirmed. */}
+                                {isChild &&
+                                  !d.parentImportRowId &&
+                                  parentOptions.some((p) => p.sku === r.parentSku && p.id !== r.id) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const suggested = parentOptions.find(
+                                          (p) => p.sku === r.parentSku && p.id !== r.id,
+                                        );
+                                        if (suggested) patch(r.id, 'parentImportRowId', suggested.id);
+                                      }}
+                                      className="mt-1 inline-flex items-center gap-1 text-caption font-medium text-lime-700 hover:underline"
+                                    >
+                                      <Check className="size-3" aria-hidden="true" />
+                                      <span>{`${t('tabam.parentConfirmSuggested')}: ${r.parentSku}`}</span>
+                                    </button>
+                                  )}
+                                <button
+                                  type="button"
+                                  onClick={() => setParentPickerRow(r.id)}
+                                  disabled={disabled || already}
+                                  className="mt-1 flex items-center gap-1 text-caption font-medium text-lime-700 transition-colors hover:underline disabled:opacity-50"
+                                >
+                                  <Search className="size-3" aria-hidden="true" />
+                                  <span>{t('tabam.parentExisting')}</span>
+                                </button>
+                              </>
                             )}
-                            {isChild && (
+                            {(isChild || d.parentProductId) && (
                               <label className="mt-1 inline-flex items-center gap-1 text-caption text-ink-muted">
                                 <input
                                   type="checkbox"
@@ -896,35 +1086,48 @@ export function TabAmImportDialog({
             <X className="size-4" />
             <span>{results ? t('admin.common.close') : t('admin.common.cancel')}</span>
           </Button>
-          {results ? (
-            mode === 'all' ? (
-              <Button type="button" onClick={() => void handleNextGroup()} disabled={controlling}>
-                <SkipForward className="size-4" />
-                <span>{t('tabam.nextGroup')}</span>
-              </Button>
-            ) : (
+          {/* ALL mode has no footer approve verb: the staged dataset is approved from
+              the table's own sticky action bar, which carries the real selection.
+              A second, always-empty Approve here is what read as a dead button. */}
+          {mode !== 'all' &&
+            (results ? (
               <Button type="button" onClick={handleNext10} disabled={scanning}>
                 <RefreshCw className="size-4" />
                 <span>{t('tabam.next10')}</span>
               </Button>
-            )
-          ) : (
-            <Button
-              type="button"
-              onClick={() => void handleApprove()}
-              disabled={
-                selectedEligible.length === 0 ||
-                approving ||
-                startMutation.isPending ||
-                startStagingMutation.isPending ||
-                !categoryId
-              }
-            >
-              {approving ? <SparkSpinner size={16} /> : <Check className="size-4" />}
-              <span>{t('tabam.approve', { count: selectedEligible.length })}</span>
-            </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void handleApprove()}
+                disabled={
+                  selectedEligible.length === 0 ||
+                  approving ||
+                  startMutation.isPending ||
+                  startStagingMutation.isPending ||
+                  !categoryId
+                }
+              >
+                {approving ? <SparkSpinner size={16} /> : <Check className="size-4" />}
+                <span>{t('tabam.approve', { count: selectedEligible.length })}</span>
+              </Button>
+            ))}
+          {mode !== 'all' && !results && previewBlockReason && (
+            <span className="text-caption text-lumex-warning-text">{previewBlockReason}</span>
           )}
         </DialogFooter>
+
+        {parentPickerRow !== null && (
+          <ParentProductPickerDialog
+            open
+            onOpenChange={(next) => {
+              if (!next) setParentPickerRow(null);
+            }}
+            onSelect={(candidate) => {
+              pickExistingParent(parentPickerRow, candidate);
+              setParentPickerRow(null);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

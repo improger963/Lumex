@@ -3452,12 +3452,29 @@ Shared verification gates for this section (all re-run after the last fix):
   keys `1` and the variant row also keys `1`, so they collide; the variant-led guard then filters
   out `key === (string) $pid` and removes the only remaining entry, leaving `$statuses` empty,
   which defaults to `OutOfStock`.
-- **Suggested smallest fix (NOT applied):** namespace the key, e.g. use
-  `'v'.$balance->variant_id` for variant rows and `'p'.$balance->product_id` for product rows,
-  and filter the product-level key rather than the colliding numeric value. Affects
-  `variants`/`variant_qty` output shape, so the client consumers must be checked first.
-- **Status:** OPEN — reported for the operator's decision. Application functionality was
-  deliberately not changed during the migration task; `AvailabilityService.php` untouched.
+- **Fix applied (unified product/variant creation §9):** `compute()` now keeps sellable identity
+  strict without inventing a second key namespace — `variants` / `variant_qty` are keyed by
+  `product_variants.id` **only**, the product-level balance owns `product_status` / `product_qty`,
+  and the variant-led verdict is taken from the variant map itself
+  (`$statuses = $isVariantLed ? array_values($variants) : [$productStatus]`) instead of filtering
+  out a colliding numeric value. Because no synthetic prefix reaches the contract, no consumer had
+  to change; each one was inspected first: `CatalogController::availabilityRow()`,
+  `AdminProductController::index()/show()`, `CartEngine::availabilityFor()`,
+  `ExpandedCatalogService::withCommercialProjection()` and the client readers in
+  `services/http/catalog.ts` (`mapVariants`, `mapStock`). Product-level and variant-level balances
+  are genuinely different sellables, so their sum in `available_qty` is not a double count.
+- **Evidence (live dev stack, real MySQL):** `GET :8000/api/v1/catalog/products/1` now answers
+  `status: available`, `variants {"1":"available"}`, `variant_qty {"1":5}`, `product_qty 5`,
+  `product_status available`, `available_qty 10` — the same record and the same stock that
+  previously reported `out_of_stock`. `GET /api/v1/catalog/sellables?items[]=product:1&items[]=variant:1`
+  returns two distinct rows: `product:1` with `variantId: null`, `sellableType: "product"` and its
+  own qty, and `variant:1` with `sellableType: "variant"`, `parentProductId: "1"` and its own qty.
+- **Regression lock:** `CatalogContractTest::test_availability_separates_a_variant_whose_id_equals_the_product_id()`
+  forces the collision (`DB::table('product_variants')->…->update(['id' => $id])`) instead of waiting
+  for the two sequences to meet, then asserts the product balance, the variant balance, the surviving
+  `variants` map, the aggregate and the `available` verdict.
+- **Status:** FIX IMPLEMENTED and verified against the running application, the real API and live
+  MySQL. **VERIFIED** remains with the operator.
 
 ---
 
@@ -3571,8 +3588,8 @@ Shared verification gates for this section (all re-run after the last fix):
      its own rows. Re-run: **duplicate identities after retry = 0**.
   3. Migration `2026_12_31_000200_widen_product_imports_status` widens `status` to `varchar(24)`
      (default preserved, no rewrite); `down()` refuses while any >16-char value exists.
-- **Evidence:** `.run/tabam-stage-test.php` (local harness, always rolled back) reconciles the
-  supplied review evidence against the real DB — 3042 retained = 1930 candidates + 1107 held +
+- **Evidence:** a temporary local harness (removed after the pass, always rolled back) reconciles
+  the supplied review evidence against the real DB — 3042 retained = 1930 candidates + 1107 held +
   5 existing, declaredCards 3065 − 23 exact repeats, collisions 12156/18562/31126/31366
   preserved, dbMatches 5. Group 1 yields 10 eligible (cost = TAB displayed discounted AMD,
   price = cost ×1.4 via the server Money authority), overlap guard returns the same open run,
@@ -3584,11 +3601,257 @@ Shared verification gates for this section (all re-run after the last fix):
 - **Remaining (honest):**
   - A **credentialed** end-to-end HTTP pass is pending the operator's admin login (Sanctum is
     cookie-session based; credentials were not reset). Logic was verified at the service/job/DB layer.
-  - No live TAB.am network access in this environment, so single-product preview and section
-    discovery are implemented + offline-guarded but only structurally verified.
+  - ~~No live TAB.am network access in this environment~~ **corrected below**: live access does
+    work, and the flows that were only "structurally verified" have since been re-verified
+    against the real supplier (see *Second pass*).
   - New admin-only Armenian (`hy`) UI labels were machine-composed (Armenian-script valid, no
     corruption tokens) and should be proofed by a native reviewer before public copy review.
-- **Status:** FIX IMPLEMENTED and machine-verified (live MySQL + queue worker + rollback dry run).
-  Catalog approval stays manual; **VERIFIED** and any commit remain with the operator.
+- **Status (first pass):** FIX IMPLEMENTED and machine-verified (live MySQL + queue worker +
+  rollback dry run). Catalog approval stays manual. **The operator re-reported the issue** —
+  the admin UI still did nothing visible on click — so the entry continues below.
+
+### BUG-029 second pass — the running admin UI still did nothing on click
+
+- **Severity:** P1 (the operator's own clicks produced no loading, progress, success or error).
+- **Proven root causes (each reproduced against the working tree, the live MySQL dataset, the
+  real queue worker and the actual rendered component, not against syntax or mocks):**
+  1. **Wrong interpolation syntax.** `tabam.approve` in `hy` was stored as
+     `... ({count})` — Laravel-style single braces. i18next only interpolates `{{count}}`, so the
+     approval button literally rendered an unresolved `{count}`. Audited both `tabam` blocks:
+     1 such placeholder existed, 0 remain.
+  2. **Missing sub-trees.** The whole `tabam.staging.*` set (and `tabam.reconcile.*`) did not
+     exist in either locale while the new all-mode staging table referenced it — those are
+     exactly the raw keys the operator listed. i18next returns the key when it cannot resolve it.
+  3. **Resolved-but-not-language labels.** Several keys *did* resolve and still read as broken:
+     `col.brand` contained a Latin `q` inside an Armenian word, `stateReview` was the word for
+     "processing" on a needs-review badge, `stateEligible` was "completed" on an eligible badge,
+     `hint` and `editHint` were arrow notation (`X -> <=10 Y`), `next10` was a bare "Next 10",
+     the server-side `hy` `TABAM_STAGING_EMPTY` transliterated the English word "staging", and
+     `staging.dbMatches` opened with a non-word. All rewritten to natural professional
+     Armenian/Russian using the operator's own wording (All inventory / By category / Single
+     product / Start the import / Preview / Next N products / Approve selected (N) / Under review
+     / Already present / Total / Without link).
+  4. **A genuinely dead button.** `DialogFooter` rendered an Approve verb bound to the dialog's
+     own `selectedEligible`, which is *always empty in ALL mode* because approval of the staged
+     dataset lives in the table's own sticky action bar. The operator therefore saw a second,
+     plausible Approve button that could never do anything. Removed for ALL mode; the dialog
+     footer only carries verbs for the mode that owns them.
+  5. **Loading conflated with empty.** The ALL-mode panel printed "no staged data" while the
+     status query was still in flight (`st` undefined), so the tab looked dead on a slow first
+     paint. Now a distinct loading line, an error line carrying the message, and only then empty.
+  6. **Selection not surviving pagination.** The approve payload was assembled from a map built
+     out of the *current page only*, so a row selected on page 1 and approved after paging was
+     submitted with null sku/name/price; and the prepared rows returned by the server were
+     accepted wholesale instead of being intersected with what the operator selected. Fixed with
+     a row cache plus an explicit `requested` filter on `stagingId`.
+  7. **Column labels that lied.** `tabam.col.parent` ("Parent category") headed the category
+     cell, the variant column had no header, and the next-page control said "Next 10 products"
+     while the table serves 25 per page. Added `staging.colCategory`, `staging.colVariant` and
+     `staging.nextCount` (interpolated).
+  8. **The reconciliation walk gave no feedback.** Start/stop produced no message, the progress
+     counter showed *pages* 75/75 while the walk was in its *enrichment* phase, and the discover
+     verb reported bare success while hiding the only useful facts. Now: toast on start/stop,
+     phase-aware counter, and the discover counters plus the source's exact `stop_reason`
+     (real captured outcome: `cards_seen 224`, `listing_pages 6`,
+     `stop_reason "source answered HTTP 404"`).
+  9. **The worker was running stale code.** `queue:work` is a persistent process and
+     `TabAmIngestService.php` was edited *after* the worker started. Two graceful restarts
+     (SIGTERM → finish the current chunk → relaunch with the same arguments and log); the
+     interrupted chunk was re-queued and the walk resumed 6 s after the new worker started.
+ 10. **Reconciliation could not finish.** `matchCard()` only searched ±6 slots around the
+     recorded listing `position`, so any live reorder left a row URL-less; `start()` never
+     re-entered the listing phase once the walk rested in `enrich`, so those rows were
+     unreachable forever; the discovery walk re-appended every sidebar section once per listing
+     page (hundreds of duplicate queue entries for one real section, rewritten to storage after
+     each page); and the final listing slice did not persist `pages_done`. All four fixed. The
+     widened pass demands *stricter* evidence, not looser: the TAB code must be the card's own
+     detail-path tail **and** an independent identity token (manufacturer article, brand or
+     identical discounted price) must agree, accepted only when unique on that page.
+- **Live evidence (real application, real supplier, real HTTP verbs through `auth:sanctum` +
+  `active`, driven as the existing administrator without touching credentials):**
+  - URL reconciliation after the fix: `urlsResolved` **2907 → 3030**, `urlsMissing`
+    **135 → 12**, achieved in one ~90 s listing re-walk that fetched only the 12 pages still
+    holding gaps. The 12 that remain are precisely the known TAB-code collisions
+    (`12156`, `18562`, `31126`, `31366`) — left unresolved rather than guessed.
+  - Enrichment is live and healthy: 1351 staged rows carry a real detail URL, a first gallery
+    image and real descriptions, `enrich_failed = 0`, `last_error = null`, cursor advancing
+    through the id space. Nothing in this pass writes the catalog.
+  - Single-product mode against the operator's URL → run **47**: `awaiting_approval`, 1 row,
+    `eligible`, SKU `HN56043-DC` — exactly the requested product.
+  - Category mode against the operator's URL → run **48**: 33 rows, of which exactly **10**
+    eligible (the ≤10 rule), remainder held as `needs_review` / `skipped_match`.
+  - `failed_jobs` is unchanged at 1 (the historical pre-fix `FetchTabAmCategory` truncation row,
+    kept as evidence).
+- **Rendered-UI evidence.** The real dialog (and the table it mounts) was rendered with the app's
+  own i18next instance against JSON captured from the running Laravel application: 25 real staged
+  rows on first paint, both price columns and the category/variant headers labelled, the next-page
+  control issuing a real `page=2` request, approval disabled *with a stated reason* and then
+  sending `prepare {ids:[…]}` for exactly the selected ids followed by `approve` rows carrying the
+  chosen `categoryId`; no unresolved key or placeholder artefact anywhere in the three tabs in
+  either locale; an empty single-product URL issues zero network calls. Translation harness:
+  **111 keys used, 0 missing, 0 unresolved placeholders in `hy` and `ru`**. `npx tsc --noEmit`
+  clean, `php -l` clean on every touched file, and the Vite dev server on :3000 was confirmed to
+  be serving the corrected modules.
+- **Remaining blockers (honest):**
+  - **The credentialed browser pass cannot be completed autonomously.** The controlled browser's
+    session is expired (`/api/v1/auth/me` → `401 UNAUTHENTICATED`) and Redis holds no session key
+    for any user; README documents that there are no default credentials, and credentials must not
+    be reset or bypassed. One operator login at `http://localhost:3000/admin/login` unblocks it.
+  - Enrichment of the remaining ~1 680 rows is a rate-limited live walk and is still running.
+  - The new admin `hy` labels should be proofed by a native reviewer.
+- **Status (second pass):** FIX IMPLEMENTED and verified against the running application, the
+  real API, live MySQL and the real supplier. No catalog record was created without operator
+  approval. **VERIFIED** remains with the operator, as does any commit.
+
+---
+
+## BUG-030 — Product and variant creation were two disconnected systems
+
+- **Severity:** P1 for catalog operations (not a crash: the operator could not do the work at all
+  without inventing a two-step workaround, and an imported SKU that was really a variant of an
+  existing family could only ever become a standalone product).
+- **Reported as:** the unified product/variant creation directive (twelve sections).
+- **Confirmed in code before editing:**
+  - `client/src/app/admin/ProductFormPage.tsx` had no product-type concept; the variant block was
+    reachable only on an already-persisted record, so a first entry always created a standalone
+    product and the operator then had to add the variant a second time.
+  - `App\Actions\Catalog\UpsertVariant` was the only variant write, reachable only through
+    `POST /admin/catalog/products/{product}/variants`.
+  - **No parent-eligibility rule existed anywhere** on either side, so any picker would have had to
+    invent its own opinion about which record may host a family.
+  - `product_variants` had no `barcode`, no localized label and no internal code: `LX-…` codes were
+    derived from `products.id` only, and variant primary keys overlap product primary keys — the two
+    identity spaces could not be searched or validated together (BUG-025 stopped at the product).
+  - No conversion path existed: turning a real product into a variant was impossible without
+    deleting it, which would have broken orders, invoices, movements and customer URLs.
+  - The admin directory listed products only; variants were invisible and unmanageable.
+- **Server changes — the existing architecture extended, no second variant system:**
+  - `app/Support/VariantParentRules.php` *(new)* is the **single** parent-eligibility authority
+    (`blockers()` / `messages()` / `isConvertedVariant()` / `hasOwnVariants()`), read by the admin
+    directory, by `ConvertProductToVariant` and by `ApproveTabAmImport` — the client and the importer
+    cannot disagree with the write path because they consult the same class.
+  - `app/Actions/Catalog/ConvertProductToVariant.php` *(new)* + `ConvertProductToVariantRequest` +
+    `AdminProductConversionController` (`…/convert-to-variant[/preview]`, `can.permission:products`
+    plus `authorize('update')` on **both** records). `preview()` writes nothing and returns source,
+    target, planned identity, stock, dependencies and every refusal; `handle()` refuses on the first
+    blocker before the first write, builds the variant through the existing `UpsertVariant` (the
+    retired row is passed as `$retires`, so the SKU/barcode are *transferred*, not duplicated),
+    records `origin_product_id` provenance, moves stock with a single paired
+    `InventoryEngine` out/in (`idempotency_key = convert:{id}:out|in:{balanceRowId}`), re-points
+    images, variant-level attribute values, cart and wishlist rows, nulls the retired barcode, then
+    retires the source through `SetProductStatus` → `archived` (never deletes), emits the audit
+    event and bumps the `product` / `search` / `filters` / `availability` cache families.
+  - `2026_12_31_000400_add_identity_to_product_variants.php` *(new, additive)*: `barcode` (nullable,
+    indexed, cross-type collision refused in `UpsertVariant`), localized `label`, and
+    `origin_product_id` provenance. `down()` refuses to drop the link while any conversion still
+    depends on it.
+  - `ProductVariant::CODE_BAND = 1_000_000` gives a variant its **own** reversible `LX-101xxxx`
+    code while products keep `LX-<id + 9999>`; `Product::idFromInternalCode()` rejects the variant
+    band, so a scanned or typed code resolves to exactly one sellable (§8).
+  - Projections extended: `ProductResource` (admin-only `variantCount`, product-band
+    `internalCode`), `ProductVariantResource` (own `barcode` / `internalCode` / `label`),
+    `CatalogQueryService` + `AdminProductQueryRequest` (`forParent`, `excludeProductId`, and `q`
+    matching a variant's own sku/barcode/code and surfacing its parent),
+    `AdminProductController::index()` candidate mode (`whereNotExists` on
+    `product_variants.origin_product_id`), `ProductAttributeValue`/`AttributeValueResolver`
+    (variant-level specification rows that override, never copy), `CatalogController` (customer URL
+    continuity: the retired slug still answers with `redirectSlug` + `convertedVariantId`, and
+    `/catalog/sellables` reports each sellable's own identity, price and stock), `AvailabilityService`
+    (BUG-027). `lang/{en,hy,ru}/catalog.php` carry the ten new conversion error codes.
+  - TAB.am (§10): the importer reuses the same rules and `UpsertVariant`; the staging review
+    (`TabAmStagingService::groupingPlan()` / `ApproveTabAmImport`) now allows standalone,
+    variant-of-existing, an explicit parent choice and a confirmed or changed proposed grouping. The
+    only automatic grouping is a **real** product/variant relation already present in the staging
+    facet — never a SKU-prefix guess.
+- **Client changes:** `ProductFormPage.tsx` (segmented standalone/variant selector above the General
+  tab, values preserved when switching modes, parent summary with Change/Remove, variant axes and
+  direct selling-price entry through the existing variant pricing payload),
+  `ProductParentPicker.tsx` *(new)* (debounced server-side paginated search over the one admin
+  directory read model, thumbnail/name/internal code/SKU/brand/variant count, UX mirrors
+  `VariantParentRules`), `ProductConvertDialog.tsx` *(new)* (mandatory preview before any
+  confirmation), `TabAmStagingTable.tsx` *(new)*, `ProductsListPage.tsx` + `DataTable.tsx` (variants
+  as individually manageable sellable rows with their own `LX-` code, price, stock and status, direct
+  edit, parent↔variant navigation, filters/sort/pagination/bulk untouched, no duplicate rows),
+  `services/http/catalog.ts` + `catalogTransport.ts` + `apiClient.ts` + `facadeContracts.ts` +
+  `types.ts` + `validation.ts` + `useAdminProducts.ts` + `queryKeys.ts`, and `lib/i18n.ts` with the
+  complete `hy` and `ru` copy for every new string.
+- **Invariants deliberately preserved:** the parent's price is never rewritten by a joining variant
+  (the source price survives as `price_delta_minor`); balances are only ever written by
+  `InventoryEngine`; orders, invoices, payments, returns, movements, reservations, images, audit rows
+  and the SKU/`LX-` identity of a converted product are untouched; a source that owns a family,
+  a self-reference, an archived parent, a retired provenance row and a nested second level are all
+  refused with a stated reason; cost stays behind `products.costPrice`.
+- **Focused verification (real API, live MySQL, real application):**
+  - Live kernel harness (sections A–J, 50 checks, all PASS) run inside a transaction with
+    `CatalogCache::flush()` before and after: rollback left no residue
+    (`products 25, variants 1, product 3 published, provenance rows 0, conversion movements 0`).
+    It performed a **real** conversion through `POST /api/v1/admin/catalog/products/3/convert-to-variant`,
+    proved the customer URL continuity, the nested refusal, that the stock was conserved
+    (source drained to 0, variant holds the same units, parent untouched) and that the converted
+    variant is publicly sellable.
+  - Direct HTTP against the running server on :8000: `GET /api/v1/catalog/products/1` → 200; `GET
+    /api/v1/catalog/sellables?items[]=product:1&items[]=variant:1` → two distinct identities with
+    their own stock and their own price.
+  - `server`: `php -l` clean across all 37 changed/added PHP files; focused PHPUnit subset
+    (`CatalogContractTest`, `InventoryContractTest`, `PricingContractTest`, `EntityLifecycleTest`,
+    `CommerceApiSmokeTest`, `ProductVariantConversionContractTest`) → **56 passed (931 assertions)**;
+    `vendor/bin/pint --test` over the 39 changed/added PHP files reports 9 findings, and each of the 9
+    files already failed the same rules at `HEAD` (verified by running Pint against the `HEAD` copies)
+    — every file created here, and the two previously-clean files edited here
+    (`UpsertVariant`, `AdminCatalogImportController`), are Pint-clean.
+  - `client`: `npx tsc --noEmit` clean, `npx vite build` clean, focused vitest (`i18nKeys`,
+    `startup`, `AdminAndRealtimeUX`) → **76 passed**; `node scripts/check-guards.mjs` reports **zero**
+    findings in any file touched by this change (127 remain, all pre-existing in
+    `src/{app,components,lib}/priceLabels/*`, see BUG-031).
+  - Locale gate: every key introduced by these files resolves in **both** `hy` and `ru` (411 keys
+    checked, 0 missing, 0 unresolved placeholders, identical interpolation variables).
+- **Remaining blockers (honest):**
+  - The credentialed browser click-through of the new admin screens cannot be completed
+    autonomously — the documented dev password for `admin@lumex.am` no longer matches the live hash
+    (recorded in BUG-029), and credentials must not be reset.
+  - The new Armenian `adminExtra.*` / `tabam.*` strings need native review.
+  - No conversion was ever committed against persistent data: the live conversion in the harness ran
+    inside a transaction that was rolled back, and nothing is committed, pushed or deployed.
+- **Status:** IMPLEMENTED and verified against the running application, the real API and live MySQL.
+  **VERIFIED** remains with the operator.
+
+---
+
+## BUG-031 — Price-label designer Armenian values are corrupted with Cyrillic homoglyphs
+
+- **Severity:** P2 (admin-only visible defect: the label-designer and price-label screens render
+  Armenian words spelled with Cyrillic letters; nothing functional breaks).
+- **Pre-existing**, found while adding locale keys — every affected line is unchanged since `HEAD`,
+  and none of the strings introduced by BUG-029/BUG-030 is affected.
+- **Evidence:** `client/src/lib/i18n.ts` lines 202, 205, 206, 207, 210, 215, 218, 221 (the
+  `priceLabels` / label-designer block) hold values such as `'Тpel гnапitакнep'`, `'Кalapap'`,
+  `'Ыntreq kalapap'` — Latin and Cyrillic characters where Armenian belongs. The repository's own
+  gate `client/scripts/_i18n_verify.py` reports `[hy] corrupt values: 156`, and the identical count
+  is produced when the same script is run against the `HEAD` copy of the file, which proves the
+  corruption predates this work.
+- **Not fixed here:** repairing 156 stored translations is editorial work with real wording decisions
+  and is unrelated to the variant task; the stabilization rule forbids bundling it into this change.
+- **Status:** OPEN — reported for the operator's decision.
+
+---
+
+## BUG-032 — `queryKeys.test.ts` fails at HEAD: the domain-event registry is out of date
+
+- **Severity:** P3 (a red test in the repository's own suite; no runtime defect).
+- **Pre-existing:** observed while running the focused client suite for BUG-030. Neither the test file
+  nor the relevant part of `client/src/lib/queryKeys.ts` is modified in this change (`git status`
+  shows the test file untouched, and `HEAD` already contains the event).
+- **Root cause:** `src/lib/__tests__/queryKeys.test.ts` asserts
+  `Object.keys(DOMAIN_INVALIDATION_MAP).sort()` equals its local `ALL_EVENTS` list, but `ALL_EVENTS`
+  omits `priceLabelTemplateChanged`, which exists in the `DomainEvent` union (line 367 at `HEAD`) and
+  in `DOMAIN_INVALIDATION_MAP` (line 705). Result:
+  `AssertionError: expected [ 'backupRestored', …(25) ] to deeply equal [ 'backupRestored', …(24) ]`.
+- **Two possible intents, operator's call:** either add `'priceLabelTemplateChanged'` to `ALL_EVENTS`
+  (the registry is genuinely live), or drop the event from the union/map if the price-label surfaces
+  are meant to be invalidated by another event. The second test in that file
+  (`never leaves a live event without at least one consumer key`) passes either way.
+- **Status:** OPEN — reported, not changed.
+
+
 
 

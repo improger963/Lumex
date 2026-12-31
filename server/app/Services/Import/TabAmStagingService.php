@@ -39,6 +39,12 @@ final class TabAmStagingService
 {
     public const RUN_STATUSES = ['queued', 'processing', 'paused', 'awaiting_approval', 'completed', 'failed', 'cancelled'];
 
+    /**
+     * A `processing` run whose claim is older than this has no live worker behind it
+     * (crash, restart, failed job) and is safe to hand back to the queue.
+     */
+    private const STALE_CLAIM_MINUTES = 5;
+
     public function __construct(private readonly ProductImporter $importer) {}
 
     /**
@@ -99,7 +105,156 @@ final class TabAmStagingService
             'declaredCards' => (int) TabamStagingPage::query()->sum('cards'),
             'coverage' => $coverage,
             'batchSize' => (int) config('lumex.catalog.tabam.batch_size', 10),
+            'markupPercent' => (int) config('lumex.catalog.tabam.markup_percent', 40),
+            'approvalCap' => (int) config('lumex.catalog.tabam.batch_size', 10) * 4,
         ];
+    }
+
+    /**
+     * Server-side paginated staging table for the ALL tab — the durable offline
+     * view that works with any supplier connectivity. Rows carry only what the
+     * private dataset verified plus real reconciled values (detail URL, image);
+     * nothing is fabricated. Cost-bearing figures are present only for actors
+     * holding products.costPrice (§6), and the proposed selling price is computed
+     * through the same server money authority the preview/persist path uses, so
+     * the table and the queued group can never disagree.
+     *
+     * @param  array{q?: string|null, state?: string|null, category?: int|null, url?: string|null, page?: int, per_page?: int}  $filters
+     * @return array{data: list<array<string, mixed>>, total: int, page: int, perPage: int, run: array<string, mixed>|null}
+     */
+    public function rows(array $filters, bool $canCost): array
+    {
+        $markup = (int) config('lumex.catalog.tabam.markup_percent', 40);
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $perPage = min(100, max(5, (int) ($filters['per_page'] ?? 25)));
+
+        $run = $this->openRun();
+        $preview = $run !== null
+            ? $run->rows()->get(['id', 'source_ref', 'review_state', 'status'])
+                ->mapWithKeys(fn ($r) => [(string) $r->source_ref => [
+                    'importRowId' => (string) $r->id,
+                    'reviewState' => (string) ($r->review_state ?? 'eligible'),
+                    'status' => (string) $r->status,
+                ]])->all()
+            : [];
+
+        $query = TabamStagingRow::query()
+            ->when(($filters['state'] ?? null) === 'candidate', fn ($q) => $q->where('state', 'candidate'))
+            ->when(($filters['state'] ?? null) === 'review', fn ($q) => $q->where('state', 'review'))
+            ->when(($filters['state'] ?? null) === 'existing', fn ($q) => $q->where('state', 'existing'))
+            ->when(($filters['category'] ?? null) !== null, fn ($q) => $q->where('category_hint_id', (int) $filters['category']))
+            // The source section is present on every staged row, so the category filter
+            // works on the whole dataset; `category` (a resolved LUMEX hint) only exists
+            // for the minority of sections that have a counterpart in our tree.
+            ->when(trim((string) ($filters['section'] ?? '')) !== '', fn ($q) => $q->where('category_name', trim((string) $filters['section'])))
+            ->when(($filters['url'] ?? null) === 'missing', fn ($q) => $q->whereNull('source_url'))
+            ->when(($filters['url'] ?? null) === 'resolved', fn ($q) => $q->whereNotNull('source_url'))
+            ->when(($filters['q'] ?? null) !== null && trim((string) $filters['q']) !== '', function ($q) use ($filters) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], trim((string) $filters['q'])).'%';
+                $q->where(fn ($w) => $w
+                    ->where('sku', 'like', $like)
+                    ->orWhere('tab_code', 'like', $like)
+                    ->orWhere('name_hy', 'like', $like)
+                    ->orWhere('name_ru', 'like', $like)
+                    ->orWhere('brand_name', 'like', $like));
+            });
+
+        $total = (clone $query)->count();
+        $rows = $query->orderBy('row_index')->forPage($page, $perPage)->get();
+
+        $data = [];
+        foreach ($rows as $row) {
+            $key = $this->keyFor($row);
+            $proposed = null;
+            if ($row->cost_minor !== null && $row->cost_minor > 0) {
+                $costMoney = Money::fromMinorUnits((int) $row->cost_minor);
+                $proposed = intdiv($costMoney->add($costMoney->percentOf($markup * 100))->minorUnits, 100);
+            }
+
+            $data[] = [
+                'id' => (int) $row->id,
+                'rowIndex' => (int) $row->row_index,
+                'batchNo' => $row->batch_no,
+                'tabCode' => $row->tab_code,
+                'sku' => $row->sku,
+                'nameHy' => $row->name_hy,
+                'nameRu' => $row->name_ru,
+                'brand' => $row->brand_name,
+                'categoryName' => $row->category_name,
+                'categoryHintId' => $row->category_hint_id,
+                'sourceUrl' => $row->source_url,
+                'imageUrl' => $row->image_url,
+                'enrichError' => $row->enrich_error,
+                'parentSku' => $row->parent_sku,
+                'colorHy' => $row->color_hy,
+                'state' => $row->state,
+                'reason' => $row->reason,
+                'conflictFlags' => (array) ($row->conflict_flags ?? []),
+                'dbMatch' => $row->db_check !== null,
+                'priceAmd' => $proposed,
+                'costAmd' => $canCost && $row->cost_minor !== null ? intdiv((int) $row->cost_minor, 100) : null,
+                'listAmd' => $canCost && $row->list_minor !== null ? intdiv((int) $row->list_minor, 100) : null,
+                'preview' => $preview[$key] ?? null,
+            ];
+        }
+
+        $runOut = null;
+        if ($run !== null) {
+            $state = (array) $run->source_state;
+            $runOut = [
+                'id' => (string) $run->id,
+                'status' => (string) $run->status,
+                'cursor' => (int) ($state['cursor'] ?? 0),
+                'groupsDone' => (int) ($state['groups_done'] ?? 0),
+                'eligibleTotal' => (int) ($state['eligible_total'] ?? 0),
+                'heldTotal' => (int) ($state['held_total'] ?? 0),
+                'skippedTotal' => (int) ($state['skipped_total'] ?? 0),
+                'paused' => (bool) ($state['paused'] ?? false),
+                'cancelled' => (bool) ($state['cancelled'] ?? false),
+                'exhausted' => (bool) ($state['exhausted'] ?? false),
+                'lastError' => $state['last_error'] ?? null,
+            ];
+        }
+
+        return [
+            'data' => $data,
+            // Filter facet: the TAB.am sections actually present in the staged dataset,
+            // so the table filter is driven by real data rather than the whole tree.
+            // `hintId` is carried for information only and is null when a section has no
+            // resolved LUMEX counterpart — never guessed here.
+            'categories' => TabamStagingRow::query()
+                ->selectRaw('category_name as name, count(*) as c, min(category_hint_id) as hint_id')
+                ->whereNotNull('category_name')
+                ->groupBy('category_name')
+                ->orderBy('category_name')
+                ->limit(200)
+                ->get()
+                ->map(fn ($r) => [
+                    'id' => (string) $r->name,
+                    'name' => (string) $r->name,
+                    'count' => (int) $r->c,
+                    'hintId' => $r->hint_id !== null ? (int) $r->hint_id : null,
+                ])
+                ->all(),
+            'total' => $total,
+            'page' => $page,
+            'perPage' => $perPage,
+            'run' => $runOut,
+        ];
+    }
+
+    /**
+     * The single open (or most recent still-pending) staging run the table should
+     * attach preview state to — the same query startRun() guards on.
+     */
+    public function openRun(): ?ProductImport
+    {
+        return ProductImport::query()
+            ->where('source_kind', 'tabam')
+            ->where('source_state->pipeline', 'staging')
+            ->whereIn('status', ['queued', 'processing', 'paused', 'awaiting_approval'])
+            ->latest('id')
+            ->first();
     }
 
     /**
@@ -118,11 +273,37 @@ final class TabAmStagingService
             ->first();
         if ($existing !== null) {
             // One open staging run at a time — the UI continues it instead of
-            // spawning a second walk with a competing cursor.
-            return $existing;
+            // spawning a second walk with a competing cursor. "Continue" must be
+            // real: a run that is idle (awaiting_approval) or whose worker claim
+            // has gone stale (crashed mid-batch) is re-queued and dispatched, so
+            // the button can never answer with a silent no-op. A live claim is
+            // left untouched, otherwise two workers would walk one cursor.
+            $state = (array) $existing->source_state;
+            $paused = ($state['paused'] ?? false) === true;
+            $staleClaim = $existing->status === 'processing'
+                && ($existing->started_at === null || $existing->started_at->lt(now()->subMinutes(self::STALE_CLAIM_MINUTES)));
+
+            if (! $paused && ($existing->status === 'awaiting_approval' || $staleClaim)) {
+                $existing->forceFill(['status' => 'queued'])->save();
+                \App\Jobs\ProcessTabAmStagingBatch::dispatch((int) $existing->id);
+            }
+
+            return $existing->fresh();
         }
 
-        $import = ProductImport::query()->create([
+        $import = $this->createRun($actor, array_filter($filters));
+
+        \App\Jobs\ProcessTabAmStagingBatch::dispatch((int) $import->id);
+
+        return $import;
+    }
+
+    /**
+     * Open the single durable staging run record without dispatching a walk.
+     */
+    private function createRun(User $actor, array $filters = []): ProductImport
+    {
+        return ProductImport::query()->create([
             'filename' => 'tabam:staging:catalog-review',
             'format' => 'tabam',
             'mode' => 'create',
@@ -141,15 +322,80 @@ final class TabAmStagingService
                 'eligible_total' => 0,
                 'skipped_total' => 0,
                 'held_total' => 0,
-                'filters' => array_filter($filters),
+                'filters' => $filters,
             ],
             'disk' => 'private',
             'initiated_by' => $actor->id,
         ]);
+    }
 
-        \App\Jobs\ProcessTabAmStagingBatch::dispatch((int) $import->id);
+    /**
+     * Prepare an explicit operator selection for review through the SAME classify +
+     * persist path the queued group walk uses: one identity, one duplicate rule,
+     * one money computation, so a hand-picked batch and an automatic group can
+     * never disagree or duplicate each other. Already-persisted identities simply
+     * return their existing review row. No catalog write happens here — approval
+     * stays a separate, deliberate verb (§14).
+     *
+     * @param  list<int>  $stagingIds
+     * @return array{rows: list<array<string, mixed>>, prepared: int, run: string}
+     */
+    public function stageSelected(User $actor, array $stagingIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(static fn ($v) => (int) $v, $stagingIds))));
+        if ($ids === []) {
+            throw new \App\Exceptions\ApiException(422, 'TABAM_SELECTION_EMPTY', __('catalog.errors.TABAM_SELECTION_EMPTY'));
+        }
+        $cap = (int) config('lumex.catalog.tabam.batch_size', 10) * 4;
+        if (count($ids) > $cap) {
+            throw new \App\Exceptions\ApiException(422, 'TABAM_SELECTION_TOO_LARGE', __('catalog.errors.TABAM_SELECTION_TOO_LARGE'));
+        }
 
-        return $import;
+        $markup = (int) config('lumex.catalog.tabam.markup_percent', 40);
+        $import = $this->openRun() ?? $this->createRun($actor);
+        $persisted = $import->rows()->whereNotNull('source_ref')->pluck('source_ref')->flip();
+        $rowNumber = (int) $import->rows()->max('row_number');
+        $out = [];
+        $prepared = 0;
+
+        foreach (TabamStagingRow::query()->whereIn('id', $ids)->orderBy('row_index')->get() as $row) {
+            $key = $this->keyFor($row);
+            if (isset($persisted[$key])) {
+                $existingRow = $import->rows()->where('source_ref', $key)->first(['id', 'review_state', 'status']);
+                $out[] = [
+                    'stagingId' => (int) $row->id,
+                    'importRowId' => (string) $existingRow?->id,
+                    'reviewState' => (string) ($existingRow?->review_state ?? 'eligible'),
+                    'status' => (string) ($existingRow?->status ?? 'pending'),
+                    'reused' => true,
+                ];
+                continue;
+            }
+
+            $outcome = $this->classify($row, $import, $markup, ++$rowNumber, $persisted);
+            $persisted[$key] = true;
+            $prepared++;
+            $made = $import->rows()->where('source_ref', $key)->first(['id', 'review_state', 'status']);
+            $out[] = [
+                'stagingId' => (int) $row->id,
+                'importRowId' => (string) $made?->id,
+                'reviewState' => $outcome,
+                'status' => (string) ($made?->status ?? 'pending'),
+                'reused' => false,
+            ];
+        }
+
+        // Totals are recomputed from the persisted rows so the run readout stays
+        // truthful for both walkers; the status is left untouched on purpose —
+        // flipping a live 'queued'/'processing' claim would wedge the worker.
+        $state = (array) $import->fresh()->source_state;
+        $state['prepared_total'] = (int) ($state['prepared_total'] ?? 0) + $prepared;
+        $import->forceFill([
+            'source_state' => $state,
+            'total_rows' => (int) $import->rows()->count(),
+        ])->save();
+
+        return ['rows' => $out, 'prepared' => $prepared, 'run' => (string) $import->id];
     }
 
     /**
@@ -454,7 +700,7 @@ final class TabAmStagingService
             'batch_no' => $row->batch_no,
             'tab_list_amd' => $row->list_minor !== null ? $row->list_minor / 100 : null,
             'csv_price_amd' => $row->price_minor !== null ? $row->price_minor / 100 : null,
-            'images' => [],                             // images are not supplied; never fabricated
+            'images' => $row->image_url !== null ? [$row->image_url] : [], // real reconciled gallery only; never fabricated
             'description_hy' => $row->description_hy,
             'description_ru' => $row->description_ru,
             'note' => $note,

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\Catalog\DeleteVariant;
 use App\Actions\Catalog\UpsertVariant;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProductVariantRequest;
 use App\Http\Resources\ProductVariantResource;
@@ -33,7 +34,14 @@ final class AdminProductVariantController extends Controller
     {
         $this->authorize('view', $product);
 
-        $variants = $product->variants()->orderBy('sort_order')->orderBy('id')->get();
+        $variants = $product->variants()
+            // The admin editor shows each variant's own specification overrides, so the
+            // typed rows (and the option they point at) are loaded with the family
+            // instead of per row — Model::shouldBeStrict forbids the lazy read.
+            ->with(['attributeValues.attribute.options', 'attributeValues.option'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
         // Same gating as the product projection: the per-variant purchase cost
         // appears only for actors holding products.costPrice.
         $admin = $request->user()->canPermission('products.costPrice');
@@ -50,6 +58,7 @@ final class AdminProductVariantController extends Controller
         $this->authorize('update', $product);
 
         $variant = $this->upsert->handle($actor, $product, null, $request->validated());
+        $variant->load(['attributeValues.attribute.options', 'attributeValues.option']);
 
         return response()->json(
             ProductVariantResource::make($variant, $actor->canPermission('products.costPrice'))->resolve($request),
@@ -62,8 +71,10 @@ final class AdminProductVariantController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $this->authorize('update', $product);
+        $this->assertOwned($product, $variant);
 
         $updated = $this->upsert->handle($actor, $product, $variant, $request->validated());
+        $updated->load(['attributeValues.attribute.options', 'attributeValues.option']);
 
         return response()->json(
             ProductVariantResource::make($updated, $actor->canPermission('products.costPrice'))->resolve($request),
@@ -75,9 +86,22 @@ final class AdminProductVariantController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $this->authorize('update', $product);
+        $this->assertOwned($product, $variant);
 
         $this->delete->handle($actor, $product, $variant);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Nested route binding resolves the variant by its global primary key, so the
+     * pair has to be verified here: otherwise a request addressed at one product
+     * could rewrite or delete a variant belonging to another family (§12).
+     */
+    private function assertOwned(Product $product, ProductVariant $variant): void
+    {
+        if ((int) $variant->product_id !== (int) $product->id) {
+            throw new ApiException(404, 'NOT_FOUND', __('catalog.errors.NOT_FOUND'));
+        }
     }
 }

@@ -49,7 +49,7 @@ final class ProductImportResource extends JsonResource
             'createdAt' => $i->created_at?->toIso8601String(),
             // Only present on a single-import read where rows were eager-loaded.
             'rows' => $i->relationLoaded('rows')
-                ? $i->rows->map(fn ($r) => $this->row($r, $request))->all()
+                ? $i->rows->map(fn ($r) => $this->row($r, $request, (string) ($i->source_kind ?? '')))->all()
                 : null,
         ], fn ($v) => $v !== null);
     }
@@ -90,7 +90,7 @@ final class ProductImportResource extends JsonResource
      *
      * @return array<string, mixed>
      */
-    private function row($r, Request $request): array
+    private function row($r, Request $request, string $sourceKind = ''): array
     {
         $canCost = $request->user()?->canPermission('products.costPrice') ?? false;
 
@@ -102,7 +102,10 @@ final class ProductImportResource extends JsonResource
             'errors' => $r->errors ?? [],
         ];
 
-        if (($r->import?->source_kind ?? null) !== 'tabam') {
+        // The parent source kind is passed in by toArray(): reaching it through the
+        // row's own `import` relation would lazy load it, which strict mode forbids
+        // and which used to turn every TAB.am preview read into a 500.
+        if ($sourceKind !== 'tabam') {
             // A file dry-run preview: expose just enough of the mapped row for the
             // importer table to show what would be written, with cost masked unless
             // the actor holds products.costPrice (§6). Status/errors are always sent.

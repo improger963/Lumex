@@ -1,0 +1,11 @@
+Prepare a LOCAL, read-only comparison for LUMEX. Stay on the current branch. Do not commit, push, create a branch, deploy, run seeders, send messages, change settings, submit requests that modify records or publish anything. Preserve all current lumex.am text, branding, slides, product names, prices, stock, URLs, identifiers, translations and legal pages.
+
+Use the current code and only an authorized local CMS/catalog export or already available read-only snapshot. If these are unavailable, mark the affected records unverified. Do not fetch credentials or attempt to bypass access controls. Do not treat frontend fallback text or the committed defaults as a live export.
+
+Read 01-drafts.json as editorial input, never a request body. Match page:payment-info, page:warranty and page:cookies by the existing CMS key and slug. Only assess data.body.hy and data.body.ru. Read client/src/hooks/useContent.ts, app/public/CmsPage.tsx and the current rich text schema before comparing. Preserve all other content, in particular /legal/*, custom fields, media, revisions, and explicit clears. Compare each locale independently. A blank public page is evidence for review, never proof of a missing field. Skip unverified, intentionally empty, overridden, nonempty, ambiguous, archived or newer records.
+
+For product descriptions match exact unique base SKU, brand VIEIR and slug. Check client/src/app/public/ProductPage.tsx and the current product resource. V343562-C is a black variant of V343562 and shares its description in the reviewed version. Do not create a separate product, assign a new color, or overwrite V283562. Only suggest content when the native locale value is verified empty. Do not alter names, SEO, slugs, pricing, variants or status.
+
+Keep 02–07 as reference. Never import them, particularly the historical Git fallback addresses and contacts. 08-admin-hy.patch is an optional independent translation proposal. Only run git apply --check on it from the repository root, without applying it. Verify that the changed keys are confined to hy.translation.tabam and hy.translation.priceLabels. Do not run the full test suite.
+
+Return a local review table with key, locale, field, source revision, proposed value, and one of KEEP / EMPTY-REVIEW / UNVERIFIED / CONFLICT. Do not output private data or tokens. No production changes.

@@ -10,6 +10,7 @@ use App\Exceptions\ApiException;
 use App\Models\AttributeDefinition;
 use App\Models\CategoryAttribute;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Support\AttributeValueResolver;
 use App\Support\CatalogCache;
@@ -62,6 +63,12 @@ final class UpsertProduct
             $this->assertIdentifierFree(Product::class, 'sku', $sku, 'sku', 'SKU_TAKEN', $product?->id, [
                 'slug' => 'slug',
             ]);
+            // Sellable identity is shared across families: a variant already answering
+            // to this article number would make the new product indistinguishable from
+            // it to `SellableItems::resolveBySku()`, scanning and imports.
+            if (ProductVariant::query()->where('sku', $sku)->exists()) {
+                throw new ApiException(409, 'SKU_TAKEN', __('catalog.errors.SKU_TAKEN'));
+            }
 
             if (! $isCreate) {
                 $this->guardVersion((int) $product->version, $input['expectedVersion'] ?? null);

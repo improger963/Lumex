@@ -222,6 +222,11 @@ class Product extends Model
      * points at, or null when the text is not an internal code at all (e.g. a
      * manufacturer article number, which lives in `sku` and is never
      * `LX-`-formatted by this system).
+     *
+     * Codes inside the variant band (ProductVariant::CODE_BAND) deliberately
+     * answer null: product and variant primary keys overlap, so without the
+     * guard `LX-1000001` would resolve to product 990002 and hand an operator
+     * typing a variant code the wrong record.
      */
     public static function idFromInternalCode(string $code): ?int
     {
@@ -229,7 +234,20 @@ class Product extends Model
             return null;
         }
         $id = (int) $m[1] - 9999;
+        if ($id >= ProductVariant::CODE_BAND) {
+            return null;
+        }
 
         return $id >= 1 ? $id : null;
+    }
+
+    /**
+     * The variant an `LX-<n>` code inside the variant band points at, or null.
+     * Kept beside the product resolver so a single typed or scanned code can be
+     * routed to exactly one sellable without guessing which family it came from.
+     */
+    public static function variantIdFromInternalCode(string $code): ?int
+    {
+        return ProductVariant::idFromInternalCode($code);
     }
 }

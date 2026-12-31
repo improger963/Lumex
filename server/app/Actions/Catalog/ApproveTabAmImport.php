@@ -229,6 +229,12 @@ final class ApproveTabAmImport
         if ($parent === null) {
             return $this->fail($row, $d, __('catalog.errors.TABAM_PARENT_UNCONFIRMED'));
         }
+        // The importer is held to the SAME parent eligibility rules as the admin form
+        // and the conversion dialog: no archived family, no nested variant family.
+        $parentBlockers = VariantParentRules::blockers($parent);
+        if ($parentBlockers !== []) {
+            return $this->fail($row, $d, (string) __('catalog.errors.'.$parentBlockers[0]));
+        }
 
         // Attaching to an already-published parent could expose it or move its
         // price — stage the row instead unless it is one of our safe drafts.

@@ -81,7 +81,7 @@ export function validateProductAttributes(definitions: CategoryProductAttribute[
 // Native <input type="color"> needs a 7-char #rrggbb; a stored option hex may be
 // bare ("rrggbb") or unset. Fall back to a neutral grey placeholder (never a real
 // product colour) so the picker always has a valid starting value.
-function swatchInput(value: string | null | undefined): string {
+export function swatchInput(value: string | null | undefined): string {
   const raw = (value ?? '').trim();
   const withHash = raw === '' ? '' : raw.startsWith('#') ? raw : `#${raw}`;
   return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash : `#${'888888'}`;

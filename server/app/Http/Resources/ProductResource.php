@@ -72,7 +72,9 @@ class ProductResource extends JsonResource
             'slug' => $p->slug,
             'sku' => $variant?->sku ?? $p->sku,
             'manufacturerModel' => $p->manufacturer_model,
-            'barcode' => $p->barcode,
+            // A variant card answers with the variant's own scannable identity; the
+            // parent barcode only applies to the base sellable (§8).
+            'barcode' => $variant?->barcode ?? $p->barcode,
             'gtin' => $p->gtin,
             'name' => $this->displayName($variant),
             'description' => $p->localized('description'),
@@ -118,7 +120,7 @@ class ProductResource extends JsonResource
             'specs' => $this->specs($request),
             'attributes' => $this->resolvedAttributes($variant),
             'variants' => $variant === null && $p->relationLoaded('variants')
-                ? $p->variants->map(fn (ProductVariant $item): array => ProductVariantResource::make($item)->resolve($request)
+                ? $p->variants->map(fn (ProductVariant $item): array => ProductVariantResource::make($item, $this->admin)->resolve($request)
                     + [
                         'label' => $this->variantLabel($item),
                         'images' => ProductImageResource::collection($this->imagesFor($item))->resolve($request),
@@ -150,6 +152,11 @@ class ProductResource extends JsonResource
         // never by the client asking (§15).
         if ($this->admin) {
             $payload['status'] = $p->status->value;
+            // How many sellable configurations the family currently holds. The
+            // directory renders this as the variant badge and the parent picker uses it
+            // to show what joining a family means; it is read from the eager-loaded
+            // relation, so no row is queried per product.
+            $payload['variantCount'] = $p->relationLoaded('variants') ? $p->variants->count() : null;
             // The directory's stable record code — derived from the immutable
             // primary key via Product::internalCode(), the one authoritative
             // implementation (§1, LX-<id + 9999>). Never the raw id, never a
@@ -270,16 +277,9 @@ class ProductResource extends JsonResource
                 if (! $value->relationLoaded('attribute')) {
                     continue;
                 }
-                $out[$value->attribute->code] = match ($value->value_type) {
-                    AttributeType::Boolean => $value->value_bool,
-                    AttributeType::Select => $value->relationLoaded('option') ? $value->option?->value : null,
-                    AttributeType::MultiSelect => $value->attribute->relationLoaded('options')
-                        ? $value->attribute->options->whereIn('id', $value->value_multi ?? [])->pluck('value')->all() : [],
-                    AttributeType::Integer => $value->value_number !== null ? (int) $value->value_number : null,
-                    AttributeType::Decimal => $value->value_number !== null ? (float) $value->value_number : null,
-                    AttributeType::Measurement => ['value' => $value->value_number !== null ? (float) $value->value_number : null, 'text' => $value->value_text, 'unit' => $value->value_unit],
-                    default => $value->value_text ?? $value->value_number,
-                };
+                // Decoded by the row itself: the one representation shared with the
+                // admin variant projection, so an editor prefills what a write sends.
+                $out[$value->attribute->code] = $value->rawValue();
             }
         }
 

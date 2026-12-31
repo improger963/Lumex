@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\ProductImport;
 use App\Models\ProductImportRow;
 use App\Models\TabamStagingPage as TabamStagingPageRecord;
+use App\Models\TabamStagingRow;
 use App\Models\TabamSeen;
 use App\Services\Catalog\ProductImporter;
 use App\Support\MoneyParser;
@@ -99,7 +100,7 @@ final class TabAmIngestService
 
         foreach (array_slice($cards, $startCursor) as $card) {
             $processedUrls[] = $card['url'];
-            $article = $this->extractor->extractArticle($card['title']);
+            $article = $this->extractor->extractArticle($this->displayName($card));
 
             // No resolvable manufacturer article → hold for review, never guess a SKU.
             if ($article === null) {
@@ -197,6 +198,7 @@ final class TabAmIngestService
         $card = [
             'url' => $url,
             'title' => $title,
+            'name' => $title,
             'tab_code' => $this->extractor->extractTabCode($title) ?? ($detail['attributes']['code'] ?? null),
             'price_major' => $this->extractor->extractDiscountedPrice($title),
         ];
@@ -245,8 +247,32 @@ final class TabAmIngestService
         $maxDepth = max(1, (int) ($cfg['discover_max_depth'] ?? 3));
 
         $state = (array) ($import->source_state ?? []);
-        $queue = $state['queue'] ?? [['url' => (string) $import->source_url, 'label' => 'root', 'depth' => 0]];
-        $visitedSections = array_fill_keys($state['sections_done'] ?? [], true);
+        $stored = array_values((array) ($state['queue'] ?? []));
+        $done = array_values((array) ($state['sections_done'] ?? []));
+        // The run is created with an empty queue, so an empty array (not only a missing
+        // key) is what "nothing has been seeded yet" looks like — `??` never fires there
+        // and the walk used to exit instantly while still reporting success. Only a run
+        // that has never visited a section bootstraps from the source URL; a finished
+        // walk stays finished instead of rescanning from the root.
+        $visitedSections = array_fill_keys($done, true);
+        $queue = $stored !== []
+            ? $stored
+            : ($done === [] ? [['url' => (string) $import->source_url, 'label' => 'root', 'depth' => 0]] : []);
+        // Every tab.am listing page renders the complete section navigation, so the same
+        // sibling is offered again on each page of a section. Without an enqueued set the
+        // queue grew into hundreds of duplicate entries for a handful of real sections and
+        // was rewritten to storage after every page. Deduped on load as well, so a run that
+        // already accumulated the bloat sheds it instead of walking it again.
+        $enqueued = [];
+        $queue = array_values(array_filter($queue, function (array $item) use (&$enqueued, $visitedSections): bool {
+            $url = (string) ($item['url'] ?? '');
+            if ($url === '' || isset($visitedSections[$url]) || isset($enqueued[$url])) {
+                return false;
+            }
+            $enqueued[$url] = true;
+
+            return true;
+        }));
         $pages = (int) ($state['pages_seen'] ?? 0);
         $cardsTotal = (int) ($state['cards_seen'] ?? 0);
         $sections = array_keys($visitedSections);
@@ -280,8 +306,10 @@ final class TabAmIngestService
                     // nested sections reachable from this listing
                     if (($section['depth'] ?? 0) < $maxDepth) {
                         foreach ($this->extractor->parseSectionLinks($html, $pageUrl) as $link) {
-                            if (! isset($visitedSections[$link['url']])) {
-                                $queue[] = ['url' => $link['url'], 'label' => $link['label'], 'depth' => (int) ($section['depth'] ?? 0) + 1];
+                            $linkUrl = (string) ($link['url'] ?? '');
+                            if ($linkUrl !== '' && ! isset($visitedSections[$linkUrl]) && ! isset($enqueued[$linkUrl])) {
+                                $enqueued[$linkUrl] = true;
+                                $queue[] = ['url' => $linkUrl, 'label' => $link['label'], 'depth' => (int) ($section['depth'] ?? 0) + 1];
                             }
                         }
                     }
@@ -339,14 +367,22 @@ final class TabAmIngestService
         ?int $categoryHint,
         array $note,
     ): void {
-        $title = (string) $card['title'];
+        $title = $this->displayName($card);
         $color = $article !== null ? $this->extractor->extractColor($title) : null;
         $costMajor = $card['price_major'] ?? null;
+        // The live listing card is the price authority. Detail pages render their own
+        // price with script, so a single-product run arrives without one; the figure
+        // is then taken from the private supplier dataset on a FULL identity match
+        // (manufacturer article plus TAB code) — never on the TAB code alone, and
+        // never invented.
+        if (blank($costMajor)) {
+            $costMajor = $this->verifiedStagingCost($article, $card['tab_code'] ?? null);
+        }
 
         $fields = [
             'sku' => (string) ($article ?? ''),
             'name_hy' => $title,
-            'name_ru' => $title,
+            'name_ru' => $this->verifiedRussianTitle($card['tab_code']),
             'manufacturerModel' => (string) ($article ?? ''),
             'category' => $categoryHint !== null ? (string) $categoryHint : null,
             'category_id' => $categoryHint,
@@ -357,7 +393,6 @@ final class TabAmIngestService
             'tab_code' => $card['tab_code'],
             'parent_sku' => null, // confirmed only at approval; never prefix-inferred
             'color_hy' => $color,
-            'color_ru' => $color,
             'source_position' => $rowNumber,
             'tab_list_amd' => $costMajor,
             'images' => $detail['images'] ?? [],
@@ -385,7 +420,11 @@ final class TabAmIngestService
         if ($detail !== null && ! empty($detail['description_hy'])) {
             $fields['name_hy'] = $title;
             $fields['description_hy'] = $detail['description_hy'];
-            $fields['description_ru'] = $detail['description_ru'] ?? $detail['description_hy'];
+            // The Russian description is only ever the real Russian text. Copying
+            // the Armenian one into it would put untranslated content in the RU locale.
+            if (! empty($detail['description_ru'])) {
+                $fields['description_ru'] = $detail['description_ru'];
+            }
         }
 
         ProductImportRow::query()->create([
@@ -399,6 +438,84 @@ final class TabAmIngestService
             'status' => 'pending',
             'payload' => ['fields' => array_filter($fields, static fn ($v) => $v !== null && $v !== ''), 'attributes' => [], 'meta' => $meta],
         ]);
+    }
+
+    /**
+     * @var array<string, string|null>
+     */
+    private array $ruTitleCache = [];
+
+    /**
+     * @var array<string, string|null>
+     */
+    private array $costCache = [];
+
+    /**
+     * Discounted supplier cost (major AMD units) for a product the private staging
+     * export already prices. Requires sku AND TAB code to agree, so a colliding TAB
+     * code can never borrow another product's price.
+     */
+    private function verifiedStagingCost(?string $article, ?string $tabCode): ?string
+    {
+        if ($article === null || $article === '' || $tabCode === null || $tabCode === '') {
+            return null;
+        }
+        $key = $article.'|'.$tabCode;
+        if (array_key_exists($key, $this->costCache)) {
+            return $this->costCache[$key];
+        }
+
+        $costs = TabamStagingRow::query()
+            ->where('sku', $article)
+            ->where('tab_code', $tabCode)
+            ->whereNotNull('cost_minor')
+            ->where('cost_minor', '>', 0)
+            ->distinct()
+            ->limit(2)
+            ->pluck('cost_minor')
+            ->all();
+
+        return $this->costCache[$key] = (count($costs) === 1 ? (string) intdiv((int) $costs[0], 100) : null);
+    }
+
+    /**
+     * The Russian product name for a TAB code, taken only from the private staging
+     * dataset (the supplier catalog export that carries the real RU titles). The
+     * Armenian listing title is never copied into the RU field, and an ambiguous or
+     * missing code yields null so approval falls back to its own documented chain.
+     */
+    private function verifiedRussianTitle(?string $tabCode): ?string
+    {
+        if ($tabCode === null || $tabCode === '') {
+            return null;
+        }
+        if (array_key_exists($tabCode, $this->ruTitleCache)) {
+            return $this->ruTitleCache[$tabCode];
+        }
+
+        $names = TabamStagingRow::query()
+            ->where('tab_code', $tabCode)
+            ->whereNotNull('name_ru')
+            ->distinct()
+            ->limit(2)
+            ->pluck('name_ru')
+            ->all();
+
+        return $this->ruTitleCache[$tabCode] = (count($names) === 1 ? (string) $names[0] : null);
+    }
+
+    /**
+     * The product name a card carries. `title` is the full tile caption the extractor
+     * needs for the ԿՈԴ and the price; `name` is the clean heading text. Falling back
+     * keeps older cards working, but the haystack never becomes a product name.
+     *
+     * @param  array<string, mixed>  $card
+     */
+    private function displayName(array $card): string
+    {
+        $name = trim((string) ($card['name'] ?? ''));
+
+        return $name !== '' ? $name : trim((string) ($card['title'] ?? ''));
     }
 
     private function markSeen(string $url, ?string $article, ?string $tabCode, string $state, int $importId): void

@@ -7,8 +7,8 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '../../lib/queryKeys';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys, invalidateDomain } from '../../lib/queryKeys';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -19,6 +19,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Layers,
   Lock,
   Pencil,
   Plus,
@@ -34,10 +35,16 @@ import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ImageUploader } from '../../components/admin/ImageUploader';
-import { CategoryAttributeEditor, validateProductAttributes } from '../../components/admin/SpecEditor';
+import { CategoryAttributeEditor, swatchInput, validateProductAttributes } from '../../components/admin/SpecEditor';
 import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { QuickCategoryDialog } from '../../components/admin/QuickCategoryDialog';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
+import {
+  ParentProductPickerDialog,
+  ParentProductSummary,
+  ProductModeSelector,
+  type CreateMode,
+} from '../../components/admin/ProductParentPicker';
 import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
@@ -98,6 +105,8 @@ import type { BackendInventoryPicture } from '../../services/http/inventory';
 import {
   ApiError,
   type Locale,
+  type ParentCandidate,
+  type ProductAttributes,
   type ProductPayload,
   type ProductOperationRequest,
   type ProductVariant,
@@ -136,6 +145,14 @@ const EDITOR_TABS: ReadonlyArray<{ value: EditorTab; labelKey: string }> = [
   { value: 'seo', labelKey: 'admin.products.form.seoTitle' },
 ];
 
+/**
+ * Sections that actually apply to a variant (§3): it inherits delivery, SEO and the
+ * family's pricing/delivery promises from its parent and never owns a stock ledger of
+ * its own at creation time — inventory moves only through the existing inventory
+ * operation once the sellable exists.
+ */
+const VARIANT_TABS: ReadonlyArray<EditorTab> = ['general', 'images', 'specs'];
+
 /** Which tab owns a form field path — validation failures focus the field's tab. */
 const FIELD_TABS: ReadonlyArray<[pattern: RegExp, tab: EditorTab]> = [
   [/^attributes\./, 'specs'],
@@ -163,6 +180,19 @@ function variantCostInput(value: unknown): number | null {
   if (value === '' || value === null || value === undefined) return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * One inherited value (§3): rendered as text, never as a control, so an operator cannot
+ * mistake a parent's category, brand or price for something this edit will change.
+ */
+function InheritedField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <span className="block truncate text-caption font-semibold text-ink-muted">{label}</span>
+      <span className="block truncate text-body-sm font-medium text-ink">{value || '—'}</span>
+    </div>
+  );
 }
 
 function adjustmentReasonKey(reason: StockAdjustmentFormValues['reason']): string {
@@ -241,6 +271,8 @@ export function ProductFormPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const focusDiscount = searchParams.get('focus') === 'discount';
+  // Deep link from the directory's per-variant edit action (§6).
+  const focusVariantId = searchParams.get('variant') ?? '';
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -379,6 +411,44 @@ export function ProductFormPage() {
   const [variantDeleteTarget, setVariantDeleteTarget] = useState<ProductVariant | null>(null);
   const [variantSaving, setVariantSaving] = useState(false);
   const [variantDeleting, setVariantDeleting] = useState(false);
+  // Validation failures of the variant's own spec overrides, kept apart from the
+  // product form's attribute errors so the two editors never clear each other.
+  const [variantAttrErrors, setVariantAttrErrors] = useState<Record<string, string>>({});
+
+  // --- Unified creation (§1-§4) ---------------------------------------------
+  // The mode and the chosen parent live OUTSIDE react-hook-form on purpose: switching
+  // back to a standalone product must not discard what the operator already typed, and
+  // a parent is not a field of the record being edited. Only the values that carry over
+  // (name, SKU, barcode, price, cost, media, specs) are shared with the product form.
+  const [createMode, setCreateMode] = useState<CreateMode>('product');
+  const [parentCandidate, setParentCandidate] = useState<ParentCandidate | null>(null);
+  const [parentPickerOpen, setParentPickerOpen] = useState(false);
+  const [variantCreating, setVariantCreating] = useState(false);
+  // The three first-class variant axes; they become the server-derived combo_key.
+  const [variantAxes, setVariantAxes] = useState({ color: '', finish: '', size: '', colorHex: '' });
+  const queryClient = useQueryClient();
+  // A variant mode is only ever a creation flow: an existing product's own editor
+  // edits that product, and its variants tab already manages the family.
+  const variantMode = !isEdit && createMode === 'variant';
+  // The full parent read model supplies everything the variant inherits (§3) — the
+  // engine-resolved base price, category, brand, description, SEO and the parent's own
+  // spec values — from the one authoritative endpoint rather than a second projection.
+  const parentProductQuery = useAdminProduct(variantMode ? parentCandidate?.id ?? '' : '');
+  const parentProduct = parentProductQuery.data;
+  const parentBasePrice = parentProduct?.price ?? 0;
+
+  const clearParentSelection = () => {
+    setParentCandidate(null);
+    setVariantAxes({ color: '', finish: '', size: '', colorHex: '' });
+  };
+
+  const selectParent = (candidate: ParentCandidate) => {
+    setParentCandidate(candidate);
+    // The chosen family is the operator's answer to "which product is this a variant
+    // of", so the search state must not silently offer the previous one again.
+    setVariantAxes({ color: '', finish: '', size: '', colorHex: '' });
+  };
+
   const variantForm = useForm<ProductVariantFormValues>({
     resolver: zodResolver(productVariantSchema),
     defaultValues: { sku: '', color: '', finish: '', size: '', colorHex: '', price: 0, cost: null, isActive: true, images: [] },
@@ -429,6 +499,26 @@ export function ProductFormPage() {
 
   const categoryId = watch('categoryId');
   const attributes = watch('attributes') ?? {};
+
+  // Inheriting means adopting the parent's category, so the attribute definitions the
+  // operator edits below are exactly the family's and the variant overrides land on the
+  // same typed codes the storefront merges; the base price prefills the variant's own
+  // absolute price so a same-price variant needs no typing (§3).
+  useEffect(() => {
+    if (!variantMode || !parentProduct) return;
+    setValue('categoryId', parentProduct.categoryId ?? '', { shouldDirty: true });
+    setValue('brandId', parentProduct.brandId ?? '', { shouldDirty: true });
+    if (!form.getValues('originalPrice')) {
+      setValue('originalPrice', parentProduct.price, { shouldDirty: true });
+    }
+  }, [variantMode, parentProduct, setValue, form]);
+
+  // A section that does not apply to a variant must never stay mounted (or stay
+  // selected) just because the operator switched mode while browsing it.
+  useEffect(() => {
+    if (variantMode && !VARIANT_TABS.includes(activeTab)) setActiveTab('general');
+  }, [variantMode, activeTab]);
+
   const categoryAttributesQuery = useQuery({
     queryKey: queryKeys.admin.categoryAttributes(categoryId),
     queryFn: () => api.adminGetCategoryAttributes(categoryId),
@@ -645,7 +735,7 @@ export function ProductFormPage() {
   const watchedCost = watch('cost');
   const watchedMarkup = watch('markupPercent');
   const watchedOriginalPrice = watch('originalPrice');
-  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending || variantCreating;
 
   const hasValidCost = Number.isFinite(watchedCost) && watchedCost > 0;
   const hasValidMarkup =
@@ -770,9 +860,110 @@ export function ProductFormPage() {
     setValue('slug', slugify(source), { shouldDirty: true, shouldValidate: true });
   };
 
+  /**
+   * Variant mode save (§4). Creates a real `ProductVariant` under the selected parent
+   * through the existing variant endpoint — it never creates a product. The absolute
+   * price typed here is resolved into the stored signed delta against the parent's
+   * engine-resolved price by the API layer, so the parent's own price is never written.
+   */
+  const executeVariantSubmit = async (values: ProductFormValues, intent: SaveIntent) => {
+    if (!parentCandidate) {
+      setActiveTab('general');
+      toast.error(t('adminExtra.parentRequired'));
+      return;
+    }
+    if (!values.sku.trim()) {
+      setError('sku', { message: 'validation.required' });
+      focusInvalidFields(['sku']);
+      toast.error(t('adminV7.requiredHint'));
+      return;
+    }
+    if (!Number.isFinite(values.originalPrice) || values.originalPrice <= 0) {
+      setError('originalPrice', { message: 'validation.pricePositive' });
+      setActiveTab('general');
+      focusInvalidFields(['originalPrice']);
+      toast.error(t('adminV7.requiredHint'));
+      return;
+    }
+    submitLock.current = true;
+    setVariantCreating(true);
+    const combination: Record<string, string> = {};
+    if (variantAxes.color.trim()) combination.color = variantAxes.color.trim();
+    if (variantAxes.finish.trim()) combination.finish = variantAxes.finish.trim();
+    if (variantAxes.size.trim()) combination.size = variantAxes.size.trim();
+    const payload: ProductVariantPayload = {
+      sku: values.sku.trim(),
+      barcode: values.barcode?.trim() ? values.barcode.trim() : null,
+      label: { hy: values.name.hy.trim(), ru: values.name.ru.trim() },
+      combination,
+      colorHex: variantAxes.colorHex.trim() ? variantAxes.colorHex.trim() : null,
+      price: values.originalPrice,
+      // Acquisition data leaves the browser only for a cost-privileged operator (§9).
+      ...(canSeeCost ? { cost: variantCostInput(values.cost) } : {}),
+      isActive: intent === 'draft' ? false : intent === 'publish' ? true : values.active,
+      attributes: values.attributes ?? {},
+    };
+    try {
+      const created = await api.adminCreateVariant(parentCandidate.id, payload, parentBasePrice);
+      if (values.images.length > 0) {
+        await api.adminSaveVariantImages(parentCandidate.id, created.id, values.images);
+      }
+      // One domain invalidation refreshes every affected read model: the admin
+      // directory, the parent's variant list, the storefront grid and card queries,
+      // the availability and pricing projections and the live cart validation.
+      invalidateDomain(queryClient, 'productChanged', { entityId: parentCandidate.id });
+      toast.success(t('adminExtra.variantSavedToast'));
+      setSavedBypass(true);
+      if (intent === 'another') {
+        // "Save and continue" stays inside the family: the parent, its inherited
+        // category and the base price are kept, the per-variant identity is cleared.
+        reset({
+          ...EMPTY_DEFAULTS,
+          categoryId: parentProduct?.categoryId ?? '',
+          brandId: parentProduct?.brandId ?? '',
+          originalPrice: parentBasePrice,
+          cost: canSeeCost ? 0 : 1,
+          active: values.active,
+        });
+        setVariantAxes({ color: '', finish: '', size: '', colorHex: '' });
+        setAttributeErrors({});
+      } else {
+        navigate(`/admin/products/${parentCandidate.id}`);
+      }
+      setSavedBypass(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'SKU_TAKEN') {
+        setError('sku', { message: 'admin.products.errors.skuTaken' });
+        focusInvalidFields(['sku']);
+        toast.error(t('admin.products.errors.skuTaken'));
+      } else if (err instanceof ApiError && err.code === 'BARCODE_TAKEN') {
+        setError('barcode', { message: 'adminExtra.barcodeTaken' });
+        focusInvalidFields(['barcode']);
+        toast.error(t('adminExtra.barcodeTaken'));
+      } else if (err instanceof ApiError && err.code === 'DUPLICATE_VARIANT') {
+        setActiveTab('general');
+        toast.error(t('adminExtra.duplicateVariant'));
+      } else if (err instanceof ApiError && err.code === 'PARENT_NOT_ELIGIBLE') {
+        toast.error(err.message);
+        setParentCandidate(null);
+      } else {
+        toast.error(t('common.error'));
+      }
+    } finally {
+      submitLock.current = false;
+      setVariantCreating(false);
+    }
+  };
+
   const executeSubmit = async (values: ProductFormValues, bypassVersion = false, intent: SaveIntent = 'save') => {
     if (submitLock.current) return;
     pendingIntent.current = intent;
+    // §4: a variant-mode save never creates a product. It goes to the existing variant
+    // endpoint and links to the selected parent, so no duplicate standalone row appears.
+    if (variantMode) {
+      await executeVariantSubmit(values, intent);
+      return;
+    }
     const publishing = intent === 'publish' || (intent !== 'draft' && intent !== 'preview' && values.active);
     if (values.categoryId && (!categoryAttributesQuery.isSuccess || categoryAttributesQuery.isFetching)) {
       setError('categoryId', { message: 'productEditor.attributesUnavailable' });
@@ -1095,6 +1286,7 @@ export function ProductFormPage() {
     setEditingVariant(null);
     variantForm.reset({
       sku: '',
+      barcode: '',
       color: '',
       finish: '',
       size: '',
@@ -1103,6 +1295,7 @@ export function ProductFormPage() {
       cost: null,
       isActive: true,
       images: [],
+      attributes: {},
     });
     setVariantDialogOpen(true);
   };
@@ -1112,6 +1305,7 @@ export function ProductFormPage() {
     const combination = variant.combination ?? {};
     variantForm.reset({
       sku: variant.sku ?? '',
+      barcode: variant.barcode ?? '',
       color: typeof combination.color === 'string' ? combination.color : '',
       finish: typeof combination.finish === 'string' ? combination.finish : '',
       size: typeof combination.size === 'string' ? combination.size : '',
@@ -1120,9 +1314,24 @@ export function ProductFormPage() {
       cost: typeof variant.cost === 'number' ? variant.cost : null,
       isActive: variant.isActive !== false,
       images: variant.images ?? [],
+      // Only the variant's OWN overrides are prefilled: resending the parent's merged
+      // values would freeze them into variant rows (§3).
+      attributes: variant.ownAttributes ?? {},
     });
     setVariantDialogOpen(true);
   };
+
+  // The directory opens one exact sellable: land on the Variants tab and edit that
+  // row, so a variant is manageable without hunting through the parent's list.
+  const variantFocusApplied = useRef(false);
+  useEffect(() => {
+    if (!isEdit || !focusVariantId || variantFocusApplied.current) return;
+    const target = productVariants.find((variant) => variant.id === focusVariantId);
+    if (!target) return;
+    variantFocusApplied.current = true;
+    setActiveTab('variants');
+    openVariantEdit(target);
+  }, [isEdit, focusVariantId, productVariants, openVariantEdit]);
 
   const saveVariantDialog = async (values: ProductVariantFormValues) => {
     if (!id) return;
@@ -1134,11 +1343,13 @@ export function ProductFormPage() {
       if (values.size) combination.size = values.size;
       const payload: ProductVariantPayload = {
         sku: values.sku.trim(),
+        barcode: values.barcode?.trim() ? values.barcode.trim() : null,
         combination,
         colorHex: values.colorHex?.trim() ? values.colorHex.trim() : null,
         price: values.price,
         cost: values.cost,
         isActive: values.isActive,
+        attributes: values.attributes ?? {},
       };
       const variantId = editingVariant
         ? editingVariant.id
@@ -1153,6 +1364,8 @@ export function ProductFormPage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SKU_TAKEN') {
         variantForm.setError('sku', { message: 'admin.products.errors.skuTaken' });
+      } else if (err instanceof ApiError && err.code === 'BARCODE_TAKEN') {
+        variantForm.setError('barcode', { message: 'adminExtra.barcodeTaken' });
       } else if (err instanceof ApiError && err.code === 'DUPLICATE_VARIANT') {
         toast.error(t('adminExtra.duplicateVariant'));
       } else {
@@ -1213,7 +1426,7 @@ export function ProductFormPage() {
             <ArrowLeft className="size-4" />
             <span>{t('admin.common.cancel')}</span>
           </Button>
-          {!isEdit && <Button type="button" variant="secondary" disabled={saving} onClick={() => saveWithIntent('preview')}>{t('adminV7.savePreview')}</Button>}
+          {!isEdit && !variantMode && <Button type="button" variant="secondary" disabled={saving} onClick={() => saveWithIntent('preview')}>{t('adminV7.savePreview')}</Button>}
           {isEdit && productQuery.data && (
             <>
               <Button type="button" variant="secondary" disabled={saving || isDirty} onClick={() => setOperationRequest({ operationId: crypto.randomUUID(), ids: [productQuery.data!.id], operation: { kind: 'duplicate' } })}>{t('adminExtra.bulkDuplicate')}</Button>
@@ -1287,7 +1500,7 @@ export function ProductFormPage() {
         </PresenceFade>
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as EditorTab)}>
           <TabsList aria-label={t('adminWorkspace.editorSections')} className="w-full max-w-full overflow-x-auto sm:w-fit">
-            {EDITOR_TABS.map((tab) => (
+            {EDITOR_TABS.filter((tab) => !variantMode || VARIANT_TABS.includes(tab.value)).map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value} className="min-h-11">
                 {t(tab.labelKey)}
               </TabsTrigger>
@@ -1304,6 +1517,155 @@ export function ProductFormPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
+                {/* §1 — what is being created. Local to the editor, so switching back
+                    never throws away the fields the operator already filled in. */}
+                {!isEdit && (
+                  <ProductModeSelector
+                    value={createMode}
+                    onChange={(mode) => {
+                      setCreateMode(mode);
+                      if (mode === 'product') clearParentSelection();
+                    }}
+                  />
+                )}
+
+                {variantMode && (
+                  <div className="space-y-3">
+                    {parentCandidate ? (
+                      <ParentProductSummary
+                        candidate={parentCandidate}
+                        onOpen={() => setParentPickerOpen(true)}
+                        onClear={clearParentSelection}
+                      />
+                    ) : (
+                      <Button type="button" variant="secondary" onClick={() => setParentPickerOpen(true)}>
+                        <Layers className="size-4" aria-hidden="true" />
+                        {t('adminExtra.parentPick')}
+                      </Button>
+                    )}
+                    {parentProductQuery.isLoading && parentCandidate && <Skeleton className="h-16" />}
+
+                    {/* §3 — what the variant takes from the family, visibly not editable here. */}
+                    {parentProduct && (
+                      <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                        <p className="text-caption font-semibold tracking-wide text-ink-muted uppercase">
+                          {t('adminExtra.inheritedTitle')}
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <InheritedField
+                            label={t('admin.products.form.category')}
+                            value={orderedCategories.find((option) => option.id === parentProduct.categoryId)?.label ?? ''}
+                          />
+                          <InheritedField
+                            label={t('admin.products.form.brand')}
+                            value={(brandsQuery.data ?? []).find((option) => option.id === parentProduct.brandId)?.name ?? ''}
+                          />
+                          <InheritedField
+                            label={t('adminExtra.parentPrice')}
+                            value={formatAmd(parentProduct.price)}
+                          />
+                          <InheritedField
+                            label={t('admin.products.form.specsTitle')}
+                            value={String(parentProduct.specs?.length ?? 0)}
+                          />
+                        </div>
+                        <p className="text-caption text-ink-muted">{t('adminExtra.inheritedHint')}</p>
+                      </div>
+                    )}
+
+                    {/* §3 — the variant's own distinguishing axes. */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <FieldWrapper htmlFor="variant-axis-color" label={t('adminExtra.variantColor')}>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="variant-axis-color"
+                            maxLength={80}
+                            value={variantAxes.color}
+                            onChange={(event) => setVariantAxes((current) => ({ ...current, color: event.target.value }))}
+                          />
+                          <input
+                            type="color"
+                            aria-label={t('adminExtra.variantColor')}
+                            value={swatchInput(variantAxes.colorHex)}
+                            onChange={(event) => setVariantAxes((current) => ({ ...current, colorHex: event.target.value }))}
+                            className="h-9 w-11 shrink-0 cursor-pointer rounded-control border border-border-strong bg-surface p-0.5"
+                          />
+                        </div>
+                      </FieldWrapper>
+                      <FieldWrapper htmlFor="variant-axis-finish" label={t('adminExtra.variantFinish')}>
+                        <Input
+                          id="variant-axis-finish"
+                          maxLength={80}
+                          value={variantAxes.finish}
+                          onChange={(event) => setVariantAxes((current) => ({ ...current, finish: event.target.value }))}
+                        />
+                      </FieldWrapper>
+                      <FieldWrapper htmlFor="variant-axis-size" label={t('adminExtra.variantSize')}>
+                        <Input
+                          id="variant-axis-size"
+                          maxLength={80}
+                          value={variantAxes.size}
+                          onChange={(event) => setVariantAxes((current) => ({ ...current, size: event.target.value }))}
+                        />
+                      </FieldWrapper>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <FieldWrapper
+                        htmlFor="variant-own-price"
+                        label={t('adminExtra.variantPrice')}
+                        required
+                        hint={`${t('adminExtra.variantBasePrice')}: ${formatAmd(parentBasePrice)}`}
+                        error={
+                          errors.originalPrice?.message ? t(errors.originalPrice.message) : undefined
+                        }
+                      >
+                        <Input
+                          id="variant-own-price"
+                          type="number"
+                          min={0}
+                          step={10}
+                          inputMode="numeric"
+                          {...register('originalPrice', { valueAsNumber: true })}
+                        />
+                      </FieldWrapper>
+                      {canSeeCost && (
+                        <FieldWrapper
+                          htmlFor="variant-own-cost"
+                          label={t('admin.products.pricing.cost')}
+                          hint={t('adminExtra.variantCostHint')}
+                          error={errors.cost?.message ? t(errors.cost.message) : undefined}
+                        >
+                          <Input
+                            id="variant-own-cost"
+                            type="number"
+                            min={0}
+                            step={1}
+                            inputMode="numeric"
+                            {...register('cost', { setValueAs: variantCostInput })}
+                          />
+                        </FieldWrapper>
+                      )}
+                    </div>
+
+                    {/* §3 — a variant is individually sellable or not, independently of
+                        its parent; the switch drives the recorded is_active flag. */}
+                    <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                      <div className="min-w-0">
+                        <Label htmlFor="variant-active-state" className="cursor-pointer">
+                          {t('admin.products.form.statusLabel')}
+                        </Label>
+                        <p className="text-caption text-ink-muted">{t('admin.products.form.statusHint')}</p>
+                      </div>
+                      <Switch
+                        id="variant-active-state"
+                        checked={Boolean(active)}
+                        onCheckedChange={(val) => setValue('active', Boolean(val), { shouldDirty: true })}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <BilingualInput
                   idPrefix="product-name"
                   labelHy={t('admin.products.form.nameHy')}
@@ -1320,6 +1682,7 @@ export function ProductFormPage() {
                   requiredRu={false}
                 />
 
+                {!variantMode && (
                 <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)} className="space-y-3">
                   <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.products.form.slug')}</summary>
                 <FieldWrapper
@@ -1369,7 +1732,18 @@ export function ProductFormPage() {
                   </div>
                 </FieldWrapper>
                 </details>
+                )}
 
+                {variantMode ? (
+                  /* §3 — the description is the family's; a variant is not a second text. */
+                  <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                    <p className="text-caption font-semibold text-ink-muted">{t('adminExtra.inheritedDescription')}</p>
+                    <p className="mt-1 line-clamp-3 text-body-sm text-ink">
+                      {getLocalized(parentProduct?.description ?? { hy: '', ru: '' }, lang)}
+                    </p>
+                  </div>
+                ) : (
+                <>
                 <BilingualInput
                   idPrefix="product-desc"
                   labelHy={t('admin.products.form.descHy')}
@@ -1392,8 +1766,18 @@ export function ProductFormPage() {
                 <p className="text-caption text-ink-muted">
                   {t('admin.products.form.markdownHint')}
                 </p>
+                </>
+                )}
               </CardContent>
             </Card>
+          )}
+
+          {variantMode && (
+            <ParentProductPickerDialog
+              open={parentPickerOpen}
+              onOpenChange={setParentPickerOpen}
+              onSelect={selectParent}
+            />
           )}
 
           {activeTab === 'images' && (
@@ -1423,6 +1807,8 @@ export function ProductFormPage() {
                 <CardTitle>{t('admin.products.form.identityTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
+                {!variantMode && (
+                <>
                 <FieldWrapper
                   htmlFor="product-category"
                   label={t('admin.products.form.category')}
@@ -1459,6 +1845,8 @@ export function ProductFormPage() {
                     {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
                   </select>
                 </FieldWrapper>
+                </>
+                )}
                 <FieldWrapper
                   htmlFor="product-sku"
                   label={t('admin.products.form.sku')}
@@ -1471,7 +1859,7 @@ export function ProductFormPage() {
                   htmlFor="product-barcode"
                   label={t('adminV7.barcode')}
                   hint={t('adminV7.barcodeHint')}
-                  error={errors.barcode?.message ? t('adminV7.invalidValue') : undefined}
+                  error={errors.barcode?.message ? t(errors.barcode.message) : undefined}
                 >
                   <Input id="product-barcode" maxLength={64} {...register('barcode')} className="font-mono" />
                 </FieldWrapper>
@@ -1487,6 +1875,13 @@ export function ProductFormPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 pt-5">
+                {variantMode && (
+                  /* §3 — the same editor, but every value written here is scoped to this
+                     variant and overrides the family's value instead of replacing it. */
+                  <p className="rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption text-ink-muted">
+                    {t('adminExtra.variantSpecsHint')}
+                  </p>
+                )}
                 {!categoryId && Object.keys(attributes).length === 0 ? (
                   <p className="text-small text-ink-muted">{t('productEditor.selectCategory')}</p>
                 ) : !categoryId ? (
@@ -2305,7 +2700,7 @@ export function ProductFormPage() {
             </Card>
           )}
 
-          {activeTab === 'general' && (
+          {activeTab === 'general' && !variantMode && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -2810,6 +3205,24 @@ export function ProductFormPage() {
                   <FieldWrapper htmlFor="variant-size" label={t('adminExtra.variantSize')}>
                     <Input id="variant-size" type="text" maxLength={80} {...variantForm.register('size')} />
                   </FieldWrapper>
+                  <FieldWrapper
+                    htmlFor="variant-barcode"
+                    label={t('adminV7.barcode')}
+                    hint={t('adminV7.barcodeHint')}
+                    error={
+                      variantForm.formState.errors.barcode?.message
+                        ? t(variantForm.formState.errors.barcode.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="variant-barcode"
+                      type="text"
+                      maxLength={64}
+                      className="font-mono"
+                      {...variantForm.register('barcode')}
+                    />
+                  </FieldWrapper>
                   {canSeeCost && (
                     <FieldWrapper
                       htmlFor="variant-cost"
@@ -2853,6 +3266,23 @@ export function ProductFormPage() {
                     maxImages={6}
                   />
                 </FieldWrapper>
+                {/* §3 — this variant's own typed overrides on top of the family's specs. */}
+                {(definitions.length > 0 || Object.keys(variantForm.getValues('attributes') ?? {}).length > 0) && (
+                  <FieldWrapper htmlFor="variant-attributes" label={t('adminExtra.variantSpecsTitle')}>
+                    <CategoryAttributeEditor
+                      definitions={definitions}
+                      allDefinitions={allDefinitions}
+                      values={variantForm.watch('attributes') ?? {}}
+                      errors={variantAttrErrors}
+                      disabled={variantSaving}
+                      onRefresh={refreshAttributeDefinitions}
+                      onChange={(code, value) => {
+                        variantForm.setValue('attributes', { ...(variantForm.getValues('attributes') ?? {}), [code]: value }, { shouldDirty: true });
+                        setVariantAttrErrors((previous) => { const next = { ...previous }; delete next[code]; return next; });
+                      }}
+                    />
+                  </FieldWrapper>
+                )}
               </DialogBody>
               <DialogFooter>
                 <Button

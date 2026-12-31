@@ -7,6 +7,7 @@ use App\Enums\PromotionStatus;
 use App\Models\AttributeDefinition;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,49 @@ final class CatalogQueryService
 
         return $product
             ?? ($query->where('slug', $identifier)->orWhere('sku', $identifier)->first());
+    }
+
+    /**
+     * Resolve an identifier that no longer belongs to a live product to the family and
+     * the exact variant it was converted into (§5 URL continuity).
+     *
+     * A converted product row is archived, never deleted, so its slug stays reserved
+     * and every bookmarked, printed or indexed URL has to land on a sellable again. The
+     * answer is the parent record plus that variant — exactly the pair the storefront
+     * already uses for a variant card (`/product/{slug}?variant={id}`), so no second
+     * route or competing projection is introduced.
+     *
+     * @return array{product: Product, variant: ProductVariant}|null
+     */
+    public function resolveConvertedIdentifier(string $identifier): ?array
+    {
+        $retired = Product::withTrashed()
+            ->when(
+                ctype_digit($identifier),
+                fn (Builder $q) => $q->where('id', (int) $identifier),
+                fn (Builder $q) => $q->where(fn (mixed $w) => $w->where('slug', $identifier)->orWhere('sku', $identifier)),
+            )
+            ->first();
+
+        if ($retired === null) {
+            return null;
+        }
+
+        $variant = ProductVariant::query()
+            ->where('origin_product_id', $retired->id)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first();
+
+        if ($variant === null) {
+            return null;
+        }
+
+        // The family itself must still be publicly reachable; resolveIdentifier is the
+        // one authority for that and brings the eager-loaded projection with it.
+        $parent = $this->resolveIdentifier((string) $variant->product_id);
+
+        return $parent === null ? null : ['product' => $parent, 'variant' => $variant];
     }
 
     /** @param  array<string, mixed>  $filters */

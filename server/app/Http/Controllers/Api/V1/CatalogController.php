@@ -99,7 +99,20 @@ final class CatalogController extends Controller
         $projection = $this->cache->rememberEntity('product', $identifier, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($identifier, $request): ?array {
             $product = $this->query->resolveIdentifier($identifier, true);
             if ($product === null) {
-                return null;
+                // A product converted into a variant is archived, not deleted: its old
+                // URL still answers, handing back the family it joined plus the exact
+                // variant, which is the pair the storefront already routes on (§5).
+                $converted = $this->query->resolveConvertedIdentifier($identifier);
+                if ($converted === null) {
+                    return null;
+                }
+
+                return ProductResource::make($converted['product'])->resolve($request)
+                    + [
+                        'availability' => $this->availability->forProduct((int) $converted['product']->id),
+                        'redirectSlug' => $converted['product']->slug,
+                        'convertedVariantId' => (string) $converted['variant']->id,
+                    ];
             }
 
             return ProductResource::make($product)->resolve($request)

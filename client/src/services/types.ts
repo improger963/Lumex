@@ -115,9 +115,19 @@ export type ProductVariant = {
   cost?: number | null;
   /** Variant-specific image URLs in gallery order. */
   images?: string[];
+  /** Variant-scannable code; one barcode never means two sellables (§8). */
+  barcode?: string | null;
+  /** `LX-1…` record code inside the variant band — admin only, never public. */
+  internalCode?: string;
+  /** Set only when this variant is the retained form of a converted product (§5). */
+  originProductId?: string;
+  /** Owning product id — projected by the admin variant endpoint. */
+  productId?: string;
   /** Resolved inherited specifications with this variant's overrides. */
   specs?: ProductSpec[];
   attributes?: ProductAttributes;
+  /** Admin projection only — this variant's OWN overrides, without the parent values. */
+  ownAttributes?: ProductAttributes;
 };
 
 /**
@@ -137,6 +147,8 @@ export type DefaultVariant = {
 /** Client → server variant write body (admin CRUD). */
 export type ProductVariantPayload = {
   sku?: string;
+  /** Variant's own scannable identity; null/empty clears the stored value. */
+  barcode?: string | null;
   label?: LocalizedString;
   combination?: Record<string, string>;
   colorHex?: string | null;
@@ -148,6 +160,12 @@ export type ProductVariantPayload = {
   cost?: number | null;
   isActive?: boolean;
   order?: number;
+  /**
+   * Variant-specific typed overrides (§3). Only the codes actually sent are touched
+   * server-side, and an explicit empty value removes that override so the parent's
+   * inherited value shows again — the product editor's patch semantics, not a replace.
+   */
+  attributes?: ProductAttributes;
 };
 
 export type PromoRule = {
@@ -336,6 +354,93 @@ export type AdminProduct = Product & {
   activePromoSource?: 'product' | 'category' | 'brand';
   /** Resolved pricing produced by the pricing engine (single source of truth). */
   pricing?: PricingSummary;
+};
+
+/**
+ * One row of the searchable parent picker (§2). Projected from the admin
+ * directory answer, which is the same authority the list and the editor use —
+ * no second read model exists for "can this product host a family".
+ */
+export type ParentCandidate = {
+  id: string;
+  slug: string;
+  name: LocalizedString;
+  sku: string;
+  barcode?: string;
+  /** `LX-…` record code the operator reads and can paste back into the search. */
+  internalCode: string;
+  brandName?: string;
+  image?: string;
+  price: number;
+  /** How many sellable configurations the family already holds. */
+  variantCount: number;
+  archived: boolean;
+};
+
+/** One side of a conversion preview, exactly as the server gated it (§5). */
+export type ConversionSide = {
+  id: string;
+  sku: string;
+  internalCode: string;
+  barcode: string | null;
+  name: LocalizedString;
+  slug: string;
+  status: string;
+  priceMinor: number;
+  variantCount: number;
+  categoryId: string | null;
+  brandName: string | null;
+  images: string[];
+  /** Absent when the actor lacks `products.costPrice` — never a zeroed cost. */
+  costMinor?: number | null;
+};
+
+/** What the conversion will move, re-point or preserve, counted before any write. */
+export type ConversionDependencies = {
+  stock: { onHand: number; reserved: number; available: number };
+  activeReservations: number;
+  openOrders: number;
+  ownVariants: number;
+  alreadyConverted: boolean;
+  images: number;
+  attributes: number;
+  repointed: { cartItems: number; wishlistItems: number; priceTargets: number };
+  preserved: {
+    orderItems: number;
+    purchaseOrderItems: number;
+    movements: number;
+    adjustments: number;
+    priceHistory: number;
+    reviews: number;
+  };
+};
+
+/** `POST /admin/catalog/products/{id}/convert-to-variant/preview`. */
+export type ConversionPreview = {
+  source: ConversionSide;
+  parent: ConversionSide | null;
+  planned: {
+    sku: string;
+    barcode: string | null;
+    label: { hy: string; ru: string };
+    internalCode: string | null;
+    previousInternalCode: string;
+    priceMinor: number;
+    priceDeltaMinor: number | null;
+    categoryId: string | null;
+    categoryChanges: boolean;
+    isActive: boolean;
+  };
+  dependencies: ConversionDependencies;
+  blockers: Array<{ code: string; message: string }>;
+  canConvert: boolean;
+};
+
+/** `POST /admin/catalog/products/{id}/convert-to-variant`. */
+export type ConversionResult = {
+  variant: ProductVariant;
+  parentProductId: string;
+  convertedProductId: string;
 };
 
 /**
@@ -944,6 +1049,10 @@ export type GetProductsParams = {
   brandIds?: string[];
   /** Exact-id narrowing (admin directory, audit F32): fetch only these rows. */
   ids?: string[];
+  /** Parent-candidate mode (§2): only records that may host a variant family. */
+  forParent?: boolean;
+  /** Exclude one product from a parent search (self-reference guard, §2). */
+  excludeProductId?: string;
   specKeys?: string[];
   minPrice?: number;
   maxPrice?: number;

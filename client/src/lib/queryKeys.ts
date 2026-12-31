@@ -214,6 +214,11 @@ export const queryKeys = {
         : (['admin', 'products', 'category-attributes'] as const),
     productsList: (params: GetProductsParams = {}) =>
       ['admin', 'products', params] as const,
+    // Parent-product candidates for the variant picker (unified creation §2). Nested
+    // under the product family so a catalog write refills the directory for free.
+    parentCandidates: (
+      params: { query?: string; page?: number; excludeProductId?: string } = {},
+    ) => ['admin', 'products', 'parent-candidates', params] as const,
     product: (id?: string) =>
       id !== undefined
         ? (['admin', 'product', id] as const)

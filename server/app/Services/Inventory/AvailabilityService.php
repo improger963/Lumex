@@ -20,6 +20,11 @@ use Illuminate\Support\Collection;
  * sellable total (on-hand − reserved, floored at zero) that the storefront
  * needs to cap cart quantities and to feed the delivery estimate without
  * inventing a number.
+ *
+ * Sellable identity inside the derived map is strict: `variants` / `variant_qty`
+ * are keyed by `product_variants.id` and nothing else, `product_status` /
+ * `product_qty` describe the product-level rows. See BUG-027 — the two id
+ * sequences overlap and must never share a key.
  * Results are Redis-cached under the short `availability` family TTL; inventory
  * writes bump both this family and the `product` projection family after commit,
  * so a stale availability state can never outlive its movement. Balances remain
@@ -118,30 +123,41 @@ final class AvailabilityService
             $productStatus = self::Unknown;
             $availableQty = 0;
             foreach ($group as $balance) {
-                $key = (string) ($balance->variant_id ?? $balance->sellable_id);
-                $variants[$key] = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
-                // A negative balance is a data problem, not sellable stock: floor it.
-                $qty = max(0, (int) $balance->availableQty());
+                // BUG-027: this map is keyed by VARIANT id only. Product-level balances
+                // already own their own fields (`product_status` / `product_qty`), and
+                // `product_variants.id` and `products.id` come from independent
+                // sequences — variant 1 and product 1 both key as "1". Sharing one key
+                // space made the variant-led filter below delete both entries, so a
+                // well-stocked product whose variant happened to carry the same number
+                // reported `out_of_stock`. Sellable identity is distinct by construction
+                // here instead of by a prefix, so no consumer sees a synthetic key.
                 if ($balance->variant_id !== null) {
+                    $key = (string) $balance->variant_id;
+                    $variants[$key] = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
                     // Per-variant sellable quantity: the storefront must judge a
                     // selected variant by ITS OWN stock, never by the parent's
                     // aggregate or an unrelated variant's balance.
-                    $variantQty[(string) $balance->variant_id] = ($variantQty[(string) $balance->variant_id] ?? 0) + $qty;
-                } else {
-                    $productQty += $qty;
+                    $qty = max(0, (int) $balance->availableQty());
+                    $variantQty[$key] = ($variantQty[$key] ?? 0) + $qty;
+                    $availableQty += $qty;
+
+                    continue;
+                }
+
+                $qty = max(0, (int) $balance->availableQty());
+                $productQty += $qty;
+                // A product-level row that is not out of stock is available; a later
+                // row for the same product can only confirm or add quantity.
+                if (! $balance->isOutOfStock() || $productStatus === self::Unknown) {
                     $productStatus = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
                 }
                 $availableQty += $qty;
             }
 
-            // Variant-led products are available only through their variants;
-            // stray product-level rows (defensively) do not flip the verdict.
+            // Variant-led products are available only through their variants; a stray
+            // product-level row (defensively) does not flip the verdict.
             $isVariantLed = $variantOwner->offsetExists($pid);
-            $statuses = array_values(array_filter(
-                $variants,
-                fn (string $status, string $key): bool => ! $isVariantLed || $key !== (string) $pid,
-                ARRAY_FILTER_USE_BOTH,
-            ));
+            $statuses = $isVariantLed ? array_values($variants) : [$productStatus];
 
             $result[$pid] = [
                 'status' => in_array(self::Available, $statuses, true) ? self::Available : self::OutOfStock,
